@@ -36,18 +36,18 @@ serve(async (req) => {
       .map((r: { date: string; description: string }) => `- ${r.date}: ${r.description}`)
       .join("\n");
 
-    const prompt = `You are an educational progress report specialist. Based on the following observation records for a student named ${studentName}, generate a comprehensive progress report that summarizes their development, achievements, areas of growth, and recommendations.
+    const prompt = `Kamu adalah spesialis laporan perkembangan pendidikan. Berdasarkan catatan observasi berikut untuk siswa bernama ${studentName}, buatlah laporan perkembangan komprehensif yang merangkum perkembangan, pencapaian, area pertumbuhan, dan rekomendasi mereka.
 
-Observation Records:
+Catatan Observasi:
 ${recordsText}
 
-Please provide a well-structured report that includes:
-1. Overall Progress Summary
-2. Key Achievements and Strengths
-3. Areas of Development
-4. Recommendations for Future Growth
+Harap berikan laporan yang terstruktur dengan baik yang mencakup:
+1. Ringkasan Perkembangan Keseluruhan
+2. Pencapaian dan Kekuatan Utama
+3. Area Pengembangan
+4. Rekomendasi untuk Pertumbuhan di Masa Depan
 
-Keep the tone professional yet warm and encouraging.`;
+Gunakan bahasa Indonesia yang baik dan benar. Jaga nada profesional namun hangat dan mendorong.`;
 
     // Call OpenAI API
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -61,7 +61,7 @@ Keep the tone professional yet warm and encouraging.`;
         messages: [
           {
             role: "system",
-            content: "You are an expert in child development and education, specializing in creating detailed and insightful progress reports for students.",
+            content: "Kamu adalah ahli dalam perkembangan anak dan pendidikan, dengan spesialisasi dalam membuat laporan perkembangan yang detail dan mendalam untuk siswa. Selalu gunakan bahasa Indonesia yang baik dan benar dalam semua responsmu.",
           },
           {
             role: "user",
