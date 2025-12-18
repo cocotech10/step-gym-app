@@ -14,7 +14,441 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      attendance_records: {
+        Row: {
+          created_at: string
+          date: string
+          end_time: string | null
+          id: string
+          notes: string | null
+          start_time: string | null
+          status: string
+          student_id: string
+        }
+        Insert: {
+          created_at?: string
+          date: string
+          end_time?: string | null
+          id?: string
+          notes?: string | null
+          start_time?: string | null
+          status: string
+          student_id: string
+        }
+        Update: {
+          created_at?: string
+          date?: string
+          end_time?: string | null
+          id?: string
+          notes?: string | null
+          start_time?: string | null
+          status?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_records_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoice_items: {
+        Row: {
+          amount: number
+          attendance_credits: number
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean | null
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          amount: number
+          attendance_credits?: number
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          attendance_credits?: number
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      invoice_line_items: {
+        Row: {
+          attendance_credits: number
+          created_at: string
+          discount_percent: number | null
+          id: string
+          invoice_id: string
+          invoice_item_id: string
+          quantity: number
+          total_price: number
+          unit_price: number
+        }
+        Insert: {
+          attendance_credits?: number
+          created_at?: string
+          discount_percent?: number | null
+          id?: string
+          invoice_id: string
+          invoice_item_id: string
+          quantity?: number
+          total_price: number
+          unit_price: number
+        }
+        Update: {
+          attendance_credits?: number
+          created_at?: string
+          discount_percent?: number | null
+          id?: string
+          invoice_id?: string
+          invoice_item_id?: string
+          quantity?: number
+          total_price?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_line_items_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_line_items_invoice_item_id_fkey"
+            columns: ["invoice_item_id"]
+            isOneToOne: false
+            referencedRelation: "invoice_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoices: {
+        Row: {
+          attendance_credits_total: number
+          attendance_credits_used: number
+          billing_period_end: string | null
+          billing_period_start: string | null
+          created_at: string
+          created_date: string
+          due_date: string
+          id: string
+          invoice_number: string
+          paid_amount: number
+          paid_date: string | null
+          payment_method: string | null
+          status: string
+          student_id: string
+          subtotal: number
+          total_amount: number
+          updated_at: string
+        }
+        Insert: {
+          attendance_credits_total?: number
+          attendance_credits_used?: number
+          billing_period_end?: string | null
+          billing_period_start?: string | null
+          created_at?: string
+          created_date?: string
+          due_date: string
+          id?: string
+          invoice_number: string
+          paid_amount?: number
+          paid_date?: string | null
+          payment_method?: string | null
+          status?: string
+          student_id: string
+          subtotal?: number
+          total_amount?: number
+          updated_at?: string
+        }
+        Update: {
+          attendance_credits_total?: number
+          attendance_credits_used?: number
+          billing_period_end?: string | null
+          billing_period_start?: string | null
+          created_at?: string
+          created_date?: string
+          due_date?: string
+          id?: string
+          invoice_number?: string
+          paid_amount?: number
+          paid_date?: string | null
+          payment_method?: string | null
+          status?: string
+          student_id?: string
+          subtotal?: number
+          total_amount?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoices_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      parent_details: {
+        Row: {
+          created_at: string
+          email: string | null
+          id: string
+          name: string
+          parent_type: string
+          phone_number: string | null
+          student_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          name: string
+          parent_type: string
+          phone_number?: string | null
+          student_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          name?: string
+          parent_type?: string
+          phone_number?: string | null
+          student_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parent_details_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rooms: {
+        Row: {
+          capacity: number | null
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+        }
+        Insert: {
+          capacity?: number | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+        }
+        Update: {
+          capacity?: number | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      student_allergies: {
+        Row: {
+          allergy_name: string
+          category: string | null
+          created_at: string
+          emergency_action_plan: string | null
+          id: string
+          parent_notes: string | null
+          severity_level: string | null
+          student_id: string
+          symptoms: string | null
+        }
+        Insert: {
+          allergy_name: string
+          category?: string | null
+          created_at?: string
+          emergency_action_plan?: string | null
+          id?: string
+          parent_notes?: string | null
+          severity_level?: string | null
+          student_id: string
+          symptoms?: string | null
+        }
+        Update: {
+          allergy_name?: string
+          category?: string | null
+          created_at?: string
+          emergency_action_plan?: string | null
+          id?: string
+          parent_notes?: string | null
+          severity_level?: string | null
+          student_id?: string
+          symptoms?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_allergies_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_health_info: {
+        Row: {
+          blood_type: string | null
+          created_at: string
+          id: string
+          student_id: string
+          updated_at: string
+        }
+        Insert: {
+          blood_type?: string | null
+          created_at?: string
+          id?: string
+          student_id: string
+          updated_at?: string
+        }
+        Update: {
+          blood_type?: string | null
+          created_at?: string
+          id?: string
+          student_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_health_info_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: true
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_schedules: {
+        Row: {
+          created_at: string
+          day_of_week: number
+          end_time: string
+          id: string
+          invoice_id: string | null
+          is_active: boolean | null
+          start_time: string
+          student_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          day_of_week: number
+          end_time: string
+          id?: string
+          invoice_id?: string | null
+          is_active?: boolean | null
+          start_time: string
+          student_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          day_of_week?: number
+          end_time?: string
+          id?: string
+          invoice_id?: string | null
+          is_active?: boolean | null
+          start_time?: string
+          student_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_schedules_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_schedules_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      students: {
+        Row: {
+          admission_number: string | null
+          created_at: string
+          date_of_birth: string | null
+          gender: string | null
+          id: string
+          preferred_name: string | null
+          registration_date: string | null
+          room_id: string | null
+          status: string
+          student_name: string
+          updated_at: string
+        }
+        Insert: {
+          admission_number?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          gender?: string | null
+          id?: string
+          preferred_name?: string | null
+          registration_date?: string | null
+          room_id?: string | null
+          status?: string
+          student_name: string
+          updated_at?: string
+        }
+        Update: {
+          admission_number?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          gender?: string | null
+          id?: string
+          preferred_name?: string | null
+          registration_date?: string | null
+          room_id?: string | null
+          status?: string
+          student_name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "students_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
