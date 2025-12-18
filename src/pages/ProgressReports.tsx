@@ -7,6 +7,24 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { id as idLocale } from "date-fns/locale";
+
+// Helper function to render markdown-like content to HTML
+const renderMarkdown = (content: string): string => {
+  return content
+    // Headers
+    .replace(/^### (.+)$/gm, '<h3 class="text-lg font-semibold mt-4 mb-2">$1</h3>')
+    .replace(/^## (.+)$/gm, '<h2 class="text-xl font-semibold mt-4 mb-2">$1</h2>')
+    .replace(/^# (.+)$/gm, '<h1 class="text-2xl font-bold mt-4 mb-2">$1</h1>')
+    // Bold
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    // Italic
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    // Horizontal rule
+    .replace(/^---$/gm, '<hr class="my-4 border-border">')
+    // Line breaks
+    .replace(/\n/g, '<br>');
+};
 
 interface ProgressReport {
   id: string;
@@ -57,6 +75,8 @@ export default function ProgressReports() {
   }, [id]);
 
   const handleDownloadPDF = (report: ProgressReport) => {
+    const formattedContent = renderMarkdown(report.report_content);
+    
     // Create a printable HTML content
     const content = `
       <!DOCTYPE html>
@@ -69,26 +89,42 @@ export default function ProgressReports() {
               max-width: 800px;
               margin: 0 auto;
               padding: 40px;
-              line-height: 1.6;
+              line-height: 1.8;
             }
             h1 {
               color: #333;
               border-bottom: 2px solid #333;
               padding-bottom: 10px;
+              font-size: 24px;
+            }
+            h2 {
+              color: #444;
+              font-size: 20px;
+              margin-top: 24px;
+            }
+            h3 {
+              color: #555;
+              font-size: 16px;
+              margin-top: 16px;
             }
             .meta {
               color: #666;
               margin-bottom: 30px;
             }
             .content {
-              white-space: pre-wrap;
+              font-size: 14px;
+            }
+            hr {
+              border: none;
+              border-top: 1px solid #ddd;
+              margin: 16px 0;
             }
           </style>
         </head>
         <body>
           <h1>${report.report_title}</h1>
-          <p class="meta">Generated on: ${format(new Date(report.generated_at), "MMMM d, yyyy 'at' h:mm a")}</p>
-          <div class="content">${report.report_content}</div>
+          <p class="meta">Dibuat pada: ${format(new Date(report.generated_at), "d MMMM yyyy 'pukul' HH:mm", { locale: idLocale })}</p>
+          <div class="content">${formattedContent}</div>
         </body>
       </html>
     `;
@@ -154,11 +190,12 @@ export default function ProgressReports() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm text-muted-foreground mb-4">
-                    Generated on {format(new Date(report.generated_at), "MMMM d, yyyy 'at' h:mm a")}
+                    Dibuat pada {format(new Date(report.generated_at), "d MMMM yyyy 'pukul' HH:mm", { locale: idLocale })}
                   </p>
-                  <div className="bg-muted/50 rounded-lg p-4 max-h-64 overflow-y-auto">
-                    <p className="text-sm whitespace-pre-wrap">{report.report_content}</p>
-                  </div>
+                  <div 
+                    className="bg-muted/50 rounded-lg p-4 max-h-64 overflow-y-auto prose prose-sm max-w-none"
+                    dangerouslySetInnerHTML={{ __html: renderMarkdown(report.report_content) }}
+                  />
                 </CardContent>
               </Card>
             ))}
