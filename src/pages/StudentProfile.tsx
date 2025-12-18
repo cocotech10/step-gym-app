@@ -9,6 +9,7 @@ import { HealthInfoSection } from "@/components/students/profile/HealthInfoSecti
 import { ParentDetailsSection } from "@/components/students/profile/ParentDetailsSection";
 import { StudentAttendanceTab } from "@/components/students/profile/StudentAttendanceTab";
 import { StudentBillingTab } from "@/components/students/profile/StudentBillingTab";
+import { StudentProgressTab } from "@/components/students/profile/StudentProgressTab";
 import { supabase } from "@/integrations/supabase/client";
 import { Student, Room } from "@/types/database";
 
@@ -79,6 +80,7 @@ export default function StudentProfile() {
             <TabsTrigger value="profile">Profile</TabsTrigger>
             <TabsTrigger value="attendance">Attendance</TabsTrigger>
             <TabsTrigger value="billing">Billing</TabsTrigger>
+            <TabsTrigger value="progress">Progress</TabsTrigger>
           </TabsList>
 
           <TabsContent value="profile" className="space-y-6">
@@ -93,6 +95,10 @@ export default function StudentProfile() {
 
           <TabsContent value="billing">
             <StudentBillingTab studentId={student.id} studentName={student.student_name} />
+          </TabsContent>
+
+          <TabsContent value="progress">
+            <StudentProgressTab studentId={student.id} studentName={student.student_name} />
           </TabsContent>
         </Tabs>
       </div>

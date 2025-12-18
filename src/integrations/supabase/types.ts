@@ -348,6 +348,76 @@ export type Database = {
           },
         ]
       }
+      student_progress_records: {
+        Row: {
+          created_at: string
+          description: string
+          id: string
+          observation_date: string
+          student_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description: string
+          id?: string
+          observation_date: string
+          student_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          id?: string
+          observation_date?: string
+          student_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_progress_records_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_progress_reports: {
+        Row: {
+          created_at: string
+          generated_at: string
+          id: string
+          report_content: string
+          report_title: string
+          student_id: string
+        }
+        Insert: {
+          created_at?: string
+          generated_at?: string
+          id?: string
+          report_content: string
+          report_title: string
+          student_id: string
+        }
+        Update: {
+          created_at?: string
+          generated_at?: string
+          id?: string
+          report_content?: string
+          report_title?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_progress_reports_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_schedules: {
         Row: {
           created_at: string
