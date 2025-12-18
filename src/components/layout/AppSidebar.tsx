@@ -1,0 +1,115 @@
+import { 
+  Users, 
+  DoorOpen, 
+  CalendarDays, 
+  Receipt, 
+  Package,
+  ChevronDown 
+} from "lucide-react";
+import { NavLink, useLocation } from "react-router-dom";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubItem,
+  SidebarMenuSubButton,
+  useSidebar,
+} from "@/components/ui/sidebar";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+
+const studentMenuItems = [
+  { title: "Students", url: "/students", icon: Users },
+  { title: "Rooms", url: "/rooms", icon: DoorOpen },
+  { title: "Attendance", url: "/attendance", icon: CalendarDays },
+];
+
+const billingMenuItems = [
+  { title: "Invoices", url: "/invoices", icon: Receipt },
+  { title: "Invoice Items", url: "/invoice-items", icon: Package },
+];
+
+export function AppSidebar() {
+  const location = useLocation();
+  const { state } = useSidebar();
+  const collapsed = state === "collapsed";
+
+  const isActive = (url: string) => location.pathname.startsWith(url);
+  const isStudentMenuActive = studentMenuItems.some(item => isActive(item.url));
+  const isBillingMenuActive = billingMenuItems.some(item => isActive(item.url));
+
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarContent className="pt-4">
+        <div className="px-4 py-2 mb-4">
+          <h2 className={`font-bold text-xl text-primary ${collapsed ? "hidden" : ""}`}>
+            Step Gym
+          </h2>
+        </div>
+        
+        <SidebarGroup>
+          <Collapsible defaultOpen={isStudentMenuActive || !isBillingMenuActive}>
+            <CollapsibleTrigger asChild>
+              <SidebarGroupLabel className="cursor-pointer hover:bg-sidebar-accent rounded-md px-2 py-1.5 flex items-center justify-between">
+                <span>Student Menu</span>
+                <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+              </SidebarGroupLabel>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {studentMenuItems.map((item) => (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton asChild isActive={isActive(item.url)}>
+                        <NavLink to={item.url}>
+                          <item.icon className="h-4 w-4" />
+                          <span>{item.title}</span>
+                        </NavLink>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </CollapsibleContent>
+          </Collapsible>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <Collapsible defaultOpen={isBillingMenuActive}>
+            <CollapsibleTrigger asChild>
+              <SidebarGroupLabel className="cursor-pointer hover:bg-sidebar-accent rounded-md px-2 py-1.5 flex items-center justify-between">
+                <span>Billing Menu</span>
+                <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+              </SidebarGroupLabel>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {billingMenuItems.map((item) => (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton asChild isActive={isActive(item.url)}>
+                        <NavLink to={item.url}>
+                          <item.icon className="h-4 w-4" />
+                          <span>{item.title}</span>
+                        </NavLink>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </CollapsibleContent>
+          </Collapsible>
+        </SidebarGroup>
+      </SidebarContent>
+    </Sidebar>
+  );
+}

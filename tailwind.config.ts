@@ -57,6 +57,14 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+        status: {
+          active: "hsl(var(--status-active))",
+          inactive: "hsl(var(--status-inactive))",
+          "on-hold": "hsl(var(--status-on-hold))",
+          due: "hsl(var(--status-due))",
+          overdue: "hsl(var(--status-overdue))",
+          paid: "hsl(var(--status-paid))",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
