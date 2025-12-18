@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Download, FileText } from "lucide-react";
+import { ArrowLeft, Download, FileText, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
@@ -142,6 +142,22 @@ export default function ProgressReports() {
     }
   };
 
+  const handleDeleteReport = async (reportId: string) => {
+    if (!confirm("Apakah Anda yakin ingin menghapus laporan ini?")) return;
+
+    const { error } = await supabase
+      .from("student_progress_reports")
+      .delete()
+      .eq("id", reportId);
+
+    if (error) {
+      toast.error("Gagal menghapus laporan");
+    } else {
+      setReports(reports.filter((r) => r.id !== reportId));
+      toast.success("Laporan berhasil dihapus");
+    }
+  };
+
   if (loading) {
     return (
       <DashboardLayout>
@@ -179,14 +195,23 @@ export default function ProgressReports() {
               <Card key={report.id}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-lg">{report.report_title}</CardTitle>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleDownloadPDF(report)}
-                  >
-                    <Download className="h-4 w-4 mr-2" />
-                    Download PDF
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleDownloadPDF(report)}
+                    >
+                      <Download className="h-4 w-4 mr-2" />
+                      Download PDF
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => handleDeleteReport(report.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm text-muted-foreground mb-4">
