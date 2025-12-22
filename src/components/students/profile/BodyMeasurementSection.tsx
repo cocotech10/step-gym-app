@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, Pencil, Trash2, Ruler, Scale } from "lucide-react";
+import { Plus, Pencil, Trash2, Scale } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -10,7 +10,6 @@ import { Separator } from "@/components/ui/separator";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { format } from "date-fns";
-
 interface BodyMeasurement {
   id: string;
   student_id: string;
@@ -22,7 +21,6 @@ interface BodyMeasurement {
   created_at: string;
   updated_at: string;
 }
-
 interface BodyMeasurementSectionProps {
   studentId: string;
 }
@@ -35,15 +33,34 @@ const calculateBMI = (heightCm: number | null, weightKg: number | null): number 
 };
 
 // Get BMI category based on value
-const getBMICategory = (bmi: number | null): { label: string; variant: "default" | "secondary" | "destructive" | "outline" } => {
-  if (bmi === null) return { label: "-", variant: "outline" };
-  if (bmi < 18.5) return { label: "Underweight", variant: "secondary" };
-  if (bmi < 25) return { label: "Normal weight", variant: "default" };
-  if (bmi < 30) return { label: "Overweight", variant: "destructive" };
-  return { label: "Obese", variant: "destructive" };
+const getBMICategory = (bmi: number | null): {
+  label: string;
+  variant: "default" | "secondary" | "destructive" | "outline";
+} => {
+  if (bmi === null) return {
+    label: "-",
+    variant: "outline"
+  };
+  if (bmi < 18.5) return {
+    label: "Underweight",
+    variant: "secondary"
+  };
+  if (bmi < 25) return {
+    label: "Normal weight",
+    variant: "default"
+  };
+  if (bmi < 30) return {
+    label: "Overweight",
+    variant: "destructive"
+  };
+  return {
+    label: "Obese",
+    variant: "destructive"
+  };
 };
-
-export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProps) {
+export function BodyMeasurementSection({
+  studentId
+}: BodyMeasurementSectionProps) {
   const [measurements, setMeasurements] = useState<BodyMeasurement[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -53,16 +70,15 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
     height_cm: "",
     weight_kg: "",
     height_sitting_cm: "",
-    arm_length_cm: "",
+    arm_length_cm: ""
   });
-
   const fetchMeasurements = async () => {
-    const { data, error } = await supabase
-      .from("student_body_measurements")
-      .select("*")
-      .eq("student_id", studentId)
-      .order("measurement_date", { ascending: false });
-
+    const {
+      data,
+      error
+    } = await supabase.from("student_body_measurements").select("*").eq("student_id", studentId).order("measurement_date", {
+      ascending: false
+    });
     if (error) {
       toast.error("Failed to load measurements");
     } else {
@@ -70,27 +86,23 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
     }
     setLoading(false);
   };
-
   useEffect(() => {
     fetchMeasurements();
   }, [studentId]);
-
   const resetForm = () => {
     setFormData({
       measurement_date: format(new Date(), "yyyy-MM-dd"),
       height_cm: "",
       weight_kg: "",
       height_sitting_cm: "",
-      arm_length_cm: "",
+      arm_length_cm: ""
     });
     setEditingMeasurement(null);
   };
-
   const openAddDialog = () => {
     resetForm();
     setDialogOpen(true);
   };
-
   const openEditDialog = (measurement: BodyMeasurement) => {
     setEditingMeasurement(measurement);
     setFormData({
@@ -98,29 +110,24 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
       height_cm: measurement.height_cm?.toString() || "",
       weight_kg: measurement.weight_kg?.toString() || "",
       height_sitting_cm: measurement.height_sitting_cm?.toString() || "",
-      arm_length_cm: measurement.arm_length_cm?.toString() || "",
+      arm_length_cm: measurement.arm_length_cm?.toString() || ""
     });
     setDialogOpen(true);
   };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
     const payload = {
       student_id: studentId,
       measurement_date: formData.measurement_date,
       height_cm: formData.height_cm ? parseFloat(formData.height_cm) : null,
       weight_kg: formData.weight_kg ? parseFloat(formData.weight_kg) : null,
       height_sitting_cm: formData.height_sitting_cm ? parseFloat(formData.height_sitting_cm) : null,
-      arm_length_cm: formData.arm_length_cm ? parseFloat(formData.arm_length_cm) : null,
+      arm_length_cm: formData.arm_length_cm ? parseFloat(formData.arm_length_cm) : null
     };
-
     if (editingMeasurement) {
-      const { error } = await supabase
-        .from("student_body_measurements")
-        .update(payload)
-        .eq("id", editingMeasurement.id);
-
+      const {
+        error
+      } = await supabase.from("student_body_measurements").update(payload).eq("id", editingMeasurement.id);
       if (error) {
         toast.error("Failed to update measurement");
       } else {
@@ -129,10 +136,9 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
         fetchMeasurements();
       }
     } else {
-      const { error } = await supabase
-        .from("student_body_measurements")
-        .insert(payload);
-
+      const {
+        error
+      } = await supabase.from("student_body_measurements").insert(payload);
       if (error) {
         toast.error("Failed to add measurement");
       } else {
@@ -142,13 +148,10 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
       }
     }
   };
-
   const handleDelete = async (id: string) => {
-    const { error } = await supabase
-      .from("student_body_measurements")
-      .delete()
-      .eq("id", id);
-
+    const {
+      error
+    } = await supabase.from("student_body_measurements").delete().eq("id", id);
     if (error) {
       toast.error("Failed to delete measurement");
     } else {
@@ -158,17 +161,12 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
   };
 
   // Calculate BMI preview for form
-  const previewBMI = calculateBMI(
-    formData.height_cm ? parseFloat(formData.height_cm) : null,
-    formData.weight_kg ? parseFloat(formData.weight_kg) : null
-  );
+  const previewBMI = calculateBMI(formData.height_cm ? parseFloat(formData.height_cm) : null, formData.weight_kg ? parseFloat(formData.weight_kg) : null);
   const previewBMICategory = getBMICategory(previewBMI);
-
-  return (
-    <Card>
+  return <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="flex items-center gap-2">
-          <Ruler className="h-5 w-5" />
+          
           Body Measurements
         </CardTitle>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -187,62 +185,43 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="measurement_date">Measurement Date</Label>
-                <Input
-                  id="measurement_date"
-                  type="date"
-                  value={formData.measurement_date}
-                  onChange={(e) => setFormData({ ...formData, measurement_date: e.target.value })}
-                  required
-                />
+                <Input id="measurement_date" type="date" value={formData.measurement_date} onChange={e => setFormData({
+                ...formData,
+                measurement_date: e.target.value
+              })} required />
               </div>
               
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="height_cm">Height (cm)</Label>
-                  <Input
-                    id="height_cm"
-                    type="number"
-                    step="0.1"
-                    placeholder="e.g., 120"
-                    value={formData.height_cm}
-                    onChange={(e) => setFormData({ ...formData, height_cm: e.target.value })}
-                  />
+                  <Input id="height_cm" type="number" step="0.1" placeholder="e.g., 120" value={formData.height_cm} onChange={e => setFormData({
+                  ...formData,
+                  height_cm: e.target.value
+                })} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="weight_kg">Weight (kg)</Label>
-                  <Input
-                    id="weight_kg"
-                    type="number"
-                    step="0.1"
-                    placeholder="e.g., 25"
-                    value={formData.weight_kg}
-                    onChange={(e) => setFormData({ ...formData, weight_kg: e.target.value })}
-                  />
+                  <Input id="weight_kg" type="number" step="0.1" placeholder="e.g., 25" value={formData.weight_kg} onChange={e => setFormData({
+                  ...formData,
+                  weight_kg: e.target.value
+                })} />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="height_sitting_cm">Height Sitting (cm)</Label>
-                  <Input
-                    id="height_sitting_cm"
-                    type="number"
-                    step="0.1"
-                    placeholder="e.g., 65"
-                    value={formData.height_sitting_cm}
-                    onChange={(e) => setFormData({ ...formData, height_sitting_cm: e.target.value })}
-                  />
+                  <Input id="height_sitting_cm" type="number" step="0.1" placeholder="e.g., 65" value={formData.height_sitting_cm} onChange={e => setFormData({
+                  ...formData,
+                  height_sitting_cm: e.target.value
+                })} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="arm_length_cm">Arm Length (cm)</Label>
-                  <Input
-                    id="arm_length_cm"
-                    type="number"
-                    step="0.1"
-                    placeholder="e.g., 45"
-                    value={formData.arm_length_cm}
-                    onChange={(e) => setFormData({ ...formData, arm_length_cm: e.target.value })}
-                  />
+                  <Input id="arm_length_cm" type="number" step="0.1" placeholder="e.g., 45" value={formData.arm_length_cm} onChange={e => setFormData({
+                  ...formData,
+                  arm_length_cm: e.target.value
+                })} />
                 </div>
               </div>
 
@@ -275,20 +254,14 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
         </Dialog>
       </CardHeader>
       <CardContent>
-        {loading ? (
-          <div className="text-center py-4 text-muted-foreground">Loading...</div>
-        ) : measurements.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground">
+        {loading ? <div className="text-center py-4 text-muted-foreground">Loading...</div> : measurements.length === 0 ? <div className="text-center py-8 text-muted-foreground">
             <Scale className="h-12 w-12 mx-auto mb-2 opacity-50" />
             <p>No measurements recorded yet</p>
-          </div>
-        ) : (
-          <div className="space-y-6">
+          </div> : <div className="space-y-6">
             {measurements.map((m, index) => {
-              const bmi = calculateBMI(m.height_cm, m.weight_kg);
-              const bmiCategory = getBMICategory(bmi);
-              return (
-                <div key={m.id}>
+          const bmi = calculateBMI(m.height_cm, m.weight_kg);
+          const bmiCategory = getBMICategory(bmi);
+          return <div key={m.id}>
                   {index > 0 && <Separator className="mb-6" />}
                   <div className="space-y-4">
                     {/* Header with date and actions */}
@@ -297,18 +270,10 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
                         {format(new Date(m.measurement_date), "dd MMMM yyyy")}
                       </p>
                       <div className="flex gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openEditDialog(m)}
-                        >
+                        <Button variant="ghost" size="icon" onClick={() => openEditDialog(m)}>
                           <Pencil className="h-4 w-4" />
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleDelete(m.id)}
-                        >
+                        <Button variant="ghost" size="icon" onClick={() => handleDelete(m.id)}>
                           <Trash2 className="h-4 w-4 text-destructive" />
                         </Button>
                       </div>
@@ -356,12 +321,9 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
                       </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                </div>;
+        })}
+          </div>}
       </CardContent>
-    </Card>
-  );
+    </Card>;
 }
