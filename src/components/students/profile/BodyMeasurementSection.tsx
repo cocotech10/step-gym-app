@@ -1,12 +1,12 @@
 import { useState, useEffect } from "react";
-import { Plus, Pencil, Trash2, Ruler, Scale, Calendar } from "lucide-react";
+import { Plus, Pencil, Trash2, Ruler, Scale } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -283,65 +283,82 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
             <p>No measurements recorded yet</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Height (cm)</TableHead>
-                  <TableHead>Weight (kg)</TableHead>
-                  <TableHead>Height Sitting</TableHead>
-                  <TableHead>Arm Length</TableHead>
-                  <TableHead>BMI</TableHead>
-                  <TableHead>BMI Category</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {measurements.map((m) => {
-                  const bmi = calculateBMI(m.height_cm, m.weight_kg);
-                  const bmiCategory = getBMICategory(bmi);
-                  return (
-                    <TableRow key={m.id}>
-                      <TableCell className="font-medium">
-                        <div className="flex items-center gap-2">
-                          <Calendar className="h-4 w-4 text-muted-foreground" />
-                          {format(new Date(m.measurement_date), "dd MMM yyyy")}
+          <div className="space-y-6">
+            {measurements.map((m, index) => {
+              const bmi = calculateBMI(m.height_cm, m.weight_kg);
+              const bmiCategory = getBMICategory(bmi);
+              return (
+                <div key={m.id}>
+                  {index > 0 && <Separator className="mb-6" />}
+                  <div className="space-y-4">
+                    {/* Header with date and actions */}
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium text-muted-foreground">
+                        {format(new Date(m.measurement_date), "dd MMMM yyyy")}
+                      </p>
+                      <div className="flex gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => openEditDialog(m)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDelete(m.id)}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </div>
+                    </div>
+
+                    {/* Grid layout for measurements */}
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-4">
+                      <div className="space-y-1">
+                        <p className="text-sm font-medium text-muted-foreground">Height (cm)</p>
+                        <div className="h-10 px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                          <span className="text-sm">{m.height_cm ?? "-"}</span>
                         </div>
-                      </TableCell>
-                      <TableCell>{m.height_cm ?? "-"}</TableCell>
-                      <TableCell>{m.weight_kg ?? "-"}</TableCell>
-                      <TableCell>{m.height_sitting_cm ?? "-"}</TableCell>
-                      <TableCell>{m.arm_length_cm ?? "-"}</TableCell>
-                      <TableCell>{bmi ? bmi.toFixed(1) : "-"}</TableCell>
-                      <TableCell>
-                        <Badge variant={bmiCategory.variant}>
-                          {bmiCategory.label}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openEditDialog(m)}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDelete(m.id)}
-                          >
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-sm font-medium text-muted-foreground">Weight (kg)</p>
+                        <div className="h-10 px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                          <span className="text-sm">{m.weight_kg ?? "-"}</span>
                         </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-sm font-medium text-muted-foreground">Height Sitting (cm)</p>
+                        <div className="h-10 px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                          <span className="text-sm">{m.height_sitting_cm ?? "-"}</span>
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-sm font-medium text-muted-foreground">Arm Length (cm)</p>
+                        <div className="h-10 px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                          <span className="text-sm">{m.arm_length_cm ?? "-"}</span>
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-sm font-medium text-muted-foreground">BMI</p>
+                        <div className="h-10 px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                          <span className="text-sm">{bmi ? bmi.toFixed(1) : "-"}</span>
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-sm font-medium text-muted-foreground">BMI Category</p>
+                        <div className="h-10 px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                          <Badge variant={bmiCategory.variant}>
+                            {bmiCategory.label}
+                          </Badge>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </CardContent>
