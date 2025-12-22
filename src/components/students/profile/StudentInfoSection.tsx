@@ -2,7 +2,7 @@ import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { ChevronDown, ChevronUp, Edit, Save, X, Camera, Trash2, Users, Cake, ClipboardList, Hash } from "lucide-react";
+import { Edit, Save, X, Camera, Trash2, Users, Cake, ClipboardList, Hash, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,11 +22,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { supabase } from "@/integrations/supabase/client";
 import { Student, Room } from "@/types/database";
@@ -48,7 +43,6 @@ interface StudentInfoSectionProps {
 }
 
 export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSectionProps) {
-  const [isOpen, setIsOpen] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -73,7 +67,7 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
       .map((n) => n[0])
       .join("")
       .toUpperCase()
-      .slice(0, 2);
+      .slice(0, 3);
   };
 
   const calculateAge = (dob: string) => {
@@ -100,7 +94,7 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
 
   const formatDateDisplay = (dateString: string) => {
     const date = new Date(dateString);
-    return date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+    return date.toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
   };
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -147,7 +141,7 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
 
       if (updateError) throw updateError;
 
-      toast({ title: "Foto profil berhasil diupload" });
+      toast({ title: "Profile photo uploaded successfully" });
       onUpdate();
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -159,7 +153,7 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
 
   const handleRemovePhoto = async () => {
     if (!student.photo_url) return;
-    if (!confirm("Apakah Anda yakin ingin menghapus foto profil?")) return;
+    if (!confirm("Are you sure you want to remove the profile photo?")) return;
 
     setUploading(true);
 
@@ -176,7 +170,7 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
 
       if (error) throw error;
 
-      toast({ title: "Foto profil berhasil dihapus" });
+      toast({ title: "Profile photo removed successfully" });
       onUpdate();
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -212,274 +206,391 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
     }
   }
 
+  const handleCancelEdit = () => {
+    form.reset({
+      student_name: student.student_name,
+      preferred_name: student.preferred_name || "",
+      date_of_birth: student.date_of_birth || "",
+      gender: student.gender || undefined,
+      room_id: student.room_id || undefined,
+      status: student.status,
+    });
+    setIsEditing(false);
+  };
+
   return (
-    <Collapsible open={isOpen} onOpenChange={setIsOpen}>
+    <div className="space-y-6">
+      {/* Profile Header Card */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CollapsibleTrigger className="flex items-center gap-2 hover:text-primary">
-            <CardTitle>Student Information</CardTitle>
-            {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-          </CollapsibleTrigger>
-          {!isEditing ? (
-            <Button variant="outline" size="sm" onClick={() => setIsEditing(true)}>
-              <Edit className="h-4 w-4 mr-2" />
-              Edit
-            </Button>
-          ) : (
-            <Button variant="outline" size="sm" onClick={() => setIsEditing(false)}>
-              <X className="h-4 w-4 mr-2" />
-              Cancel
-            </Button>
-          )}
-        </CardHeader>
-        <CollapsibleContent>
-          <CardContent>
-            {/* Profile Header Section - New Layout */}
-            <div className="flex flex-col md:flex-row gap-8 mb-6 pb-6 border-b">
-              {/* Left Side - Profile Picture */}
-              <div className="flex flex-col items-center">
-                <div className="relative">
-                  <div className="rounded-full p-1 bg-gradient-to-br from-primary/30 to-primary/10">
-                    <Avatar className="h-32 w-32 border-4 border-background">
-                      <AvatarImage src={student.photo_url || undefined} alt={student.student_name} />
-                      <AvatarFallback className="text-2xl bg-primary/10 text-primary">
-                        {getInitials(student.student_name)}
-                      </AvatarFallback>
-                    </Avatar>
-                  </div>
-                  
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={handleFileSelect}
-                    disabled={uploading}
-                  />
-
-                  {!uploading && (
-                    <Button
-                      variant="default"
-                      size="icon"
-                      className="absolute bottom-1 right-1 rounded-full shadow-md h-8 w-8"
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      <Camera className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-
-                <h3 className="text-lg font-semibold mt-3 text-center">{student.student_name}</h3>
+        <CardContent className="p-6">
+          <div className="flex flex-col md:flex-row gap-6">
+            {/* Avatar Section */}
+            <div className="flex flex-col items-center gap-3">
+              <div className="relative">
+                <Avatar className="h-32 w-32 bg-primary/20">
+                  <AvatarImage src={student.photo_url || undefined} alt={student.student_name} />
+                  <AvatarFallback className="text-3xl font-bold text-primary bg-primary/20">
+                    {getInitials(student.student_name)}
+                  </AvatarFallback>
+                </Avatar>
                 
-                <Badge 
-                  variant={student.status === "active" ? "default" : "secondary"}
-                  className="mt-2 capitalize"
-                >
-                  {student.status.replace("_", " ")}
-                </Badge>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleFileSelect}
+                  disabled={uploading}
+                />
 
-                {student.photo_url && (
+                {!uploading && (
                   <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleRemovePhoto}
-                    disabled={uploading}
-                    className="mt-2 text-destructive hover:text-destructive hover:bg-destructive/10"
+                    variant="default"
+                    size="icon"
+                    className="absolute bottom-0 right-0 rounded-full shadow-md h-8 w-8"
+                    onClick={() => fileInputRef.current?.click()}
                   >
-                    <Trash2 className="h-4 w-4 mr-1" />
-                    Remove
+                    <Camera className="h-4 w-4" />
                   </Button>
                 )}
               </div>
-
-              {/* Right Side - Info Cards Grid */}
-              <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Gender Card */}
-                <div className="flex items-center gap-4 p-4 border rounded-lg">
-                  <div className="p-2 rounded-lg bg-primary/10">
-                    <Users className="h-6 w-6 text-primary" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-primary font-medium">Gender</p>
-                    <p className="font-semibold capitalize">{student.gender || "-"}</p>
-                  </div>
-                </div>
-
-                {/* Age Card */}
-                <div className="flex items-center gap-4 p-4 border rounded-lg">
-                  <div className="p-2 rounded-lg bg-primary/10">
-                    <Cake className="h-6 w-6 text-primary" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-primary font-medium">Age</p>
-                    <p className="font-semibold">
-                      {student.date_of_birth 
-                        ? calculateAge(student.date_of_birth)
-                        : "-"}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Admission Number Card */}
-                <div className="flex items-center gap-4 p-4 border rounded-lg">
-                  <div className="p-2 rounded-lg bg-primary/10">
-                    <ClipboardList className="h-6 w-6 text-primary" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-primary font-medium">Admission Number</p>
-                    <p className="font-semibold">{student.admission_number || "-"}</p>
-                  </div>
-                </div>
-
-                {/* Room Card */}
-                <div className="flex items-center gap-4 p-4 border rounded-lg">
-                  <div className="p-2 rounded-lg bg-primary/10">
-                    <Hash className="h-6 w-6 text-primary" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-primary font-medium">Room</p>
-                    <p className="font-semibold">{student.room?.name || "-"}</p>
-                  </div>
-                </div>
+              <div className="text-center">
+                <h2 className="text-xl font-semibold">{student.student_name}</h2>
+                <Badge
+                  className={`mt-2 ${student.status === "active" ? "bg-green-500 hover:bg-green-600" : student.status === "on_hold" ? "bg-yellow-500 hover:bg-yellow-600" : "bg-gray-400"}`}
+                >
+                  {student.status === "active" ? "Active" : student.status === "on_hold" ? "On Hold" : "Inactive"}
+                </Badge>
               </div>
+              {student.photo_url && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleRemovePhoto}
+                  disabled={uploading}
+                  className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                >
+                  <Trash2 className="h-4 w-4 mr-1" />
+                  Remove Photo
+                </Button>
+              )}
             </div>
 
-            {isEditing ? (
-              <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="student_name"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Student Name *</FormLabel>
-                        <FormControl>
-                          <Input {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="preferred_name"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Preferred Name</FormLabel>
-                        <FormControl>
-                          <Input {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="date_of_birth"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Date of Birth</FormLabel>
-                        <FormControl>
-                          <Input type="date" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="gender"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Gender</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select gender" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="male">Male</SelectItem>
-                            <SelectItem value="female">Female</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="room_id"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Room</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select room" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {rooms.map((room) => (
-                              <SelectItem key={room.id} value={room.id}>
-                                {room.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="status"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Status *</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="active">Active</SelectItem>
-                            <SelectItem value="inactive">Inactive</SelectItem>
-                            <SelectItem value="on_hold">On Hold</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <div className="md:col-span-2">
-                    <Button type="submit" disabled={loading}>
-                      <Save className="h-4 w-4 mr-2" />
-                      {loading ? "Saving..." : "Save Changes"}
-                    </Button>
-                  </div>
-                </form>
-              </Form>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <p className="text-sm text-muted-foreground">Preferred Name</p>
-                  <p className="font-medium">{student.preferred_name || "-"}</p>
+            {/* Quick Info Cards */}
+            <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="flex items-center gap-3 p-4 border rounded-lg">
+                <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <Users className="h-5 w-5 text-primary" />
                 </div>
                 <div>
-                  <p className="text-sm text-muted-foreground">Registration Date</p>
-                  <p className="font-medium">
-                    {student.registration_date 
-                      ? new Date(student.registration_date).toLocaleDateString() 
-                      : "-"}
+                  <p className="text-sm text-primary font-medium">Gender</p>
+                  <p className="font-semibold capitalize">{student.gender || "-"}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 p-4 border rounded-lg">
+                <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <Cake className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <p className="text-sm text-primary font-medium">Age</p>
+                  <p className="font-semibold">
+                    {student.date_of_birth ? calculateAge(student.date_of_birth) : "-"}
                   </p>
                 </div>
               </div>
-            )}
-          </CardContent>
-        </CollapsibleContent>
+
+              <div className="flex items-center gap-3 p-4 border rounded-lg">
+                <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <ClipboardList className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <p className="text-sm text-primary font-medium">Admission Number</p>
+                  <p className="font-semibold">{student.admission_number || "-"}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 p-4 border rounded-lg">
+                <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <Hash className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <p className="text-sm text-primary font-medium">Room</p>
+                  <p className="font-semibold">{student.room?.name || "-"}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
       </Card>
-    </Collapsible>
+
+      {/* Student Information Section */}
+      <Card>
+        <CardHeader className="bg-primary/5 border-b flex flex-row items-center justify-between">
+          <CardTitle className="text-primary flex items-center gap-2">
+            <Users className="h-5 w-5" />
+            Student Information
+          </CardTitle>
+          {!isEditing ? (
+            <Button onClick={() => setIsEditing(true)} className="bg-primary">
+              <Pencil className="h-4 w-4 mr-2" />
+              Edit
+            </Button>
+          ) : (
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={handleCancelEdit}>
+                <X className="h-4 w-4 mr-2" />
+                Cancel
+              </Button>
+              <Button onClick={form.handleSubmit(onSubmit)} disabled={loading}>
+                <Save className="h-4 w-4 mr-2" />
+                {loading ? "Saving..." : "Save"}
+              </Button>
+            </div>
+          )}
+        </CardHeader>
+        <CardContent className="p-0">
+          {isEditing ? (
+            <Form {...form}>
+              <form className="divide-y">
+                {/* Name */}
+                <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                  <div className="text-muted-foreground flex items-center">Name</div>
+                  <div className="md:col-span-2">
+                    <FormField
+                      control={form.control}
+                      name="student_name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormControl>
+                            <Input {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
+
+                {/* Preferred Name */}
+                <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                  <div className="text-muted-foreground flex items-center">Preferred Name</div>
+                  <div className="md:col-span-2">
+                    <FormField
+                      control={form.control}
+                      name="preferred_name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormControl>
+                            <Input {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
+
+                {/* Birth Date */}
+                <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                  <div className="text-muted-foreground flex items-center">Birth Date</div>
+                  <div className="md:col-span-2">
+                    <FormField
+                      control={form.control}
+                      name="date_of_birth"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormControl>
+                            <Input type="date" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
+
+                {/* Gender */}
+                <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                  <div className="text-muted-foreground flex items-center">Gender</div>
+                  <div className="md:col-span-2">
+                    <FormField
+                      control={form.control}
+                      name="gender"
+                      render={({ field }) => (
+                        <FormItem>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger className="w-full md:w-48">
+                                <SelectValue placeholder="Select gender" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="male">Male</SelectItem>
+                              <SelectItem value="female">Female</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
+
+                {/* Room */}
+                <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                  <div className="text-muted-foreground flex items-center">Room</div>
+                  <div className="md:col-span-2">
+                    <FormField
+                      control={form.control}
+                      name="room_id"
+                      render={({ field }) => (
+                        <FormItem>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger className="w-full md:w-48">
+                                <SelectValue placeholder="Select room" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {rooms.map((room) => (
+                                <SelectItem key={room.id} value={room.id}>
+                                  {room.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
+
+                {/* Status */}
+                <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                  <div className="text-muted-foreground flex items-center">Status</div>
+                  <div className="md:col-span-2">
+                    <FormField
+                      control={form.control}
+                      name="status"
+                      render={({ field }) => (
+                        <FormItem>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger className="w-full md:w-48">
+                                <SelectValue />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="active">Active</SelectItem>
+                              <SelectItem value="inactive">Inactive</SelectItem>
+                              <SelectItem value="on_hold">On Hold</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
+
+                {/* Registration Date */}
+                <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                  <div className="text-muted-foreground flex items-center">Registration Date</div>
+                  <div className="md:col-span-2">
+                    <span className="font-medium">
+                      {student.registration_date ? formatDateDisplay(student.registration_date) : "-"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Admission Number */}
+                <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                  <div className="text-muted-foreground flex items-center">Admission Number</div>
+                  <div className="md:col-span-2">
+                    <span className="font-medium">{student.admission_number || "-"}</span>
+                  </div>
+                </div>
+              </form>
+            </Form>
+          ) : (
+            <div className="divide-y">
+              {/* Name */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Name</div>
+                <div className="md:col-span-2">
+                  <span className="font-medium">{student.student_name}</span>
+                </div>
+              </div>
+
+              {/* Preferred Name */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Preferred Name</div>
+                <div className="md:col-span-2">
+                  <span className="font-medium">{student.preferred_name || "-"}</span>
+                </div>
+              </div>
+
+              {/* Birth Date */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Birth Date</div>
+                <div className="md:col-span-2">
+                  <span className="font-medium">
+                    {student.date_of_birth ? formatDateDisplay(student.date_of_birth) : "-"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Gender */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Gender</div>
+                <div className="md:col-span-2">
+                  <span className="font-medium capitalize">{student.gender || "-"}</span>
+                </div>
+              </div>
+
+              {/* Room */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Room</div>
+                <div className="md:col-span-2">
+                  <span className="font-medium">{student.room?.name || "-"}</span>
+                </div>
+              </div>
+
+              {/* Status */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Status</div>
+                <div className="md:col-span-2">
+                  <Badge
+                    className={student.status === "active" ? "bg-green-500" : student.status === "on_hold" ? "bg-yellow-500" : "bg-gray-400"}
+                  >
+                    {student.status === "active" ? "Active" : student.status === "on_hold" ? "On Hold" : "Inactive"}
+                  </Badge>
+                </div>
+              </div>
+
+              {/* Registration Date */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Registration Date</div>
+                <div className="md:col-span-2">
+                  <span className="font-medium">
+                    {student.registration_date ? formatDateDisplay(student.registration_date) : "-"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Admission Number */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Admission Number</div>
+                <div className="md:col-span-2">
+                  <span className="font-medium">{student.admission_number || "-"}</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }
