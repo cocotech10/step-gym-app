@@ -16,6 +16,7 @@ export interface Student {
   date_of_birth: string | null;
   registration_date: string | null;
   admission_number: string | null;
+  photo_url: string | null;
   created_at: string;
   updated_at: string;
   room?: Room;

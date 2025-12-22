@@ -476,6 +476,7 @@ export type Database = {
           date_of_birth: string | null
           gender: string | null
           id: string
+          photo_url: string | null
           preferred_name: string | null
           registration_date: string | null
           room_id: string | null
@@ -489,6 +490,7 @@ export type Database = {
           date_of_birth?: string | null
           gender?: string | null
           id?: string
+          photo_url?: string | null
           preferred_name?: string | null
           registration_date?: string | null
           room_id?: string | null
@@ -502,6 +504,7 @@ export type Database = {
           date_of_birth?: string | null
           gender?: string | null
           id?: string
+          photo_url?: string | null
           preferred_name?: string | null
           registration_date?: string | null
           room_id?: string | null
