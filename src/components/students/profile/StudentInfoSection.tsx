@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { ChevronDown, ChevronUp, Edit, Save, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Edit, Save, X, Camera, Upload, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -26,6 +26,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { supabase } from "@/integrations/supabase/client";
 import { Student, Room } from "@/types/database";
 import { useToast } from "@/hooks/use-toast";
@@ -49,6 +50,8 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
   const [isOpen, setIsOpen] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   const form = useForm({
@@ -62,6 +65,97 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
       status: student.status,
     },
   });
+
+  const getInitials = (name: string) => {
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2);
+  };
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast({ title: "Error", description: "Please select an image file", variant: "destructive" });
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast({ title: "Error", description: "Image size must be less than 5MB", variant: "destructive" });
+      return;
+    }
+
+    setUploading(true);
+
+    try {
+      if (student.photo_url) {
+        const oldPath = student.photo_url.split("/student-photos/")[1];
+        if (oldPath) {
+          await supabase.storage.from("student-photos").remove([oldPath]);
+        }
+      }
+
+      const fileExt = file.name.split(".").pop();
+      const fileName = `${student.id}/${Date.now()}.${fileExt}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("student-photos")
+        .upload(fileName, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from("student-photos")
+        .getPublicUrl(fileName);
+
+      const { error: updateError } = await supabase
+        .from("students")
+        .update({ photo_url: urlData.publicUrl })
+        .eq("id", student.id);
+
+      if (updateError) throw updateError;
+
+      toast({ title: "Foto profil berhasil diupload" });
+      onUpdate();
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    if (!student.photo_url) return;
+    if (!confirm("Apakah Anda yakin ingin menghapus foto profil?")) return;
+
+    setUploading(true);
+
+    try {
+      const path = student.photo_url.split("/student-photos/")[1];
+      if (path) {
+        await supabase.storage.from("student-photos").remove([path]);
+      }
+
+      const { error } = await supabase
+        .from("students")
+        .update({ photo_url: null })
+        .eq("id", student.id);
+
+      if (error) throw error;
+
+      toast({ title: "Foto profil berhasil dihapus" });
+      onUpdate();
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    } finally {
+      setUploading(false);
+    }
+  };
 
   async function onSubmit(data: z.infer<typeof formSchema>) {
     setLoading(true);
@@ -112,6 +206,61 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
         </CardHeader>
         <CollapsibleContent>
           <CardContent>
+            {/* Profile Picture Section */}
+            <div className="flex flex-col items-center mb-6 pb-6 border-b">
+              <div className="relative">
+                <Avatar className="h-24 w-24 border-4 border-background shadow-lg">
+                  <AvatarImage src={student.photo_url || undefined} alt={student.student_name} />
+                  <AvatarFallback className="text-xl bg-primary/10 text-primary">
+                    {getInitials(student.student_name)}
+                  </AvatarFallback>
+                </Avatar>
+                
+                {!uploading && (
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="absolute bottom-0 right-0 rounded-full shadow-md h-8 w-8"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Camera className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleFileSelect}
+                disabled={uploading}
+              />
+
+              <div className="flex gap-2 mt-3">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading}
+                >
+                  <Upload className="h-4 w-4 mr-2" />
+                  {uploading ? "Uploading..." : "Upload Foto"}
+                </Button>
+                
+                {student.photo_url && (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={handleRemovePhoto}
+                    disabled={uploading}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+            </div>
+
             {isEditing ? (
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="grid grid-cols-1 md:grid-cols-2 gap-4">
