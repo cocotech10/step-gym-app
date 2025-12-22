@@ -171,97 +171,14 @@ export function BodyMeasurementSection({
   const previewBMICategory = getBMICategory(previewBMI);
   return <Collapsible open={isOpen} onOpenChange={setIsOpen}>
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CollapsibleTrigger className="flex items-center gap-2 hover:text-primary flex-1">
+      <CardHeader>
+        <CollapsibleTrigger className="flex items-center gap-2 hover:text-primary w-full">
           <CardTitle className="flex-1 text-left">Body Measurements</CardTitle>
           {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </CollapsibleTrigger>
-        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogTrigger asChild>
-            <Button size="sm" onClick={openAddDialog}>
-              <Plus className="h-4 w-4 mr-2" />
-              Add Measurement
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>
-                {editingMeasurement ? "Edit Measurement" : "Add Measurement"}
-              </DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="measurement_date">Measurement Date</Label>
-                <Input id="measurement_date" type="date" value={formData.measurement_date} onChange={e => setFormData({
-                ...formData,
-                measurement_date: e.target.value
-              })} required />
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="height_cm">Height (cm)</Label>
-                  <Input id="height_cm" type="number" step="0.1" placeholder="e.g., 120" value={formData.height_cm} onChange={e => setFormData({
-                  ...formData,
-                  height_cm: e.target.value
-                })} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="weight_kg">Weight (kg)</Label>
-                  <Input id="weight_kg" type="number" step="0.1" placeholder="e.g., 25" value={formData.weight_kg} onChange={e => setFormData({
-                  ...formData,
-                  weight_kg: e.target.value
-                })} />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="height_sitting_cm">Height Sitting (cm)</Label>
-                  <Input id="height_sitting_cm" type="number" step="0.1" placeholder="e.g., 65" value={formData.height_sitting_cm} onChange={e => setFormData({
-                  ...formData,
-                  height_sitting_cm: e.target.value
-                })} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="arm_length_cm">Arm Length (cm)</Label>
-                  <Input id="arm_length_cm" type="number" step="0.1" placeholder="e.g., 45" value={formData.arm_length_cm} onChange={e => setFormData({
-                  ...formData,
-                  arm_length_cm: e.target.value
-                })} />
-                </div>
-              </div>
-
-              {/* BMI Preview */}
-              <div className="rounded-lg bg-muted p-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">BMI</span>
-                  <span className="font-semibold">
-                    {previewBMI ? previewBMI.toFixed(1) : "-"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">BMI Category</span>
-                  <Badge variant={previewBMICategory.variant}>
-                    {previewBMICategory.label}
-                  </Badge>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit">
-                  {editingMeasurement ? "Update" : "Add"}
-                </Button>
-              </div>
-            </form>
-          </DialogContent>
-        </Dialog>
       </CardHeader>
       <CollapsibleContent>
-        <CardContent>
+        <CardContent className="space-y-6">
           {loading ? <div className="text-center py-4 text-muted-foreground">Loading...</div> : measurements.length === 0 ? <div className="text-center py-8 text-muted-foreground">
               <Scale className="h-12 w-12 mx-auto mb-2 opacity-50" />
               <p>No measurements recorded yet</p>
@@ -332,6 +249,91 @@ export function BodyMeasurementSection({
                   </div>;
           })}
             </div>}
+
+          {/* Add Measurement Button */}
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <DialogTrigger asChild>
+              <Button onClick={openAddDialog}>
+                <Plus className="h-4 w-4 mr-2" />
+                Add Measurement
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>
+                  {editingMeasurement ? "Edit Measurement" : "Add Measurement"}
+                </DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="measurement_date">Measurement Date</Label>
+                  <Input id="measurement_date" type="date" value={formData.measurement_date} onChange={e => setFormData({
+                  ...formData,
+                  measurement_date: e.target.value
+                })} required />
+                </div>
+                
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="height_cm">Height (cm)</Label>
+                    <Input id="height_cm" type="number" step="0.1" placeholder="e.g., 120" value={formData.height_cm} onChange={e => setFormData({
+                    ...formData,
+                    height_cm: e.target.value
+                  })} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="weight_kg">Weight (kg)</Label>
+                    <Input id="weight_kg" type="number" step="0.1" placeholder="e.g., 25" value={formData.weight_kg} onChange={e => setFormData({
+                    ...formData,
+                    weight_kg: e.target.value
+                  })} />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="height_sitting_cm">Height Sitting (cm)</Label>
+                    <Input id="height_sitting_cm" type="number" step="0.1" placeholder="e.g., 65" value={formData.height_sitting_cm} onChange={e => setFormData({
+                    ...formData,
+                    height_sitting_cm: e.target.value
+                  })} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="arm_length_cm">Arm Length (cm)</Label>
+                    <Input id="arm_length_cm" type="number" step="0.1" placeholder="e.g., 45" value={formData.arm_length_cm} onChange={e => setFormData({
+                    ...formData,
+                    arm_length_cm: e.target.value
+                  })} />
+                  </div>
+                </div>
+
+                {/* BMI Preview */}
+                <div className="rounded-lg bg-muted p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">BMI</span>
+                    <span className="font-semibold">
+                      {previewBMI ? previewBMI.toFixed(1) : "-"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">BMI Category</span>
+                    <Badge variant={previewBMICategory.variant}>
+                      {previewBMICategory.label}
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2">
+                  <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit">
+                    {editingMeasurement ? "Update" : "Add"}
+                  </Button>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
         </CardContent>
       </CollapsibleContent>
     </Card>
