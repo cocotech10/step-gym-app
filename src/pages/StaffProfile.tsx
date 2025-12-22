@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Save, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, Save, Trash2, Upload, Pencil, User, Calendar, Briefcase, Building2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -30,16 +31,25 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { Staff, Room } from "@/types/database";
 import { toast } from "sonner";
+import { format } from "date-fns";
+
+const roleLabels: Record<string, string> = {
+  super_admin: "Super Admin",
+  administrator: "Administrator",
+  teacher: "Teacher",
+};
 
 export default function StaffProfile() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [staff, setStaff] = useState<Staff | null>(null);
   const [rooms, setRooms] = useState<Room[]>([]);
+  const [staffRooms, setStaffRooms] = useState<Room[]>([]);
   const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -71,12 +81,15 @@ export default function StaffProfile() {
     }
 
     // Fetch staff rooms
-    const { data: staffRooms } = await supabase
+    const { data: staffRoomsData } = await supabase
       .from("staff_rooms")
-      .select("room_id")
+      .select("room_id, rooms(*)")
       .eq("staff_id", id);
 
+    const assignedRooms = staffRoomsData?.map((sr: any) => sr.rooms).filter(Boolean) || [];
+
     setStaff(staffData as Staff);
+    setStaffRooms(assignedRooms);
     setFormData({
       name: staffData.name || "",
       email: staffData.email || "",
@@ -89,7 +102,7 @@ export default function StaffProfile() {
       joining_date: staffData.joining_date || "",
       photo_url: staffData.photo_url || "",
     });
-    setSelectedRoomIds(staffRooms?.map((sr) => sr.room_id) || []);
+    setSelectedRoomIds(staffRoomsData?.map((sr) => sr.room_id) || []);
     setLoading(false);
   };
 
@@ -121,7 +134,7 @@ export default function StaffProfile() {
 
     setUploading(true);
     const fileExt = file.name.split(".").pop();
-    const filePath = `${id}/${Date.now()}.${fileExt}`;
+    const filePath = `staff/${id}/${Date.now()}.${fileExt}`;
 
     const { error: uploadError } = await supabase.storage
       .from("student-photos")
@@ -179,8 +192,12 @@ export default function StaffProfile() {
       await supabase.from("staff_rooms").insert(roomInserts);
     }
 
+    // Refetch to update staffRooms display
+    await fetchStaff();
+    
     toast.success("Staff updated successfully");
     setSaving(false);
+    setIsEditing(false);
   };
 
   const handleDelete = async () => {
@@ -197,6 +214,43 @@ export default function StaffProfile() {
     navigate("/staff");
   };
 
+  const handleCancelEdit = () => {
+    // Reset form data to original staff data
+    if (staff) {
+      setFormData({
+        name: staff.name || "",
+        email: staff.email || "",
+        phone_number: staff.phone_number || "",
+        date_of_birth: staff.date_of_birth || "",
+        gender: staff.gender || "",
+        address: staff.address || "",
+        role: staff.role || "teacher",
+        status: staff.status || "active",
+        joining_date: staff.joining_date || "",
+        photo_url: staff.photo_url || "",
+      });
+    }
+    setIsEditing(false);
+  };
+
+  const formatDate = (dateStr: string | null) => {
+    if (!dateStr) return "-";
+    try {
+      return format(new Date(dateStr), "dd MMMM yyyy");
+    } catch {
+      return dateStr;
+    }
+  };
+
+  const getInitials = (name: string) => {
+    return name
+      .split(" ")
+      .map((n) => n.charAt(0))
+      .join("")
+      .toUpperCase()
+      .slice(0, 3);
+  };
+
   if (loading) {
     return (
       <DashboardLayout>
@@ -211,229 +265,368 @@ export default function StaffProfile() {
     <DashboardLayout>
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => navigate("/staff")}>
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-            <div>
-              <h1 className="text-2xl font-bold">{staff?.name}</h1>
-              <p className="text-muted-foreground">{staff?.employee_code}</p>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="destructive" size="sm">
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Delete
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Delete Staff Member</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Are you sure you want to delete this staff member? This action cannot be undone.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-            <Button onClick={handleSave} disabled={saving}>
-              <Save className="h-4 w-4 mr-2" />
-              {saving ? "Saving..." : "Save Changes"}
-            </Button>
-          </div>
+        <div className="flex items-center gap-4">
+          <Button variant="ghost" size="icon" onClick={() => navigate("/staff")}>
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <h1 className="text-2xl font-bold">Staff Profile</h1>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Profile Photo */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Profile Photo</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col items-center gap-4">
-              <Avatar className="h-32 w-32">
-                <AvatarImage src={formData.photo_url} />
-                <AvatarFallback className="text-2xl">
-                  {formData.name?.charAt(0)?.toUpperCase() || "S"}
-                </AvatarFallback>
-              </Avatar>
-              <div className="relative">
-                <Input
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePhotoUpload}
-                  className="hidden"
-                  id="photo-upload"
-                  disabled={uploading}
-                />
-                <Label htmlFor="photo-upload">
-                  <Button variant="outline" asChild disabled={uploading}>
-                    <span>
-                      <Upload className="h-4 w-4 mr-2" />
-                      {uploading ? "Uploading..." : "Upload Photo"}
-                    </span>
-                  </Button>
-                </Label>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Personal Information */}
-          <Card className="lg:col-span-2">
-            <CardHeader>
-              <CardTitle>Personal Information</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="name">Name *</Label>
-                  <Input
-                    id="name"
-                    value={formData.name}
-                    onChange={(e) => handleInputChange("name", e.target.value)}
-                  />
+        {/* Profile Header Card */}
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex flex-col md:flex-row gap-6">
+              {/* Avatar Section */}
+              <div className="flex flex-col items-center gap-3">
+                <div className="relative">
+                  <Avatar className="h-32 w-32 bg-primary/20">
+                    <AvatarImage src={formData.photo_url} />
+                    <AvatarFallback className="text-3xl font-bold text-primary bg-primary/20">
+                      {getInitials(formData.name || "S")}
+                    </AvatarFallback>
+                  </Avatar>
+                  {isEditing && (
+                    <div className="absolute bottom-0 right-0">
+                      <Input
+                        type="file"
+                        accept="image/*"
+                        onChange={handlePhotoUpload}
+                        className="hidden"
+                        id="photo-upload"
+                        disabled={uploading}
+                      />
+                      <Label htmlFor="photo-upload">
+                        <div className="h-8 w-8 bg-primary rounded-full flex items-center justify-center cursor-pointer hover:bg-primary/90">
+                          <Upload className="h-4 w-4 text-primary-foreground" />
+                        </div>
+                      </Label>
+                    </div>
+                  )}
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => handleInputChange("email", e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="phone">Phone Number</Label>
-                  <Input
-                    id="phone"
-                    value={formData.phone_number}
-                    onChange={(e) => handleInputChange("phone_number", e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="dob">Date of Birth</Label>
-                  <Input
-                    id="dob"
-                    type="date"
-                    value={formData.date_of_birth}
-                    onChange={(e) => handleInputChange("date_of_birth", e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="gender">Gender</Label>
-                  <Select
-                    value={formData.gender}
-                    onValueChange={(value) => handleInputChange("gender", value)}
+                <div className="text-center">
+                  <h2 className="text-xl font-semibold">{formData.name}</h2>
+                  <p className="text-muted-foreground">{roleLabels[formData.role] || formData.role}</p>
+                  <Badge
+                    className={`mt-2 ${formData.status === "active" ? "bg-green-500 hover:bg-green-600" : "bg-gray-400"}`}
                   >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select gender" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="male">Male</SelectItem>
-                      <SelectItem value="female">Female</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="joining_date">Joining Date</Label>
-                  <Input
-                    id="joining_date"
-                    type="date"
-                    value={formData.joining_date}
-                    onChange={(e) => handleInputChange("joining_date", e.target.value)}
-                  />
+                    {formData.status === "active" ? "Active" : "Inactive"}
+                  </Badge>
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="address">Address</Label>
-                <Textarea
-                  id="address"
-                  value={formData.address}
-                  onChange={(e) => handleInputChange("address", e.target.value)}
-                  rows={3}
-                />
-              </div>
-            </CardContent>
-          </Card>
 
-          {/* Employment Information */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Employment Details</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label>Employee Code</Label>
-                <Input value={staff?.employee_code || ""} disabled />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="role">Role</Label>
-                <Select
-                  value={formData.role}
-                  onValueChange={(value) => handleInputChange("role", value)}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select role" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="super_admin">Super Admin</SelectItem>
-                    <SelectItem value="administrator">Administrator</SelectItem>
-                    <SelectItem value="teacher">Teacher</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="status">Status</Label>
-                <Select
-                  value={formData.status}
-                  onValueChange={(value) => handleInputChange("status", value)}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="active">Active</SelectItem>
-                    <SelectItem value="inactive">Inactive</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Room Assignments */}
-          <Card className="lg:col-span-2">
-            <CardHeader>
-              <CardTitle>Room Assignments</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                {rooms.map((room) => (
-                  <div
-                    key={room.id}
-                    className="flex items-center space-x-2 p-2 border rounded-md"
-                  >
-                    <Checkbox
-                      id={`room-${room.id}`}
-                      checked={selectedRoomIds.includes(room.id)}
-                      onCheckedChange={() => handleRoomToggle(room.id)}
-                    />
-                    <Label htmlFor={`room-${room.id}`} className="cursor-pointer">
-                      {room.name}
-                    </Label>
+              {/* Quick Info Cards */}
+              <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex items-center gap-3 p-4 border rounded-lg">
+                  <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <User className="h-5 w-5 text-primary" />
                   </div>
-                ))}
+                  <div>
+                    <p className="text-sm text-primary font-medium">Gender</p>
+                    <p className="font-semibold capitalize">{formData.gender || "-"}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 p-4 border rounded-lg">
+                  <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <Calendar className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-primary font-medium">Date of Birth</p>
+                    <p className="font-semibold">{formatDate(formData.date_of_birth)}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 p-4 border rounded-lg">
+                  <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <Briefcase className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-primary font-medium">Employee Code</p>
+                    <p className="font-semibold">{staff?.employee_code || "-"}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 p-4 border rounded-lg">
+                  <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <Building2 className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-primary font-medium">Assigned Rooms</p>
+                    <p className="font-semibold">
+                      {staffRooms.length > 0 ? staffRooms.map(r => r.name).join(", ") : "-"}
+                    </p>
+                  </div>
+                </div>
               </div>
-              {rooms.length === 0 && (
-                <p className="text-muted-foreground text-sm">No rooms available</p>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+
+              {/* Actions */}
+              <div className="flex flex-col gap-2">
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="destructive" size="sm">
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Delete
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Delete Staff Member</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        Are you sure you want to delete this staff member? This action cannot be undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Staff Information Section */}
+        <Card>
+          <CardHeader className="bg-primary/5 border-b flex flex-row items-center justify-between">
+            <CardTitle className="text-primary flex items-center gap-2">
+              <User className="h-5 w-5" />
+              Staff Information
+            </CardTitle>
+            {!isEditing ? (
+              <Button onClick={() => setIsEditing(true)} className="bg-primary">
+                <Pencil className="h-4 w-4 mr-2" />
+                Edit
+              </Button>
+            ) : (
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={handleCancelEdit}>
+                  <X className="h-4 w-4 mr-2" />
+                  Cancel
+                </Button>
+                <Button onClick={handleSave} disabled={saving}>
+                  <Save className="h-4 w-4 mr-2" />
+                  {saving ? "Saving..." : "Save"}
+                </Button>
+              </div>
+            )}
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="divide-y">
+              {/* Name */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Name</div>
+                <div className="md:col-span-2">
+                  {isEditing ? (
+                    <Input
+                      value={formData.name}
+                      onChange={(e) => handleInputChange("name", e.target.value)}
+                    />
+                  ) : (
+                    <span className="font-medium">{formData.name}</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Birth Date */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Birth Date</div>
+                <div className="md:col-span-2">
+                  {isEditing ? (
+                    <Input
+                      type="date"
+                      value={formData.date_of_birth}
+                      onChange={(e) => handleInputChange("date_of_birth", e.target.value)}
+                    />
+                  ) : (
+                    <span className="font-medium">{formatDate(formData.date_of_birth)}</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Gender */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Gender</div>
+                <div className="md:col-span-2">
+                  {isEditing ? (
+                    <Select
+                      value={formData.gender}
+                      onValueChange={(value) => handleInputChange("gender", value)}
+                    >
+                      <SelectTrigger className="w-full md:w-48">
+                        <SelectValue placeholder="Select gender" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="male">Male</SelectItem>
+                        <SelectItem value="female">Female</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <span className="font-medium capitalize">{formData.gender || "-"}</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Email */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Email</div>
+                <div className="md:col-span-2">
+                  {isEditing ? (
+                    <Input
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => handleInputChange("email", e.target.value)}
+                    />
+                  ) : (
+                    <span className="font-medium">{formData.email || "-"}</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Phone Number */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Phone Number</div>
+                <div className="md:col-span-2">
+                  {isEditing ? (
+                    <Input
+                      value={formData.phone_number}
+                      onChange={(e) => handleInputChange("phone_number", e.target.value)}
+                    />
+                  ) : (
+                    <span className="font-medium">{formData.phone_number || "-"}</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Address */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Address</div>
+                <div className="md:col-span-2">
+                  {isEditing ? (
+                    <Textarea
+                      value={formData.address}
+                      onChange={(e) => handleInputChange("address", e.target.value)}
+                      rows={2}
+                    />
+                  ) : (
+                    <span className="font-medium">{formData.address || "-"}</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Role */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Role</div>
+                <div className="md:col-span-2">
+                  {isEditing ? (
+                    <Select
+                      value={formData.role}
+                      onValueChange={(value) => handleInputChange("role", value)}
+                    >
+                      <SelectTrigger className="w-full md:w-48">
+                        <SelectValue placeholder="Select role" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="super_admin">Super Admin</SelectItem>
+                        <SelectItem value="administrator">Administrator</SelectItem>
+                        <SelectItem value="teacher">Teacher</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <span className="font-medium">{roleLabels[formData.role] || formData.role}</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Status */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Status</div>
+                <div className="md:col-span-2">
+                  {isEditing ? (
+                    <Select
+                      value={formData.status}
+                      onValueChange={(value) => handleInputChange("status", value)}
+                    >
+                      <SelectTrigger className="w-full md:w-48">
+                        <SelectValue placeholder="Select status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="active">Active</SelectItem>
+                        <SelectItem value="inactive">Inactive</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Badge className={formData.status === "active" ? "bg-green-500" : "bg-gray-400"}>
+                      {formData.status === "active" ? "Active" : "Inactive"}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+
+              {/* Joining Date */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Joining Date</div>
+                <div className="md:col-span-2">
+                  {isEditing ? (
+                    <Input
+                      type="date"
+                      value={formData.joining_date}
+                      onChange={(e) => handleInputChange("joining_date", e.target.value)}
+                    />
+                  ) : (
+                    <span className="font-medium">{formatDate(formData.joining_date)}</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Employee Code */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Employee Code</div>
+                <div className="md:col-span-2">
+                  <span className="font-medium">{staff?.employee_code || "-"}</span>
+                </div>
+              </div>
+
+              {/* Rooms */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Assigned Rooms</div>
+                <div className="md:col-span-2">
+                  {isEditing ? (
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                      {rooms.map((room) => (
+                        <div key={room.id} className="flex items-center space-x-2">
+                          <Checkbox
+                            id={`room-${room.id}`}
+                            checked={selectedRoomIds.includes(room.id)}
+                            onCheckedChange={() => handleRoomToggle(room.id)}
+                          />
+                          <Label htmlFor={`room-${room.id}`} className="text-sm cursor-pointer">
+                            {room.name}
+                          </Label>
+                        </div>
+                      ))}
+                      {rooms.length === 0 && (
+                        <p className="text-muted-foreground text-sm">No rooms available</p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {staffRooms.length > 0 ? (
+                        staffRooms.map((room) => (
+                          <Badge key={room.id} variant="secondary">
+                            {room.name}
+                          </Badge>
+                        ))
+                      ) : (
+                        <span className="font-medium">-</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </DashboardLayout>
   );
