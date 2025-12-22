@@ -7,6 +7,7 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { StudentInfoSection } from "@/components/students/profile/StudentInfoSection";
 import { HealthInfoSection } from "@/components/students/profile/HealthInfoSection";
 import { ParentDetailsSection } from "@/components/students/profile/ParentDetailsSection";
+import { BodyMeasurementSection } from "@/components/students/profile/BodyMeasurementSection";
 import { StudentAttendanceTab } from "@/components/students/profile/StudentAttendanceTab";
 import { StudentBillingTab } from "@/components/students/profile/StudentBillingTab";
 import { StudentProgressTab } from "@/components/students/profile/StudentProgressTab";
@@ -86,6 +87,7 @@ export default function StudentProfile() {
           <TabsContent value="profile" className="space-y-6">
             <StudentInfoSection student={student} rooms={rooms} onUpdate={fetchStudent} />
             <HealthInfoSection studentId={student.id} />
+            <BodyMeasurementSection studentId={student.id} />
             <ParentDetailsSection studentId={student.id} />
           </TabsContent>
 

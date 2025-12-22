@@ -316,6 +316,50 @@ export type Database = {
           },
         ]
       }
+      student_body_measurements: {
+        Row: {
+          arm_length_cm: number | null
+          created_at: string
+          height_cm: number | null
+          height_sitting_cm: number | null
+          id: string
+          measurement_date: string
+          student_id: string
+          updated_at: string
+          weight_kg: number | null
+        }
+        Insert: {
+          arm_length_cm?: number | null
+          created_at?: string
+          height_cm?: number | null
+          height_sitting_cm?: number | null
+          id?: string
+          measurement_date?: string
+          student_id: string
+          updated_at?: string
+          weight_kg?: number | null
+        }
+        Update: {
+          arm_length_cm?: number | null
+          created_at?: string
+          height_cm?: number | null
+          height_sitting_cm?: number | null
+          id?: string
+          measurement_date?: string
+          student_id?: string
+          updated_at?: string
+          weight_kg?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_body_measurements_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_health_info: {
         Row: {
           blood_type: string | null
