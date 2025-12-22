@@ -305,16 +305,16 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
                   </div>
                 </div>
 
-                {/* Date of Birth Card */}
+                {/* Age Card */}
                 <div className="flex items-center gap-4 p-4 border rounded-lg">
                   <div className="p-2 rounded-lg bg-primary/10">
                     <Cake className="h-6 w-6 text-primary" />
                   </div>
                   <div>
-                    <p className="text-sm text-primary font-medium">Date Of Birth</p>
+                    <p className="text-sm text-primary font-medium">Age</p>
                     <p className="font-semibold">
                       {student.date_of_birth 
-                        ? `${formatDateDisplay(student.date_of_birth)} (${calculateAge(student.date_of_birth)})`
+                        ? calculateAge(student.date_of_birth)
                         : "-"}
                     </p>
                   </div>
