@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { StudentInfoSection } from "@/components/students/profile/StudentInfoSection";
-import { StudentProfilePicture } from "@/components/students/profile/StudentProfilePicture";
 import { HealthInfoSection } from "@/components/students/profile/HealthInfoSection";
 import { ParentDetailsSection } from "@/components/students/profile/ParentDetailsSection";
 import { StudentAttendanceTab } from "@/components/students/profile/StudentAttendanceTab";
@@ -85,17 +84,7 @@ export default function StudentProfile() {
           </TabsList>
 
           <TabsContent value="profile" className="space-y-6">
-            <div className="flex flex-col md:flex-row gap-6">
-              <StudentProfilePicture
-                studentId={student.id}
-                studentName={student.student_name}
-                photoUrl={student.photo_url}
-                onUpdate={fetchStudent}
-              />
-              <div className="flex-1">
-                <StudentInfoSection student={student} rooms={rooms} onUpdate={fetchStudent} />
-              </div>
-            </div>
+            <StudentInfoSection student={student} rooms={rooms} onUpdate={fetchStudent} />
             <HealthInfoSection studentId={student.id} />
             <ParentDetailsSection studentId={student.id} />
           </TabsContent>
