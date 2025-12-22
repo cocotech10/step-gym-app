@@ -2,8 +2,9 @@ import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { ChevronDown, ChevronUp, Edit, Save, X, Camera, Upload, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Edit, Save, X, Camera, Trash2, Users, Cake, ClipboardList, Hash } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Form,
@@ -73,6 +74,33 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
       .join("")
       .toUpperCase()
       .slice(0, 2);
+  };
+
+  const calculateAge = (dob: string) => {
+    const birthDate = new Date(dob);
+    const today = new Date();
+    let years = today.getFullYear() - birthDate.getFullYear();
+    let months = today.getMonth() - birthDate.getMonth();
+    
+    if (months < 0) {
+      years--;
+      months += 12;
+    }
+    
+    if (today.getDate() < birthDate.getDate()) {
+      months--;
+      if (months < 0) {
+        years--;
+        months += 12;
+      }
+    }
+    
+    return `${years} year ${months} month`;
+  };
+
+  const formatDateDisplay = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
   };
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -206,58 +234,113 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
         </CardHeader>
         <CollapsibleContent>
           <CardContent>
-            {/* Profile Picture Section */}
-            <div className="flex flex-col items-center mb-6 pb-6 border-b">
-              <div className="relative">
-                <Avatar className="h-24 w-24 border-4 border-background shadow-lg">
-                  <AvatarImage src={student.photo_url || undefined} alt={student.student_name} />
-                  <AvatarFallback className="text-xl bg-primary/10 text-primary">
-                    {getInitials(student.student_name)}
-                  </AvatarFallback>
-                </Avatar>
+            {/* Profile Header Section - New Layout */}
+            <div className="flex flex-col md:flex-row gap-8 mb-6 pb-6 border-b">
+              {/* Left Side - Profile Picture */}
+              <div className="flex flex-col items-center">
+                <div className="relative">
+                  <div className="rounded-full p-1 bg-gradient-to-br from-primary/30 to-primary/10">
+                    <Avatar className="h-32 w-32 border-4 border-background">
+                      <AvatarImage src={student.photo_url || undefined} alt={student.student_name} />
+                      <AvatarFallback className="text-2xl bg-primary/10 text-primary">
+                        {getInitials(student.student_name)}
+                      </AvatarFallback>
+                    </Avatar>
+                  </div>
+                  
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleFileSelect}
+                    disabled={uploading}
+                  />
+
+                  {!uploading && (
+                    <Button
+                      variant="default"
+                      size="icon"
+                      className="absolute bottom-1 right-1 rounded-full shadow-md h-8 w-8"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <Camera className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+
+                <h3 className="text-lg font-semibold mt-3 text-center">{student.student_name}</h3>
                 
-                {!uploading && (
+                <Badge 
+                  variant={student.status === "active" ? "default" : "secondary"}
+                  className="mt-2 capitalize"
+                >
+                  {student.status.replace("_", " ")}
+                </Badge>
+
+                {student.photo_url && (
                   <Button
-                    variant="secondary"
-                    size="icon"
-                    className="absolute bottom-0 right-0 rounded-full shadow-md h-8 w-8"
-                    onClick={() => fileInputRef.current?.click()}
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleRemovePhoto}
+                    disabled={uploading}
+                    className="mt-2 text-destructive hover:text-destructive hover:bg-destructive/10"
                   >
-                    <Camera className="h-4 w-4" />
+                    <Trash2 className="h-4 w-4 mr-1" />
+                    Remove
                   </Button>
                 )}
               </div>
 
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handleFileSelect}
-                disabled={uploading}
-              />
+              {/* Right Side - Info Cards Grid */}
+              <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Gender Card */}
+                <div className="flex items-center gap-4 p-4 border rounded-lg">
+                  <div className="p-2 rounded-lg bg-primary/10">
+                    <Users className="h-6 w-6 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-primary font-medium">Gender</p>
+                    <p className="font-semibold capitalize">{student.gender || "-"}</p>
+                  </div>
+                </div>
 
-              <div className="flex gap-2 mt-3">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploading}
-                >
-                  <Upload className="h-4 w-4 mr-2" />
-                  {uploading ? "Uploading..." : "Upload Foto"}
-                </Button>
-                
-                {student.photo_url && (
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={handleRemovePhoto}
-                    disabled={uploading}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                )}
+                {/* Date of Birth Card */}
+                <div className="flex items-center gap-4 p-4 border rounded-lg">
+                  <div className="p-2 rounded-lg bg-primary/10">
+                    <Cake className="h-6 w-6 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-primary font-medium">Date Of Birth</p>
+                    <p className="font-semibold">
+                      {student.date_of_birth 
+                        ? `${formatDateDisplay(student.date_of_birth)} (${calculateAge(student.date_of_birth)})`
+                        : "-"}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Admission Number Card */}
+                <div className="flex items-center gap-4 p-4 border rounded-lg">
+                  <div className="p-2 rounded-lg bg-primary/10">
+                    <ClipboardList className="h-6 w-6 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-primary font-medium">Admission Number</p>
+                    <p className="font-semibold">{student.admission_number || "-"}</p>
+                  </div>
+                </div>
+
+                {/* Room Card */}
+                <div className="flex items-center gap-4 p-4 border rounded-lg">
+                  <div className="p-2 rounded-lg bg-primary/10">
+                    <Hash className="h-6 w-6 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-primary font-medium">Room</p>
+                    <p className="font-semibold">{student.room?.name || "-"}</p>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -381,20 +464,8 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <p className="text-sm text-muted-foreground">Student Name</p>
-                  <p className="font-medium">{student.student_name}</p>
-                </div>
-                <div>
                   <p className="text-sm text-muted-foreground">Preferred Name</p>
                   <p className="font-medium">{student.preferred_name || "-"}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Date of Birth</p>
-                  <p className="font-medium">
-                    {student.date_of_birth 
-                      ? new Date(student.date_of_birth).toLocaleDateString() 
-                      : "-"}
-                  </p>
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">Registration Date</p>
@@ -403,22 +474,6 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
                       ? new Date(student.registration_date).toLocaleDateString() 
                       : "-"}
                   </p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Admission Number</p>
-                  <p className="font-medium">{student.admission_number || "-"}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Gender</p>
-                  <p className="font-medium capitalize">{student.gender || "-"}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Room</p>
-                  <p className="font-medium">{student.room?.name || "-"}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Status</p>
-                  <p className="font-medium capitalize">{student.status.replace("_", " ")}</p>
                 </div>
               </div>
             )}
