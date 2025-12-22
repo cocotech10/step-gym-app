@@ -272,6 +272,93 @@ export type Database = {
         }
         Relationships: []
       }
+      staff: {
+        Row: {
+          address: string | null
+          created_at: string
+          date_of_birth: string | null
+          email: string | null
+          employee_code: string | null
+          gender: string | null
+          id: string
+          joining_date: string | null
+          name: string
+          phone_number: string | null
+          photo_url: string | null
+          role: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          address?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          email?: string | null
+          employee_code?: string | null
+          gender?: string | null
+          id?: string
+          joining_date?: string | null
+          name: string
+          phone_number?: string | null
+          photo_url?: string | null
+          role?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          email?: string | null
+          employee_code?: string | null
+          gender?: string | null
+          id?: string
+          joining_date?: string | null
+          name?: string
+          phone_number?: string | null
+          photo_url?: string | null
+          role?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      staff_rooms: {
+        Row: {
+          created_at: string
+          id: string
+          room_id: string
+          staff_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          room_id: string
+          staff_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          room_id?: string
+          staff_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_rooms_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_rooms_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_allergies: {
         Row: {
           allergy_name: string

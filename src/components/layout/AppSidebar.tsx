@@ -4,7 +4,8 @@ import {
   CalendarDays, 
   Receipt, 
   Package,
-  ChevronDown 
+  ChevronDown,
+  UserCog
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
@@ -38,6 +39,10 @@ const billingMenuItems = [
   { title: "Invoice Items", url: "/invoice-items", icon: Package },
 ];
 
+const staffMenuItems = [
+  { title: "Staff", url: "/staff", icon: UserCog },
+];
+
 export function AppSidebar() {
   const location = useLocation();
   const { state } = useSidebar();
@@ -46,6 +51,7 @@ export function AppSidebar() {
   const isActive = (url: string) => location.pathname.startsWith(url);
   const isStudentMenuActive = studentMenuItems.some(item => isActive(item.url));
   const isBillingMenuActive = billingMenuItems.some(item => isActive(item.url));
+  const isStaffMenuActive = staffMenuItems.some(item => isActive(item.url));
 
   return (
     <Sidebar collapsible="icon">
@@ -57,7 +63,7 @@ export function AppSidebar() {
         </div>
         
         <SidebarGroup>
-          <Collapsible defaultOpen={isStudentMenuActive || !isBillingMenuActive}>
+          <Collapsible defaultOpen={isStudentMenuActive || (!isBillingMenuActive && !isStaffMenuActive)}>
             <CollapsibleTrigger asChild>
               <SidebarGroupLabel className="cursor-pointer hover:bg-sidebar-accent rounded-md px-2 py-1.5 flex items-center justify-between">
                 <span>Student Menu</span>
@@ -95,6 +101,33 @@ export function AppSidebar() {
               <SidebarGroupContent>
                 <SidebarMenu>
                   {billingMenuItems.map((item) => (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton asChild isActive={isActive(item.url)}>
+                        <NavLink to={item.url}>
+                          <item.icon className="h-4 w-4" />
+                          <span>{item.title}</span>
+                        </NavLink>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </CollapsibleContent>
+          </Collapsible>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <Collapsible defaultOpen={isStaffMenuActive}>
+            <CollapsibleTrigger asChild>
+              <SidebarGroupLabel className="cursor-pointer hover:bg-sidebar-accent rounded-md px-2 py-1.5 flex items-center justify-between">
+                <span>Staff Menu</span>
+                <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+              </SidebarGroupLabel>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {staffMenuItems.map((item) => (
                     <SidebarMenuItem key={item.title}>
                       <SidebarMenuButton asChild isActive={isActive(item.url)}>
                         <NavLink to={item.url}>
