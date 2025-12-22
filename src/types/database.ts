@@ -122,3 +122,29 @@ export interface StudentSchedule {
   updated_at: string;
   student?: Student;
 }
+
+export interface Staff {
+  id: string;
+  name: string;
+  email: string | null;
+  phone_number: string | null;
+  date_of_birth: string | null;
+  gender: string | null;
+  address: string | null;
+  role: 'super_admin' | 'administrator' | 'teacher';
+  status: 'active' | 'inactive';
+  employee_code: string | null;
+  joining_date: string | null;
+  photo_url: string | null;
+  created_at: string;
+  updated_at: string;
+  rooms?: Room[];
+}
+
+export interface StaffRoom {
+  id: string;
+  staff_id: string;
+  room_id: string;
+  created_at: string;
+  room?: Room;
+}
