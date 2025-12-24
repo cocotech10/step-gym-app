@@ -206,8 +206,8 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
                   />
                   <Legend />
                   <Bar dataKey="Height" fill="hsl(var(--primary))" name="Height (cm)" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Weight" fill="hsl(var(--secondary))" name="Weight (kg)" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="BMI" fill="hsl(var(--accent))" name="BMI" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Weight" fill="#91c4ff" name="Weight (kg)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="BMI" fill="#5086ed" name="BMI" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
