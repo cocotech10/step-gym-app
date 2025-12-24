@@ -42,21 +42,30 @@ serve(async (req) => {
         .eq("id", reportId)
         .single();
 
-      if (existingReport && existingReport.progress_period_id) {
-        // Generate PDF from existing report data
-        const pdfBase64 = await generatePDF(
-          supabase,
-          studentId,
-          studentName,
-          existingReport.progress_period_id,
-          existingReport.report_content,
-          openAIApiKey
-        );
+      if (existingReport) {
+        if (existingReport.progress_period_id) {
+          // Generate PDF from existing report data with full aspects table
+          const pdfBase64 = await generatePDF(
+            supabase,
+            studentId,
+            studentName,
+            existingReport.progress_period_id,
+            existingReport.report_content,
+            openAIApiKey
+          );
 
-        return new Response(
-          JSON.stringify({ success: true, pdfBase64 }),
-          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+          return new Response(
+            JSON.stringify({ success: true, pdfBase64 }),
+            { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        } else {
+          // Legacy report without progress_period_id - generate simple PDF from content
+          const pdfBase64 = generateLegacyPDF(studentName, existingReport);
+          return new Response(
+            JSON.stringify({ success: true, pdfBase64 }),
+            { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
       }
     }
 
@@ -631,4 +640,65 @@ function formatContentSection(content: string): string {
   // Split by paragraphs and format
   const paragraphs = content.split(/\n\n+/).filter(p => p.trim());
   return paragraphs.map(p => `<p>${p.trim().replace(/\n/g, "<br>")}</p>`).join("");
+}
+
+// Generate PDF for legacy reports without progress_period_id
+function generateLegacyPDF(studentName: string, report: any): string {
+  const formattedContent = report.report_content
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n\n/g, '</p><p>')
+    .replace(/\n/g, '<br>');
+
+  const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>${report.report_title}</title>
+  <style>
+    @page { size: A4; margin: 20mm; }
+    body { 
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+      line-height: 1.8; 
+      color: #333;
+      padding: 40px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    h1 { 
+      color: #1e40af; 
+      border-bottom: 3px solid #2563eb; 
+      padding-bottom: 15px;
+      font-size: 24px;
+    }
+    .meta { 
+      color: #64748b; 
+      margin-bottom: 30px;
+      font-size: 14px;
+    }
+    .content { 
+      font-size: 14px;
+    }
+    .content p {
+      margin: 0 0 15px 0;
+      text-align: justify;
+    }
+    strong {
+      color: #1e40af;
+    }
+  </style>
+</head>
+<body>
+  <h1>${report.report_title}</h1>
+  <p class="meta">Dibuat untuk: ${studentName}</p>
+  <div class="content">
+    <p>${formattedContent}</p>
+  </div>
+</body>
+</html>`;
+
+  const encoder = new TextEncoder();
+  const htmlBytes = encoder.encode(html);
+  const base64 = btoa(String.fromCharCode(...htmlBytes));
+  return base64;
 }
