@@ -409,7 +409,7 @@ function generatePDFContent(
     doc.text(box.unit, x + boxWidth / 2, y + 31, { align: "center" });
   });
   
-  // ===== PAGE 2: Aspects Table =====
+  // ===== PAGE 2: Aspects Evaluation =====
   doc.addPage();
   
   // Section title
@@ -419,75 +419,68 @@ function generatePDFContent(
   doc.setFontSize(16);
   doc.text("Evaluasi Aspek Perkembangan", pageWidth / 2, 16, { align: "center" });
   
-  // Table
-  let tableY = 40;
-  const colWidths = [50, 85, 35];
+  let contentY = 40;
   
-  // Table header
-  doc.setFillColor(30, 64, 175);
-  doc.rect(margin, tableY, contentWidth, 10, "F");
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(10);
-  doc.text("Aspek", margin + 2, tableY + 7);
-  doc.text("Sub-Aspek", margin + colWidths[0] + 2, tableY + 7);
-  doc.text("Status", margin + colWidths[0] + colWidths[1] + 2, tableY + 7);
-  
-  tableY += 10;
-  
-  // Table body
-  ASPECTS_ORDER.forEach((aspect, aspectIndex) => {
+  ASPECTS_ORDER.forEach((aspect) => {
     const data = evaluationsByAspect[aspect];
-    const allSubAspects = [
-      ...data.achieved.map(s => ({ name: s, achieved: true })),
-      ...data.notAchieved.map(s => ({ name: s, achieved: false }))
-    ];
     
-    if (allSubAspects.length === 0) return;
+    // Check if we need a new page
+    if (contentY > pageHeight - 60) {
+      doc.addPage();
+      contentY = 30;
+    }
     
-    const aspectRowHeight = allSubAspects.length * 8;
+    // Aspect name header
+    doc.setFillColor(30, 64, 175);
+    doc.roundedRect(margin, contentY, contentWidth, 10, 2, 2, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(12);
+    doc.text(aspect, margin + 5, contentY + 7);
+    contentY += 15;
     
-    // Aspect name cell
-    doc.setFillColor(224, 242, 254);
-    doc.rect(margin, tableY, colWidths[0], aspectRowHeight, "F");
-    doc.setTextColor(30, 64, 175);
-    doc.setFontSize(9);
+    // Sudah Bisa section
+    doc.setTextColor(22, 163, 74); // Green
+    doc.setFontSize(11);
+    doc.text("Sudah Bisa:", margin + 5, contentY);
+    contentY += 6;
     
-    // Center aspect name vertically
-    const aspectLines = doc.splitTextToSize(aspect, colWidths[0] - 4);
-    const aspectTextY = tableY + (aspectRowHeight / 2) - ((aspectLines.length * 4) / 2) + 3;
-    aspectLines.forEach((line: string, i: number) => {
-      doc.text(line, margin + 2, aspectTextY + (i * 4));
-    });
-    
-    // Sub-aspects
-    allSubAspects.forEach((sub, subIndex) => {
-      const rowY = tableY + subIndex * 8;
-      const bgColor = subIndex % 2 === 0 ? [248, 250, 252] : [255, 255, 255];
-      
-      // Sub-aspect cell
-      doc.setFillColor(bgColor[0], bgColor[1], bgColor[2]);
-      doc.rect(margin + colWidths[0], rowY, colWidths[1], 8, "F");
+    if (data.achieved.length > 0) {
       doc.setTextColor(51, 65, 85);
-      doc.setFontSize(8);
-      const subText = doc.splitTextToSize(sub.name, colWidths[1] - 4);
-      doc.text(subText[0], margin + colWidths[0] + 2, rowY + 5);
-      
-      // Status cell
-      doc.rect(margin + colWidths[0] + colWidths[1], rowY, colWidths[2], 8, "F");
-      if (sub.achieved) {
-        doc.setTextColor(22, 163, 74); // Green
-        doc.text("✓ Sudah Bisa", margin + colWidths[0] + colWidths[1] + 2, rowY + 5);
-      } else {
-        doc.setTextColor(220, 38, 38); // Red
-        doc.text("✗ Belum Bisa", margin + colWidths[0] + colWidths[1] + 2, rowY + 5);
-      }
-      
-      // Row border
-      doc.setDrawColor(226, 232, 240);
-      doc.line(margin, rowY + 8, margin + contentWidth, rowY + 8);
-    });
+      doc.setFontSize(10);
+      data.achieved.forEach((subAspect) => {
+        doc.text("• " + subAspect, margin + 10, contentY);
+        contentY += 5;
+      });
+    } else {
+      doc.setTextColor(156, 163, 175);
+      doc.setFontSize(10);
+      doc.text("• Tidak ada", margin + 10, contentY);
+      contentY += 5;
+    }
     
-    tableY += aspectRowHeight;
+    contentY += 3;
+    
+    // Belum Bisa section
+    doc.setTextColor(220, 38, 38); // Red
+    doc.setFontSize(11);
+    doc.text("Belum Bisa:", margin + 5, contentY);
+    contentY += 6;
+    
+    if (data.notAchieved.length > 0) {
+      doc.setTextColor(51, 65, 85);
+      doc.setFontSize(10);
+      data.notAchieved.forEach((subAspect) => {
+        doc.text("• " + subAspect, margin + 10, contentY);
+        contentY += 5;
+      });
+    } else {
+      doc.setTextColor(156, 163, 175);
+      doc.setFontSize(10);
+      doc.text("• Tidak ada", margin + 10, contentY);
+      contentY += 5;
+    }
+    
+    contentY += 10; // Space between aspects
   });
   
   // ===== PAGE 3: Development Feedback =====
