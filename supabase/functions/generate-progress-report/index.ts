@@ -1,6 +1,7 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { jsPDF } from "https://esm.sh/jspdf@2.5.1";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -49,8 +50,7 @@ serve(async (req) => {
           studentId,
           studentName,
           existingReport.progress_period_id,
-          existingReport.report_content,
-          openAIApiKey
+          existingReport.report_content
         );
 
         return new Response(
@@ -214,7 +214,7 @@ Format output dalam bahasa Indonesia yang baik dan benar. Gunakan nada yang hang
     console.log(`Report saved with id: ${savedReport.id}`);
 
     // Generate PDF
-    const pdfBase64 = await generatePDFContent(
+    const pdfBase64 = generatePDFContent(
       student,
       studentName,
       periodData,
@@ -251,8 +251,7 @@ async function generatePDF(
   studentId: string,
   studentName: string,
   progressPeriodId: string,
-  aiContent: string,
-  openAIApiKey: string
+  aiContent: string
 ): Promise<string> {
   // Fetch all necessary data
   const { data: periodData } = await supabase
@@ -331,228 +330,223 @@ function generatePDFContent(
 ): string {
   // Parse AI content into sections
   const sections = parseAIContent(aiContent);
-
-  // Generate HTML for PDF
-  const html = `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <title>Laporan Perkembangan - ${studentName}</title>
-  <style>
-    @page { size: A4; margin: 20mm; }
-    * { box-sizing: border-box; }
-    body { 
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
-      line-height: 1.6; 
-      color: #333;
-      margin: 0;
-      padding: 0;
-    }
-    .page { 
-      page-break-after: always; 
-      min-height: 250mm;
-      padding: 20px;
-    }
-    .page:last-child { page-break-after: avoid; }
+  
+  // Create PDF document
+  const doc = new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a4",
+  });
+  
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 20;
+  const contentWidth = pageWidth - margin * 2;
+  
+  // ===== PAGE 1: Student Information =====
+  // Header
+  doc.setFillColor(37, 99, 235); // Blue
+  doc.rect(0, 0, pageWidth, 40, "F");
+  
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(22);
+  doc.text("LAPORAN PERKEMBANGAN SISWA", pageWidth / 2, 20, { align: "center" });
+  doc.setFontSize(12);
+  doc.text("Student Progress Report", pageWidth / 2, 30, { align: "center" });
+  
+  // Student info card
+  doc.setTextColor(30, 64, 175);
+  doc.setFontSize(24);
+  doc.text(studentName, pageWidth / 2, 65, { align: "center" });
+  
+  doc.setTextColor(100, 116, 139);
+  doc.setFontSize(11);
+  doc.text(
+    `Periode: ${formatDate(periodData?.period_start_date)} - ${formatDate(periodData?.period_end_date)}`,
+    pageWidth / 2,
+    75,
+    { align: "center" }
+  );
+  
+  // Info boxes
+  let boxY = 95;
+  const boxWidth = (contentWidth - 10) / 2;
+  const boxHeight = 35;
+  
+  // Draw info boxes
+  const infoBoxes = [
+    { label: "Tinggi Badan", value: bodyMeasurement?.height_cm || "-", unit: "cm" },
+    { label: "Berat Badan", value: bodyMeasurement?.weight_kg || "-", unit: "kg" },
+    { label: "BMI", value: bodyMeasurement?.height_cm && bodyMeasurement?.weight_kg 
+      ? (bodyMeasurement.weight_kg / Math.pow(bodyMeasurement.height_cm / 100, 2)).toFixed(1) 
+      : "-", unit: "kg/m²" },
+    { label: "Tingkat Kehadiran", value: attendanceRate.toString(), unit: "%" },
+  ];
+  
+  infoBoxes.forEach((box, index) => {
+    const col = index % 2;
+    const row = Math.floor(index / 2);
+    const x = margin + col * (boxWidth + 10);
+    const y = boxY + row * (boxHeight + 10);
     
-    /* Page 1 - Student Info */
-    .header { text-align: center; margin-bottom: 30px; }
-    .header h1 { color: #2563eb; margin-bottom: 5px; font-size: 24px; }
-    .header p { color: #666; margin: 0; }
+    // Box background
+    doc.setFillColor(240, 249, 255);
+    doc.roundedRect(x, y, boxWidth, boxHeight, 3, 3, "F");
     
-    .student-card {
-      background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
-      border-radius: 16px;
-      padding: 30px;
-      margin: 20px 0;
-    }
-    .student-photo {
-      width: 120px;
-      height: 120px;
-      border-radius: 50%;
-      background: #ddd;
-      margin: 0 auto 20px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 48px;
-      color: #666;
-      overflow: hidden;
-    }
-    .student-photo img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-    .student-name { 
-      text-align: center; 
-      font-size: 28px; 
-      font-weight: bold; 
-      color: #1e40af;
-      margin-bottom: 5px;
-    }
-    .student-period {
-      text-align: center;
-      color: #64748b;
-      margin-bottom: 30px;
-    }
+    // Label
+    doc.setTextColor(100, 116, 139);
+    doc.setFontSize(9);
+    doc.text(box.label.toUpperCase(), x + boxWidth / 2, y + 10, { align: "center" });
     
-    .info-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 20px;
-      margin-top: 30px;
-    }
-    .info-box {
-      background: white;
-      border-radius: 12px;
-      padding: 20px;
-      text-align: center;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
-    }
-    .info-box-label { color: #64748b; font-size: 12px; text-transform: uppercase; margin-bottom: 8px; }
-    .info-box-value { font-size: 24px; font-weight: bold; color: #1e40af; }
-    .info-box-unit { font-size: 14px; color: #64748b; }
+    // Value
+    doc.setTextColor(30, 64, 175);
+    doc.setFontSize(18);
+    doc.text(box.value.toString(), x + boxWidth / 2, y + 23, { align: "center" });
     
-    /* Page 2 - Aspects Table */
-    .section-title { 
-      color: #1e40af; 
-      font-size: 20px; 
-      border-bottom: 3px solid #2563eb; 
-      padding-bottom: 10px;
-      margin-bottom: 20px;
-    }
+    // Unit
+    doc.setTextColor(100, 116, 139);
+    doc.setFontSize(10);
+    doc.text(box.unit, x + boxWidth / 2, y + 31, { align: "center" });
+  });
+  
+  // ===== PAGE 2: Aspects Table =====
+  doc.addPage();
+  
+  // Section title
+  doc.setFillColor(37, 99, 235);
+  doc.rect(0, 0, pageWidth, 25, "F");
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(16);
+  doc.text("Evaluasi Aspek Perkembangan", pageWidth / 2, 16, { align: "center" });
+  
+  // Table
+  let tableY = 40;
+  const colWidths = [50, 85, 35];
+  
+  // Table header
+  doc.setFillColor(30, 64, 175);
+  doc.rect(margin, tableY, contentWidth, 10, "F");
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(10);
+  doc.text("Aspek", margin + 2, tableY + 7);
+  doc.text("Sub-Aspek", margin + colWidths[0] + 2, tableY + 7);
+  doc.text("Status", margin + colWidths[0] + colWidths[1] + 2, tableY + 7);
+  
+  tableY += 10;
+  
+  // Table body
+  ASPECTS_ORDER.forEach((aspect, aspectIndex) => {
+    const data = evaluationsByAspect[aspect];
+    const allSubAspects = [
+      ...data.achieved.map(s => ({ name: s, achieved: true })),
+      ...data.notAchieved.map(s => ({ name: s, achieved: false }))
+    ];
     
-    .aspect-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-bottom: 20px;
-    }
-    .aspect-table th {
-      background: #1e40af;
-      color: white;
-      padding: 12px;
-      text-align: left;
-      font-size: 14px;
-    }
-    .aspect-table td {
-      padding: 10px 12px;
-      border-bottom: 1px solid #e2e8f0;
-      font-size: 13px;
-    }
-    .aspect-table tr:nth-child(even) { background: #f8fafc; }
-    .aspect-header {
-      background: #e0f2fe !important;
-      font-weight: bold;
-      color: #1e40af;
-    }
-    .status-yes { color: #16a34a; font-weight: bold; }
-    .status-no { color: #dc2626; font-weight: bold; }
+    if (allSubAspects.length === 0) return;
     
-    /* Page 3 & 4 - Content */
-    .content-section {
-      background: #f8fafc;
-      border-radius: 12px;
-      padding: 25px;
-      margin-bottom: 20px;
-    }
-    .content-section h3 {
-      color: #1e40af;
-      margin-top: 0;
-      margin-bottom: 15px;
-    }
-    .content-section p {
-      margin: 0 0 15px 0;
-      text-align: justify;
-    }
-  </style>
-</head>
-<body>
-  <!-- Page 1: Student Information -->
-  <div class="page">
-    <div class="header">
-      <h1>LAPORAN PERKEMBANGAN SISWA</h1>
-      <p>Student Progress Report</p>
-    </div>
+    const aspectRowHeight = allSubAspects.length * 8;
     
-    <div class="student-card">
-      <div class="student-photo">
-        ${student?.photo_url ? `<img src="${student.photo_url}" alt="${studentName}">` : studentName.charAt(0).toUpperCase()}
-      </div>
-      <div class="student-name">${studentName}</div>
-      <div class="student-period">
-        Periode: ${formatDate(periodData?.period_start_date)} - ${formatDate(periodData?.period_end_date)}
-      </div>
+    // Aspect name cell
+    doc.setFillColor(224, 242, 254);
+    doc.rect(margin, tableY, colWidths[0], aspectRowHeight, "F");
+    doc.setTextColor(30, 64, 175);
+    doc.setFontSize(9);
+    
+    // Center aspect name vertically
+    const aspectLines = doc.splitTextToSize(aspect, colWidths[0] - 4);
+    const aspectTextY = tableY + (aspectRowHeight / 2) - ((aspectLines.length * 4) / 2) + 3;
+    aspectLines.forEach((line: string, i: number) => {
+      doc.text(line, margin + 2, aspectTextY + (i * 4));
+    });
+    
+    // Sub-aspects
+    allSubAspects.forEach((sub, subIndex) => {
+      const rowY = tableY + subIndex * 8;
+      const bgColor = subIndex % 2 === 0 ? [248, 250, 252] : [255, 255, 255];
       
-      <div class="info-grid">
-        <div class="info-box">
-          <div class="info-box-label">Tinggi Badan</div>
-          <div class="info-box-value">${bodyMeasurement?.height_cm || '-'}</div>
-          <div class="info-box-unit">cm</div>
-        </div>
-        <div class="info-box">
-          <div class="info-box-label">Berat Badan</div>
-          <div class="info-box-value">${bodyMeasurement?.weight_kg || '-'}</div>
-          <div class="info-box-unit">kg</div>
-        </div>
-        <div class="info-box">
-          <div class="info-box-label">BMI</div>
-          <div class="info-box-value">${bodyMeasurement?.height_cm && bodyMeasurement?.weight_kg ? (bodyMeasurement.weight_kg / Math.pow(bodyMeasurement.height_cm / 100, 2)).toFixed(1) : '-'}</div>
-          <div class="info-box-unit">kg/m²</div>
-        </div>
-        <div class="info-box">
-          <div class="info-box-label">Tingkat Kehadiran</div>
-          <div class="info-box-value">${attendanceRate}</div>
-          <div class="info-box-unit">%</div>
-        </div>
-      </div>
-    </div>
-  </div>
-  
-  <!-- Page 2: Aspects & Sub-Aspects Table -->
-  <div class="page">
-    <h2 class="section-title">Evaluasi Aspek Perkembangan</h2>
+      // Sub-aspect cell
+      doc.setFillColor(bgColor[0], bgColor[1], bgColor[2]);
+      doc.rect(margin + colWidths[0], rowY, colWidths[1], 8, "F");
+      doc.setTextColor(51, 65, 85);
+      doc.setFontSize(8);
+      const subText = doc.splitTextToSize(sub.name, colWidths[1] - 4);
+      doc.text(subText[0], margin + colWidths[0] + 2, rowY + 5);
+      
+      // Status cell
+      doc.rect(margin + colWidths[0] + colWidths[1], rowY, colWidths[2], 8, "F");
+      if (sub.achieved) {
+        doc.setTextColor(22, 163, 74); // Green
+        doc.text("✓ Sudah Bisa", margin + colWidths[0] + colWidths[1] + 2, rowY + 5);
+      } else {
+        doc.setTextColor(220, 38, 38); // Red
+        doc.text("✗ Belum Bisa", margin + colWidths[0] + colWidths[1] + 2, rowY + 5);
+      }
+      
+      // Row border
+      doc.setDrawColor(226, 232, 240);
+      doc.line(margin, rowY + 8, margin + contentWidth, rowY + 8);
+    });
     
-    <table class="aspect-table">
-      <thead>
-        <tr>
-          <th style="width: 30%">Aspek</th>
-          <th style="width: 45%">Sub-Aspek</th>
-          <th style="width: 25%">Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${generateAspectRows(evaluationsByAspect)}
-      </tbody>
-    </table>
-  </div>
+    tableY += aspectRowHeight;
+  });
   
-  <!-- Page 3: Development Area Feedback -->
-  <div class="page">
-    <h2 class="section-title">Umpan Balik Area Perkembangan</h2>
-    
-    <div class="content-section">
-      ${formatContentSection(sections.feedback)}
-    </div>
-  </div>
+  // ===== PAGE 3: Development Feedback =====
+  doc.addPage();
   
-  <!-- Page 4: Future Planning -->
-  <div class="page">
-    <h2 class="section-title">Perencanaan Pengembangan</h2>
-    
-    <div class="content-section">
-      ${formatContentSection(sections.planning)}
-    </div>
-  </div>
-</body>
-</html>`;
-
-  // Convert HTML to base64
-  const encoder = new TextEncoder();
-  const htmlBytes = encoder.encode(html);
-  const base64 = btoa(String.fromCharCode(...htmlBytes));
-
+  // Section title
+  doc.setFillColor(37, 99, 235);
+  doc.rect(0, 0, pageWidth, 25, "F");
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(16);
+  doc.text("Umpan Balik Area Perkembangan", pageWidth / 2, 16, { align: "center" });
+  
+  // Content
+  doc.setTextColor(51, 65, 85);
+  doc.setFontSize(10);
+  const feedbackText = sections.feedback || "Tidak ada data.";
+  const feedbackLines = doc.splitTextToSize(feedbackText, contentWidth);
+  
+  let feedbackY = 40;
+  feedbackLines.forEach((line: string) => {
+    if (feedbackY > pageHeight - margin) {
+      doc.addPage();
+      feedbackY = margin;
+    }
+    doc.text(line, margin, feedbackY);
+    feedbackY += 5;
+  });
+  
+  // ===== PAGE 4: Future Planning =====
+  doc.addPage();
+  
+  // Section title
+  doc.setFillColor(37, 99, 235);
+  doc.rect(0, 0, pageWidth, 25, "F");
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(16);
+  doc.text("Perencanaan Pengembangan", pageWidth / 2, 16, { align: "center" });
+  
+  // Content
+  doc.setTextColor(51, 65, 85);
+  doc.setFontSize(10);
+  const planningText = sections.planning || "Tidak ada data.";
+  const planningLines = doc.splitTextToSize(planningText, contentWidth);
+  
+  let planningY = 40;
+  planningLines.forEach((line: string) => {
+    if (planningY > pageHeight - margin) {
+      doc.addPage();
+      planningY = margin;
+    }
+    doc.text(line, margin, planningY);
+    planningY += 5;
+  });
+  
+  // Get base64
+  const pdfOutput = doc.output("datauristring");
+  // Extract just the base64 part (remove "data:application/pdf;filename=generated.pdf;base64,")
+  const base64 = pdfOutput.split(",")[1];
+  
   return base64;
 }
 
@@ -564,27 +558,6 @@ function formatDate(dateStr: string | null): string {
     "Juli", "Agustus", "September", "Oktober", "November", "Desember"
   ];
   return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
-}
-
-function generateAspectRows(evaluationsByAspect: Record<string, { achieved: string[]; notAchieved: string[] }>): string {
-  let rows = "";
-  
-  ASPECTS_ORDER.forEach((aspect) => {
-    const data = evaluationsByAspect[aspect];
-    const allSubAspects = [...data.achieved.map(s => ({ name: s, achieved: true })), ...data.notAchieved.map(s => ({ name: s, achieved: false }))];
-    
-    if (allSubAspects.length === 0) return;
-    
-    allSubAspects.forEach((sub, index) => {
-      rows += `<tr>
-        ${index === 0 ? `<td class="aspect-header" rowspan="${allSubAspects.length}">${aspect}</td>` : ""}
-        <td>${sub.name}</td>
-        <td class="${sub.achieved ? 'status-yes' : 'status-no'}">${sub.achieved ? '✓ Sudah Bisa' : '✗ Belum Bisa'}</td>
-      </tr>`;
-    });
-  });
-  
-  return rows;
 }
 
 function parseAIContent(content: string): { feedback: string; planning: string } {
@@ -623,12 +596,4 @@ function parseAIContent(content: string): { feedback: string; planning: string }
   planning = planning.replace(/^(2\.|future planning|perencanaan masa depan|perencanaan|planning)[:\s]*/i, "").trim();
   
   return { feedback: feedback || content, planning: planning || "" };
-}
-
-function formatContentSection(content: string): string {
-  if (!content) return "<p>Tidak ada data.</p>";
-  
-  // Split by paragraphs and format
-  const paragraphs = content.split(/\n\n+/).filter(p => p.trim());
-  return paragraphs.map(p => `<p>${p.trim().replace(/\n/g, "<br>")}</p>`).join("");
 }
