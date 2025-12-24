@@ -479,6 +479,82 @@ export type Database = {
           },
         ]
       }
+      student_progress_evaluations: {
+        Row: {
+          aspect: string
+          created_at: string
+          id: string
+          is_achieved: boolean
+          progress_period_id: string
+          sub_aspect: string
+          sub_aspect_description: string | null
+        }
+        Insert: {
+          aspect: string
+          created_at?: string
+          id?: string
+          is_achieved?: boolean
+          progress_period_id: string
+          sub_aspect: string
+          sub_aspect_description?: string | null
+        }
+        Update: {
+          aspect?: string
+          created_at?: string
+          id?: string
+          is_achieved?: boolean
+          progress_period_id?: string
+          sub_aspect?: string
+          sub_aspect_description?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_progress_evaluations_progress_period_id_fkey"
+            columns: ["progress_period_id"]
+            isOneToOne: false
+            referencedRelation: "student_progress_periods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_progress_periods: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          period_end_date: string
+          period_start_date: string
+          student_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          period_end_date: string
+          period_start_date: string
+          student_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          period_end_date?: string
+          period_start_date?: string
+          student_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_progress_periods_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_progress_records: {
         Row: {
           created_at: string
@@ -519,6 +595,7 @@ export type Database = {
           created_at: string
           generated_at: string
           id: string
+          progress_period_id: string | null
           report_content: string
           report_title: string
           student_id: string
@@ -527,6 +604,7 @@ export type Database = {
           created_at?: string
           generated_at?: string
           id?: string
+          progress_period_id?: string | null
           report_content: string
           report_title: string
           student_id: string
@@ -535,11 +613,19 @@ export type Database = {
           created_at?: string
           generated_at?: string
           id?: string
+          progress_period_id?: string | null
           report_content?: string
           report_title?: string
           student_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "student_progress_reports_progress_period_id_fkey"
+            columns: ["progress_period_id"]
+            isOneToOne: false
+            referencedRelation: "student_progress_periods"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "student_progress_reports_student_id_fkey"
             columns: ["student_id"]

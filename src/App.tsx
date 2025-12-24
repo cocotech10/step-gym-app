@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Students from "./pages/Students";
 import StudentProfile from "./pages/StudentProfile";
 import ProgressReports from "./pages/ProgressReports";
+import AddProgressRecord from "./pages/AddProgressRecord";
 import Rooms from "./pages/Rooms";
 import RoomDetail from "./pages/RoomDetail";
 import Attendance from "./pages/Attendance";
@@ -30,6 +31,7 @@ const App = () => (
           <Route path="/students" element={<Students />} />
           <Route path="/students/:id" element={<StudentProfile />} />
           <Route path="/students/:id/progress-reports" element={<ProgressReports />} />
+          <Route path="/students/:id/add-progress" element={<AddProgressRecord />} />
           <Route path="/rooms" element={<Rooms />} />
           <Route path="/rooms/:id" element={<RoomDetail />} />
           <Route path="/attendance" element={<Attendance />} />
