@@ -79,6 +79,7 @@ export default function StudentProfile() {
         <Tabs defaultValue="profile" className="space-y-6">
           <TabsList>
             <TabsTrigger value="profile">Profile</TabsTrigger>
+            <TabsTrigger value="body-measurement">Body Measurement</TabsTrigger>
             <TabsTrigger value="attendance">Attendance</TabsTrigger>
             <TabsTrigger value="billing">Billing</TabsTrigger>
             <TabsTrigger value="progress">Progress</TabsTrigger>
@@ -87,8 +88,11 @@ export default function StudentProfile() {
           <TabsContent value="profile" className="space-y-6">
             <StudentInfoSection student={student} rooms={rooms} onUpdate={fetchStudent} />
             <HealthInfoSection studentId={student.id} />
-            <BodyMeasurementSection studentId={student.id} />
             <ParentDetailsSection studentId={student.id} />
+          </TabsContent>
+
+          <TabsContent value="body-measurement">
+            <BodyMeasurementSection studentId={student.id} />
           </TabsContent>
 
           <TabsContent value="attendance">

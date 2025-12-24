@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, Pencil, Trash2, Scale, ChevronDown, ChevronUp } from "lucide-react";
+import { Plus, Pencil, Trash2, Scale } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -7,15 +7,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+
 interface BodyMeasurement {
   id: string;
   student_id: string;
@@ -27,47 +23,29 @@ interface BodyMeasurement {
   created_at: string;
   updated_at: string;
 }
+
 interface BodyMeasurementSectionProps {
   studentId: string;
 }
 
-// Calculate BMI from height and weight
 const calculateBMI = (heightCm: number | null, weightKg: number | null): number | null => {
   if (!heightCm || !weightKg || heightCm <= 0) return null;
   const heightM = heightCm / 100;
   return weightKg / (heightM * heightM);
 };
 
-// Get BMI category based on value
 const getBMICategory = (bmi: number | null): {
   label: string;
   variant: "default" | "secondary" | "destructive" | "outline";
 } => {
-  if (bmi === null) return {
-    label: "-",
-    variant: "outline"
-  };
-  if (bmi < 18.5) return {
-    label: "Underweight",
-    variant: "secondary"
-  };
-  if (bmi < 25) return {
-    label: "Normal weight",
-    variant: "default"
-  };
-  if (bmi < 30) return {
-    label: "Overweight",
-    variant: "destructive"
-  };
-  return {
-    label: "Obese",
-    variant: "destructive"
-  };
+  if (bmi === null) return { label: "-", variant: "outline" };
+  if (bmi < 18.5) return { label: "Underweight", variant: "secondary" };
+  if (bmi < 25) return { label: "Normal weight", variant: "default" };
+  if (bmi < 30) return { label: "Overweight", variant: "destructive" };
+  return { label: "Obese", variant: "destructive" };
 };
-export function BodyMeasurementSection({
-  studentId
-}: BodyMeasurementSectionProps) {
-  const [isOpen, setIsOpen] = useState(false);
+
+export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProps) {
   const [measurements, setMeasurements] = useState<BodyMeasurement[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -79,13 +57,14 @@ export function BodyMeasurementSection({
     height_sitting_cm: "",
     arm_length_cm: ""
   });
+
   const fetchMeasurements = async () => {
-    const {
-      data,
-      error
-    } = await supabase.from("student_body_measurements").select("*").eq("student_id", studentId).order("measurement_date", {
-      ascending: false
-    });
+    const { data, error } = await supabase
+      .from("student_body_measurements")
+      .select("*")
+      .eq("student_id", studentId)
+      .order("measurement_date", { ascending: false });
+    
     if (error) {
       toast.error("Failed to load measurements");
     } else {
@@ -93,9 +72,11 @@ export function BodyMeasurementSection({
     }
     setLoading(false);
   };
+
   useEffect(() => {
     fetchMeasurements();
   }, [studentId]);
+
   const resetForm = () => {
     setFormData({
       measurement_date: format(new Date(), "yyyy-MM-dd"),
@@ -106,10 +87,12 @@ export function BodyMeasurementSection({
     });
     setEditingMeasurement(null);
   };
+
   const openAddDialog = () => {
     resetForm();
     setDialogOpen(true);
   };
+
   const openEditDialog = (measurement: BodyMeasurement) => {
     setEditingMeasurement(measurement);
     setFormData({
@@ -121,6 +104,7 @@ export function BodyMeasurementSection({
     });
     setDialogOpen(true);
   };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const payload = {
@@ -131,10 +115,13 @@ export function BodyMeasurementSection({
       height_sitting_cm: formData.height_sitting_cm ? parseFloat(formData.height_sitting_cm) : null,
       arm_length_cm: formData.arm_length_cm ? parseFloat(formData.arm_length_cm) : null
     };
+
     if (editingMeasurement) {
-      const {
-        error
-      } = await supabase.from("student_body_measurements").update(payload).eq("id", editingMeasurement.id);
+      const { error } = await supabase
+        .from("student_body_measurements")
+        .update(payload)
+        .eq("id", editingMeasurement.id);
+      
       if (error) {
         toast.error("Failed to update measurement");
       } else {
@@ -143,9 +130,10 @@ export function BodyMeasurementSection({
         fetchMeasurements();
       }
     } else {
-      const {
-        error
-      } = await supabase.from("student_body_measurements").insert(payload);
+      const { error } = await supabase
+        .from("student_body_measurements")
+        .insert(payload);
+      
       if (error) {
         toast.error("Failed to add measurement");
       } else {
@@ -155,10 +143,13 @@ export function BodyMeasurementSection({
       }
     }
   };
+
   const handleDelete = async (id: string) => {
-    const {
-      error
-    } = await supabase.from("student_body_measurements").delete().eq("id", id);
+    const { error } = await supabase
+      .from("student_body_measurements")
+      .delete()
+      .eq("id", id);
+    
     if (error) {
       toast.error("Failed to delete measurement");
     } else {
@@ -167,66 +158,178 @@ export function BodyMeasurementSection({
     }
   };
 
-  // Calculate BMI preview for form
-  const previewBMI = calculateBMI(formData.height_cm ? parseFloat(formData.height_cm) : null, formData.weight_kg ? parseFloat(formData.weight_kg) : null);
+  const previewBMI = calculateBMI(
+    formData.height_cm ? parseFloat(formData.height_cm) : null,
+    formData.weight_kg ? parseFloat(formData.weight_kg) : null
+  );
   const previewBMICategory = getBMICategory(previewBMI);
-  return <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-    <Card>
-      <CardHeader>
-        <CollapsibleTrigger className="flex items-center gap-2 hover:text-primary w-full">
-          <CardTitle className="flex-1 text-left">Body Measurements</CardTitle>
-          {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-        </CollapsibleTrigger>
-      </CardHeader>
-      <CollapsibleContent>
-        <CardContent className="space-y-6">
-          {loading ? <div className="text-center py-4 text-muted-foreground">Loading...</div> : measurements.length === 0 ? <div className="text-center py-8 text-muted-foreground">
+
+  if (loading) {
+    return (
+      <Card>
+        <CardContent className="py-8">
+          <div className="text-center text-muted-foreground">Loading...</div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Growth Chart Card - shows when 2+ measurements exist */}
+      {measurements.length >= 2 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Growth Development Chart</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[350px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={[...measurements].reverse().map(m => ({
+                    date: format(new Date(m.measurement_date), "MMM yyyy"),
+                    Height: m.height_cm,
+                    Weight: m.weight_kg,
+                    BMI: calculateBMI(m.height_cm, m.weight_kg)?.toFixed(1),
+                  }))}
+                  margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                  <XAxis dataKey="date" className="text-xs fill-muted-foreground" />
+                  <YAxis className="text-xs fill-muted-foreground" />
+                  <Tooltip 
+                    contentStyle={{ 
+                      backgroundColor: 'hsl(var(--background))', 
+                      border: '1px solid hsl(var(--border))',
+                      borderRadius: '8px'
+                    }}
+                  />
+                  <Legend />
+                  <Bar dataKey="Height" fill="hsl(var(--primary))" name="Height (cm)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Weight" fill="hsl(var(--secondary))" name="Weight (kg)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="BMI" fill="hsl(var(--accent))" name="BMI" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Measurement Records Card */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle>Measurement Records</CardTitle>
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <DialogTrigger asChild>
+              <Button onClick={openAddDialog}>
+                <Plus className="h-4 w-4 mr-2" />
+                Add Measurement
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>
+                  {editingMeasurement ? "Edit Measurement" : "Add Measurement"}
+                </DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="measurement_date">Measurement Date</Label>
+                  <Input
+                    id="measurement_date"
+                    type="date"
+                    value={formData.measurement_date}
+                    onChange={e => setFormData({ ...formData, measurement_date: e.target.value })}
+                    required
+                  />
+                </div>
+                
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="height_cm">Height (cm)</Label>
+                    <Input
+                      id="height_cm"
+                      type="number"
+                      step="0.1"
+                      placeholder="e.g., 120"
+                      value={formData.height_cm}
+                      onChange={e => setFormData({ ...formData, height_cm: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="weight_kg">Weight (kg)</Label>
+                    <Input
+                      id="weight_kg"
+                      type="number"
+                      step="0.1"
+                      placeholder="e.g., 25"
+                      value={formData.weight_kg}
+                      onChange={e => setFormData({ ...formData, weight_kg: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="height_sitting_cm">Height Sitting (cm)</Label>
+                    <Input
+                      id="height_sitting_cm"
+                      type="number"
+                      step="0.1"
+                      placeholder="e.g., 65"
+                      value={formData.height_sitting_cm}
+                      onChange={e => setFormData({ ...formData, height_sitting_cm: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="arm_length_cm">Arm Length (cm)</Label>
+                    <Input
+                      id="arm_length_cm"
+                      type="number"
+                      step="0.1"
+                      placeholder="e.g., 45"
+                      value={formData.arm_length_cm}
+                      onChange={e => setFormData({ ...formData, arm_length_cm: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <div className="rounded-lg bg-muted p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">BMI</span>
+                    <span className="font-semibold">{previewBMI ? previewBMI.toFixed(1) : "-"}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">BMI Category</span>
+                    <Badge variant={previewBMICategory.variant}>{previewBMICategory.label}</Badge>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2">
+                  <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit">{editingMeasurement ? "Update" : "Add"}</Button>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </CardHeader>
+        <CardContent>
+          {measurements.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
               <Scale className="h-12 w-12 mx-auto mb-2 opacity-50" />
               <p>No measurements recorded yet</p>
-            </div> : <div className="space-y-6">
-              {/* Growth Chart - shows when 2+ measurements exist */}
-              {measurements.length >= 2 && (
-                <div className="space-y-4">
-                  <h4 className="text-sm font-medium text-muted-foreground">Growth Development Chart</h4>
-                  <div className="h-[300px] w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={[...measurements].reverse().map(m => ({
-                          date: format(new Date(m.measurement_date), "MMM yyyy"),
-                          Height: m.height_cm,
-                          Weight: m.weight_kg,
-                          BMI: calculateBMI(m.height_cm, m.weight_kg)?.toFixed(1),
-                        }))}
-                        margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                        <XAxis dataKey="date" className="text-xs fill-muted-foreground" />
-                        <YAxis className="text-xs fill-muted-foreground" />
-                        <Tooltip 
-                          contentStyle={{ 
-                            backgroundColor: 'hsl(var(--background))', 
-                            border: '1px solid hsl(var(--border))',
-                            borderRadius: '8px'
-                          }}
-                        />
-                        <Legend />
-                        <Bar dataKey="Height" fill="hsl(var(--primary))" name="Height (cm)" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="Weight" fill="hsl(var(--secondary))" name="Weight (kg)" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="BMI" fill="hsl(var(--accent))" name="BMI" radius={[4, 4, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                  <Separator />
-                </div>
-              )}
-
+            </div>
+          ) : (
+            <div className="space-y-6">
               {measurements.map((m, index) => {
-            const bmi = calculateBMI(m.height_cm, m.weight_kg);
-            const bmiCategory = getBMICategory(bmi);
-            return <div key={m.id}>
+                const bmi = calculateBMI(m.height_cm, m.weight_kg);
+                const bmiCategory = getBMICategory(bmi);
+                return (
+                  <div key={m.id}>
                     {index > 0 && <Separator className="mb-6" />}
                     <div className="space-y-4">
-                      {/* Header with date and actions */}
                       <div className="flex items-center justify-between">
                         <p className="text-sm font-medium text-muted-foreground">
                           {format(new Date(m.measurement_date), "dd MMMM yyyy")}
@@ -241,7 +344,6 @@ export function BodyMeasurementSection({
                         </div>
                       </div>
 
-                      {/* Grid layout for measurements */}
                       <div className="grid grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-4">
                         <div className="space-y-1">
                           <p className="text-sm font-medium text-muted-foreground">Height (cm)</p>
@@ -276,103 +378,18 @@ export function BodyMeasurementSection({
                         <div className="space-y-1">
                           <p className="text-sm font-medium text-muted-foreground">BMI Category</p>
                           <div className="h-10 px-3 py-2 rounded-md border bg-muted/50 flex items-center">
-                            <Badge variant={bmiCategory.variant}>
-                              {bmiCategory.label}
-                            </Badge>
+                            <Badge variant={bmiCategory.variant}>{bmiCategory.label}</Badge>
                           </div>
                         </div>
                       </div>
                     </div>
-                  </div>;
-          })}
-            </div>}
-
-          {/* Add Measurement Button */}
-          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-            <DialogTrigger asChild>
-              <Button onClick={openAddDialog}>
-                <Plus className="h-4 w-4 mr-2" />
-                Add Measurement
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-md">
-              <DialogHeader>
-                <DialogTitle>
-                  {editingMeasurement ? "Edit Measurement" : "Add Measurement"}
-                </DialogTitle>
-              </DialogHeader>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="measurement_date">Measurement Date</Label>
-                  <Input id="measurement_date" type="date" value={formData.measurement_date} onChange={e => setFormData({
-                  ...formData,
-                  measurement_date: e.target.value
-                })} required />
-                </div>
-                
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="height_cm">Height (cm)</Label>
-                    <Input id="height_cm" type="number" step="0.1" placeholder="e.g., 120" value={formData.height_cm} onChange={e => setFormData({
-                    ...formData,
-                    height_cm: e.target.value
-                  })} />
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="weight_kg">Weight (kg)</Label>
-                    <Input id="weight_kg" type="number" step="0.1" placeholder="e.g., 25" value={formData.weight_kg} onChange={e => setFormData({
-                    ...formData,
-                    weight_kg: e.target.value
-                  })} />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="height_sitting_cm">Height Sitting (cm)</Label>
-                    <Input id="height_sitting_cm" type="number" step="0.1" placeholder="e.g., 65" value={formData.height_sitting_cm} onChange={e => setFormData({
-                    ...formData,
-                    height_sitting_cm: e.target.value
-                  })} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="arm_length_cm">Arm Length (cm)</Label>
-                    <Input id="arm_length_cm" type="number" step="0.1" placeholder="e.g., 45" value={formData.arm_length_cm} onChange={e => setFormData({
-                    ...formData,
-                    arm_length_cm: e.target.value
-                  })} />
-                  </div>
-                </div>
-
-                {/* BMI Preview */}
-                <div className="rounded-lg bg-muted p-4 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">BMI</span>
-                    <span className="font-semibold">
-                      {previewBMI ? previewBMI.toFixed(1) : "-"}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">BMI Category</span>
-                    <Badge variant={previewBMICategory.variant}>
-                      {previewBMICategory.label}
-                    </Badge>
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-2">
-                  <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button type="submit">
-                    {editingMeasurement ? "Update" : "Add"}
-                  </Button>
-                </div>
-              </form>
-            </DialogContent>
-          </Dialog>
+                );
+              })}
+            </div>
+          )}
         </CardContent>
-      </CollapsibleContent>
-    </Card>
-  </Collapsible>;
+      </Card>
+    </div>
+  );
 }
