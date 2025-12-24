@@ -15,6 +15,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 interface BodyMeasurement {
   id: string;
   student_id: string;
@@ -183,6 +184,42 @@ export function BodyMeasurementSection({
               <Scale className="h-12 w-12 mx-auto mb-2 opacity-50" />
               <p>No measurements recorded yet</p>
             </div> : <div className="space-y-6">
+              {/* Growth Chart - shows when 2+ measurements exist */}
+              {measurements.length >= 2 && (
+                <div className="space-y-4">
+                  <h4 className="text-sm font-medium text-muted-foreground">Growth Development Chart</h4>
+                  <div className="h-[300px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={[...measurements].reverse().map(m => ({
+                          date: format(new Date(m.measurement_date), "MMM yyyy"),
+                          Height: m.height_cm,
+                          Weight: m.weight_kg,
+                          BMI: calculateBMI(m.height_cm, m.weight_kg)?.toFixed(1),
+                        }))}
+                        margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                        <XAxis dataKey="date" className="text-xs fill-muted-foreground" />
+                        <YAxis className="text-xs fill-muted-foreground" />
+                        <Tooltip 
+                          contentStyle={{ 
+                            backgroundColor: 'hsl(var(--background))', 
+                            border: '1px solid hsl(var(--border))',
+                            borderRadius: '8px'
+                          }}
+                        />
+                        <Legend />
+                        <Bar dataKey="Height" fill="hsl(var(--primary))" name="Height (cm)" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="Weight" fill="hsl(var(--secondary))" name="Weight (kg)" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="BMI" fill="hsl(var(--accent))" name="BMI" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <Separator />
+                </div>
+              )}
+
               {measurements.map((m, index) => {
             const bmi = calculateBMI(m.height_cm, m.weight_kg);
             const bmiCategory = getBMICategory(bmi);
