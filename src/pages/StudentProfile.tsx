@@ -63,27 +63,29 @@ export default function StudentProfile() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
-        <div className="flex items-center gap-4">
+      <div className="space-y-4 md:space-y-6">
+        <div className="flex items-center gap-3 md:gap-4">
           <Button variant="ghost" size="icon" onClick={() => navigate("/students")}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
-          <div>
-            <h1 className="text-2xl font-bold">{student.student_name}</h1>
+          <div className="min-w-0">
+            <h1 className="text-lg md:text-2xl font-bold truncate">{student.student_name}</h1>
             {student.preferred_name && (
-              <p className="text-muted-foreground">"{student.preferred_name}"</p>
+              <p className="text-sm text-muted-foreground">"{student.preferred_name}"</p>
             )}
           </div>
         </div>
 
-        <Tabs defaultValue="profile" className="space-y-6">
-          <TabsList>
-            <TabsTrigger value="profile">Profile</TabsTrigger>
-            <TabsTrigger value="body-measurement">Body Measurement</TabsTrigger>
-            <TabsTrigger value="attendance">Attendance</TabsTrigger>
-            <TabsTrigger value="billing">Billing</TabsTrigger>
-            <TabsTrigger value="progress">Progress</TabsTrigger>
-          </TabsList>
+        <Tabs defaultValue="profile" className="space-y-4 md:space-y-6">
+          <div className="overflow-x-auto -mx-3 px-3 md:mx-0 md:px-0">
+            <TabsList className="inline-flex w-max md:w-auto">
+              <TabsTrigger value="profile" className="text-xs md:text-sm px-2 md:px-3">Profile</TabsTrigger>
+              <TabsTrigger value="body-measurement" className="text-xs md:text-sm px-2 md:px-3">Body</TabsTrigger>
+              <TabsTrigger value="attendance" className="text-xs md:text-sm px-2 md:px-3">Attendance</TabsTrigger>
+              <TabsTrigger value="billing" className="text-xs md:text-sm px-2 md:px-3">Billing</TabsTrigger>
+              <TabsTrigger value="progress" className="text-xs md:text-sm px-2 md:px-3">Progress</TabsTrigger>
+            </TabsList>
+          </div>
 
           <TabsContent value="profile" className="space-y-6">
             <StudentInfoSection student={student} rooms={rooms} onUpdate={fetchStudent} />

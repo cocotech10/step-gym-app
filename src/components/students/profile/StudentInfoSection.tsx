@@ -326,24 +326,24 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
 
       {/* Student Information Section */}
       <Card>
-        <CardHeader className="bg-primary/5 border-b flex flex-row items-center justify-between">
-          <CardTitle className="text-primary flex items-center gap-2">
-            <Users className="h-5 w-5" />
+        <CardHeader className="bg-primary/5 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 md:p-6">
+          <CardTitle className="text-primary flex items-center gap-2 text-base md:text-lg">
+            <Users className="h-4 w-4 md:h-5 md:w-5" />
             Student Information
           </CardTitle>
           {!isEditing ? (
-            <Button onClick={() => setIsEditing(true)} className="bg-primary">
+            <Button onClick={() => setIsEditing(true)} className="bg-primary w-full sm:w-auto" size="sm">
               <Pencil className="h-4 w-4 mr-2" />
               Edit
             </Button>
           ) : (
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={handleCancelEdit}>
-                <X className="h-4 w-4 mr-2" />
+            <div className="flex gap-2 w-full sm:w-auto">
+              <Button variant="outline" onClick={handleCancelEdit} size="sm" className="flex-1 sm:flex-none">
+                <X className="h-4 w-4 mr-1 md:mr-2" />
                 Cancel
               </Button>
-              <Button onClick={form.handleSubmit(onSubmit)} disabled={loading}>
-                <Save className="h-4 w-4 mr-2" />
+              <Button onClick={form.handleSubmit(onSubmit)} disabled={loading} size="sm" className="flex-1 sm:flex-none">
+                <Save className="h-4 w-4 mr-1 md:mr-2" />
                 {loading ? "Saving..." : "Save"}
               </Button>
             </div>
