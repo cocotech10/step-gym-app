@@ -5,7 +5,8 @@ import {
   Receipt, 
   Package,
   ChevronDown,
-  UserCog
+  UserCog,
+  BookOpen
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
@@ -32,6 +33,7 @@ const studentMenuItems = [
   { title: "Students", url: "/students", icon: Users },
   { title: "Rooms", url: "/rooms", icon: DoorOpen },
   { title: "Attendance", url: "/attendance", icon: CalendarDays },
+  { title: "Lessons", url: "/lessons", icon: BookOpen },
 ];
 
 const billingMenuItems = [

@@ -16,6 +16,9 @@ import CreateInvoice from "./pages/CreateInvoice";
 import InvoiceItems from "./pages/InvoiceItems";
 import Staff from "./pages/Staff";
 import StaffProfile from "./pages/StaffProfile";
+import Lessons from "./pages/Lessons";
+import CreateLesson from "./pages/CreateLesson";
+import LessonDetail from "./pages/LessonDetail";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -41,6 +44,9 @@ const App = () => (
           <Route path="/invoice-items" element={<InvoiceItems />} />
           <Route path="/staff" element={<Staff />} />
           <Route path="/staff/:id" element={<StaffProfile />} />
+          <Route path="/lessons" element={<Lessons />} />
+          <Route path="/lessons/create" element={<CreateLesson />} />
+          <Route path="/lessons/:id" element={<LessonDetail />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>

@@ -207,6 +207,80 @@ export type Database = {
           },
         ]
       }
+      lesson_activities: {
+        Row: {
+          activity: string | null
+          created_at: string
+          domain: string | null
+          duration: string | null
+          id: string
+          lesson_id: string
+          objective: string | null
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          activity?: string | null
+          created_at?: string
+          domain?: string | null
+          duration?: string | null
+          id?: string
+          lesson_id: string
+          objective?: string | null
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          activity?: string | null
+          created_at?: string
+          domain?: string | null
+          duration?: string | null
+          id?: string
+          lesson_id?: string
+          objective?: string | null
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_activities_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lessons: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          name: string
+          period_end_date: string
+          period_start_date: string
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          name: string
+          period_end_date: string
+          period_start_date: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          name?: string
+          period_end_date?: string
+          period_start_date?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       parent_details: {
         Row: {
           created_at: string
