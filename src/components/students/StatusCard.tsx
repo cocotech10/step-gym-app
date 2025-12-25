@@ -18,15 +18,15 @@ export function StatusCard({ count, label, status, isSelected, onClick }: Status
   return (
     <div 
       className={cn(
-        "bg-card rounded-lg p-4 shadow-sm cursor-pointer transition-all hover:shadow-md",
+        "bg-card rounded-lg p-2 md:p-4 shadow-sm cursor-pointer transition-all hover:shadow-md",
         statusStyles[status],
         isSelected && "ring-2 ring-primary"
       )}
       onClick={onClick}
     >
-      <div className="flex items-baseline gap-2">
-        <span className="text-3xl font-bold">{count}</span>
-        <span className="text-muted-foreground">{label}</span>
+      <div className="flex flex-col md:flex-row md:items-baseline md:gap-2">
+        <span className="text-xl md:text-3xl font-bold">{count}</span>
+        <span className="text-xs md:text-base text-muted-foreground">{label}</span>
       </div>
     </div>
   );

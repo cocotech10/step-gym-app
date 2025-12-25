@@ -43,49 +43,54 @@ export function StudentTable({ students, loading }: StudentTableProps) {
 
   return (
     <div className="bg-card rounded-lg shadow-sm overflow-hidden">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Student Name</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Room</TableHead>
-            <TableHead>Admission No.</TableHead>
-            <TableHead>Registration Date</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {students.map((student) => (
-            <TableRow 
-              key={student.id} 
-              className="cursor-pointer hover:bg-muted/50"
-              onClick={() => navigate(`/students/${student.id}`)}
-            >
-              <TableCell>
-                <div>
-                  <p className="font-medium">{student.student_name}</p>
-                  {student.preferred_name && (
-                    <p className="text-sm text-muted-foreground">
-                      "{student.preferred_name}"
-                    </p>
-                  )}
-                </div>
-              </TableCell>
-              <TableCell>
-                <Badge className={cn("capitalize", statusVariants[student.status])}>
-                  {student.status.replace("_", " ")}
-                </Badge>
-              </TableCell>
-              <TableCell>{student.room?.name || "-"}</TableCell>
-              <TableCell>{student.admission_number || "-"}</TableCell>
-              <TableCell>
-                {student.registration_date 
-                  ? new Date(student.registration_date).toLocaleDateString()
-                  : "-"}
-              </TableCell>
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="min-w-[150px]">Student Name</TableHead>
+              <TableHead className="min-w-[80px]">Status</TableHead>
+              <TableHead className="min-w-[100px] hidden sm:table-cell">Room</TableHead>
+              <TableHead className="min-w-[120px] hidden md:table-cell">Admission No.</TableHead>
+              <TableHead className="min-w-[130px] hidden lg:table-cell">Registration Date</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {students.map((student) => (
+              <TableRow 
+                key={student.id} 
+                className="cursor-pointer hover:bg-muted/50"
+                onClick={() => navigate(`/students/${student.id}`)}
+              >
+                <TableCell>
+                  <div>
+                    <p className="font-medium">{student.student_name}</p>
+                    {student.preferred_name && (
+                      <p className="text-sm text-muted-foreground">
+                        "{student.preferred_name}"
+                      </p>
+                    )}
+                    <p className="text-xs text-muted-foreground sm:hidden">
+                      {student.room?.name || "No room"}
+                    </p>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <Badge className={cn("capitalize text-xs", statusVariants[student.status])}>
+                    {student.status.replace("_", " ")}
+                  </Badge>
+                </TableCell>
+                <TableCell className="hidden sm:table-cell">{student.room?.name || "-"}</TableCell>
+                <TableCell className="hidden md:table-cell">{student.admission_number || "-"}</TableCell>
+                <TableCell className="hidden lg:table-cell">
+                  {student.registration_date 
+                    ? new Date(student.registration_date).toLocaleDateString()
+                    : "-"}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 }

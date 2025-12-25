@@ -10,6 +10,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 interface StaffTableProps {
   staff: Staff[];
@@ -67,74 +68,76 @@ export function StaffTable({ staff, loading, onStaffClick }: StaffTableProps) {
   }
 
   return (
-    <div className="border rounded-lg">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Role</TableHead>
-            <TableHead>Phone</TableHead>
-            <TableHead>Rooms</TableHead>
-            <TableHead>Status</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {staff.map((s) => (
-            <TableRow 
-              key={s.id} 
-              className="cursor-pointer hover:bg-muted/50"
-              onClick={() => onStaffClick(s.id)}
-            >
-              <TableCell>
-                <div className="flex items-center gap-3">
-                  <Avatar className="h-10 w-10">
-                    <AvatarImage src={s.photo_url || undefined} />
-                    <AvatarFallback>
-                      {s.name?.charAt(0)?.toUpperCase() || "S"}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <p className="font-medium">{s.name}</p>
-                    <p className="text-sm text-muted-foreground">{s.employee_code}</p>
-                  </div>
-                </div>
-              </TableCell>
-              <TableCell>
-                <Badge variant="outline">
-                  {roleLabels[s.role] || s.role}
-                </Badge>
-              </TableCell>
-              <TableCell>{s.phone_number || "-"}</TableCell>
-              <TableCell>
-                <div className="flex flex-wrap gap-1">
-                  {s.rooms && s.rooms.length > 0 ? (
-                    s.rooms.slice(0, 2).map((room) => (
-                      <Badge key={room.id} variant="secondary" className="text-xs">
-                        {room.name}
-                      </Badge>
-                    ))
-                  ) : (
-                    <span className="text-muted-foreground">-</span>
-                  )}
-                  {s.rooms && s.rooms.length > 2 && (
-                    <Badge variant="secondary" className="text-xs">
-                      +{s.rooms.length - 2}
-                    </Badge>
-                  )}
-                </div>
-              </TableCell>
-              <TableCell>
-                <Badge
-                  variant={s.status === "active" ? "default" : "secondary"}
-                  className={s.status === "active" ? "bg-green-500" : ""}
-                >
-                  {s.status === "active" ? "Active" : "Inactive"}
-                </Badge>
-              </TableCell>
+    <div className="border rounded-lg overflow-hidden">
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="min-w-[180px]">Name</TableHead>
+              <TableHead className="min-w-[100px]">Role</TableHead>
+              <TableHead className="min-w-[120px] hidden md:table-cell">Phone</TableHead>
+              <TableHead className="min-w-[150px] hidden lg:table-cell">Rooms</TableHead>
+              <TableHead className="min-w-[80px]">Status</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {staff.map((s) => (
+              <TableRow 
+                key={s.id} 
+                className="cursor-pointer hover:bg-muted/50"
+                onClick={() => onStaffClick(s.id)}
+              >
+                <TableCell>
+                  <div className="flex items-center gap-2 md:gap-3">
+                    <Avatar className="h-8 w-8 md:h-10 md:w-10 shrink-0">
+                      <AvatarImage src={s.photo_url || undefined} />
+                      <AvatarFallback>
+                        {s.name?.charAt(0)?.toUpperCase() || "S"}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <p className="font-medium truncate">{s.name}</p>
+                      <p className="text-xs md:text-sm text-muted-foreground">{s.employee_code}</p>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <Badge variant="outline" className="text-xs">
+                    {roleLabels[s.role] || s.role}
+                  </Badge>
+                </TableCell>
+                <TableCell className="hidden md:table-cell">{s.phone_number || "-"}</TableCell>
+                <TableCell className="hidden lg:table-cell">
+                  <div className="flex flex-wrap gap-1">
+                    {s.rooms && s.rooms.length > 0 ? (
+                      s.rooms.slice(0, 2).map((room) => (
+                        <Badge key={room.id} variant="secondary" className="text-xs">
+                          {room.name}
+                        </Badge>
+                      ))
+                    ) : (
+                      <span className="text-muted-foreground">-</span>
+                    )}
+                    {s.rooms && s.rooms.length > 2 && (
+                      <Badge variant="secondary" className="text-xs">
+                        +{s.rooms.length - 2}
+                      </Badge>
+                    )}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <Badge
+                    variant={s.status === "active" ? "default" : "secondary"}
+                    className={cn("text-xs", s.status === "active" ? "bg-green-500" : "")}
+                  >
+                    {s.status === "active" ? "Active" : "Inactive"}
+                  </Badge>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 }

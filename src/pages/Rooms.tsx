@@ -56,10 +56,10 @@ export default function Rooms() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold">Rooms</h1>
-          <Button onClick={() => setDialogOpen(true)}>
+      <div className="space-y-4 md:space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h1 className="text-xl md:text-2xl font-bold">Rooms</h1>
+          <Button onClick={() => setDialogOpen(true)} className="w-full sm:w-auto">
             <Plus className="h-4 w-4 mr-2" />
             Add Room
           </Button>
@@ -68,28 +68,28 @@ export default function Rooms() {
         {loading ? (
           <p className="text-muted-foreground">Loading...</p>
         ) : rooms.length === 0 ? (
-          <Card className="p-8 text-center">
-            <p className="text-muted-foreground">No rooms found. Create your first room!</p>
+          <Card className="p-6 md:p-8 text-center">
+            <p className="text-muted-foreground text-sm md:text-base">No rooms found. Create your first room!</p>
           </Card>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
             {rooms.map((room) => (
               <Card 
                 key={room.id} 
                 className="cursor-pointer hover:shadow-md transition-shadow"
                 onClick={() => navigate(`/rooms/${room.id}`)}
               >
-                <CardHeader className="pb-2">
-                  <CardTitle className="flex items-center gap-2">
-                    <DoorOpen className="h-5 w-5 text-primary" />
+                <CardHeader className="pb-2 p-4 md:p-6">
+                  <CardTitle className="flex items-center gap-2 text-base md:text-lg">
+                    <DoorOpen className="h-4 w-4 md:h-5 md:w-5 text-primary" />
                     {room.name}
                   </CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-muted-foreground mb-2">
+                <CardContent className="p-4 pt-0 md:p-6 md:pt-0">
+                  <p className="text-xs md:text-sm text-muted-foreground mb-2">
                     {room.description || "No description"}
                   </p>
-                  <p className="text-sm">
+                  <p className="text-xs md:text-sm">
                     <span className="font-medium">Capacity:</span> {room.capacity} students
                   </p>
                 </CardContent>
