@@ -18,7 +18,6 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,16 +31,23 @@ interface Staff {
   role: string;
 }
 
+interface Lesson {
+  id: string;
+  name: string;
+  code: string;
+}
+
 interface RoomLesson {
   id: string;
   room_id: string;
+  lesson_id: string | null;
   staff_id: string | null;
-  title: string;
-  description: string | null;
+  title: string | null;
   lesson_date: string;
   start_time: string;
   end_time: string;
   staff?: Staff;
+  lesson?: Lesson;
 }
 
 export default function RoomDetail() {
@@ -49,15 +55,15 @@ export default function RoomDetail() {
   const navigate = useNavigate();
   const [room, setRoom] = useState<Room | null>(null);
   const [staff, setStaff] = useState<Staff[]>([]);
-  const [lessons, setLessons] = useState<RoomLesson[]>([]);
+  const [roomLessons, setRoomLessons] = useState<RoomLesson[]>([]);
+  const [availableLessons, setAvailableLessons] = useState<Lesson[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedStaffFilter, setSelectedStaffFilter] = useState<string>("all");
   const [formData, setFormData] = useState({
-    title: "",
-    description: "",
+    lesson_id: "",
     lesson_date: "",
     start_time: "08:00",
     end_time: "09:00",
@@ -67,7 +73,7 @@ export default function RoomDetail() {
   const fetchData = async () => {
     if (!id) return;
     
-    const [roomRes, staffRes, lessonsRes] = await Promise.all([
+    const [roomRes, staffRes, roomLessonsRes, lessonsRes] = await Promise.all([
       supabase.from("rooms").select("*").eq("id", id).maybeSingle(),
       supabase
         .from("staff_rooms")
@@ -75,9 +81,13 @@ export default function RoomDetail() {
         .eq("room_id", id),
       supabase
         .from("room_lessons")
-        .select("*, staff:staff_id(id, name, role)")
+        .select("*, staff:staff_id(id, name, role), lesson:lesson_id(id, name, code)")
         .eq("room_id", id)
-        .order("lesson_date", { ascending: true })
+        .order("lesson_date", { ascending: true }),
+      supabase
+        .from("lessons")
+        .select("id, name, code")
+        .order("name")
     ]);
 
     if (roomRes.data) setRoom(roomRes.data as Room);
@@ -87,7 +97,8 @@ export default function RoomDetail() {
         .filter(Boolean) as Staff[];
       setStaff(staffList);
     }
-    if (lessonsRes.data) setLessons(lessonsRes.data as RoomLesson[]);
+    if (roomLessonsRes.data) setRoomLessons(roomLessonsRes.data as RoomLesson[]);
+    if (lessonsRes.data) setAvailableLessons(lessonsRes.data as Lesson[]);
     setLoading(false);
   };
 
@@ -97,8 +108,7 @@ export default function RoomDetail() {
 
   const resetForm = () => {
     setFormData({
-      title: "",
-      description: "",
+      lesson_id: "",
       lesson_date: selectedDate ? format(selectedDate, "yyyy-MM-dd") : "",
       start_time: "08:00",
       end_time: "09:00",
@@ -109,8 +119,7 @@ export default function RoomDetail() {
   const openAddDialog = (date: Date) => {
     setSelectedDate(date);
     setFormData({
-      title: "",
-      description: "",
+      lesson_id: "",
       lesson_date: format(date, "yyyy-MM-dd"),
       start_time: "08:00",
       end_time: "09:00",
@@ -122,20 +131,27 @@ export default function RoomDetail() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
+    if (!formData.lesson_id) {
+      toast.error("Please select a lesson");
+      return;
+    }
+
+    const selectedLesson = availableLessons.find(l => l.id === formData.lesson_id);
+    
     const { error } = await supabase.from("room_lessons").insert({
       room_id: id,
+      lesson_id: formData.lesson_id,
       staff_id: formData.staff_id || null,
-      title: formData.title,
-      description: formData.description || null,
+      title: selectedLesson?.name || null,
       lesson_date: formData.lesson_date,
       start_time: formData.start_time,
       end_time: formData.end_time
     });
 
     if (error) {
-      toast.error("Failed to add lesson");
+      toast.error("Failed to add lesson to schedule");
     } else {
-      toast.success("Lesson added");
+      toast.success("Lesson added to schedule");
       setDialogOpen(false);
       resetForm();
       fetchData();
@@ -161,7 +177,7 @@ export default function RoomDetail() {
 
   const getLessonsForDay = (date: Date) => {
     const dateStr = format(date, "yyyy-MM-dd");
-    return lessons.filter(l => {
+    return roomLessons.filter(l => {
       const matchesDate = l.lesson_date === dateStr;
       const matchesStaff = selectedStaffFilter === "all" || l.staff_id === selectedStaffFilter;
       return matchesDate && matchesStaff;
@@ -285,15 +301,16 @@ export default function RoomDetail() {
                       {format(day, "d")}
                     </div>
                     <div className="space-y-1">
-                      {dayLessons.slice(0, 3).map((lesson) => (
+                      {dayLessons.slice(0, 3).map((roomLesson) => (
                         <div
-                          key={lesson.id}
+                          key={roomLesson.id}
                           className="text-xs bg-primary/10 text-primary rounded px-1 py-0.5 truncate"
                           onClick={(e) => {
                             e.stopPropagation();
                           }}
                         >
-                          <span className="font-medium">{lesson.start_time.slice(0, 5)}</span> {lesson.title}
+                          <span className="font-medium">{roomLesson.start_time.slice(0, 5)}</span>{" "}
+                          {roomLesson.lesson?.code || roomLesson.title}
                         </div>
                       ))}
                       {dayLessons.length > 3 && (
@@ -314,29 +331,46 @@ export default function RoomDetail() {
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>
-                Add Lesson - {selectedDate && format(selectedDate, "dd MMMM yyyy")}
+                Schedule Lesson - {selectedDate && format(selectedDate, "dd MMMM yyyy")}
               </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="title">Lesson Title *</Label>
-                <Input
-                  id="title"
-                  placeholder="e.g., Math Class, Art Activity"
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  required
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="description">Description</Label>
-                <Textarea
-                  id="description"
-                  placeholder="Lesson description..."
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                />
+                <Label htmlFor="lesson_id">Select Lesson *</Label>
+                <Select 
+                  value={formData.lesson_id || "placeholder"} 
+                  onValueChange={(v) => setFormData({ ...formData, lesson_id: v === "placeholder" ? "" : v })}
+                >
+                  <SelectTrigger className="bg-background">
+                    <SelectValue placeholder="Choose a lesson" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-popover z-50">
+                    <SelectItem value="placeholder" disabled>Choose a lesson</SelectItem>
+                    {availableLessons.length === 0 ? (
+                      <SelectItem value="no-lessons" disabled>
+                        No lessons available. Create one first.
+                      </SelectItem>
+                    ) : (
+                      availableLessons.map((lesson) => (
+                        <SelectItem key={lesson.id} value={lesson.id}>
+                          {lesson.name} ({lesson.code})
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+                {availableLessons.length === 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    <Button 
+                      type="button" 
+                      variant="link" 
+                      className="h-auto p-0 text-xs"
+                      onClick={() => navigate("/lessons/create")}
+                    >
+                      Create a lesson first
+                    </Button>
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -386,9 +420,9 @@ export default function RoomDetail() {
                 <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
                   Cancel
                 </Button>
-                <Button type="submit">
+                <Button type="submit" disabled={!formData.lesson_id}>
                   <Plus className="h-4 w-4 mr-2" />
-                  Add Lesson
+                  Add to Schedule
                 </Button>
               </div>
             </form>

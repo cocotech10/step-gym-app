@@ -329,10 +329,11 @@ export type Database = {
           end_time: string
           id: string
           lesson_date: string
+          lesson_id: string | null
           room_id: string
           staff_id: string | null
           start_time: string
-          title: string
+          title: string | null
           updated_at: string
         }
         Insert: {
@@ -341,10 +342,11 @@ export type Database = {
           end_time: string
           id?: string
           lesson_date: string
+          lesson_id?: string | null
           room_id: string
           staff_id?: string | null
           start_time: string
-          title: string
+          title?: string | null
           updated_at?: string
         }
         Update: {
@@ -353,13 +355,21 @@ export type Database = {
           end_time?: string
           id?: string
           lesson_date?: string
+          lesson_id?: string | null
           room_id?: string
           staff_id?: string | null
           start_time?: string
-          title?: string
+          title?: string | null
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "room_lessons_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "room_lessons_room_id_fkey"
             columns: ["room_id"]
