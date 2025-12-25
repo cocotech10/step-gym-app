@@ -176,40 +176,100 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
 
   return (
     <div className="space-y-6">
-      {/* Growth Chart Card - shows when 2+ measurements exist */}
+      {/* Growth Charts - shows when 2+ measurements exist */}
       {measurements.length >= 2 && (
         <Card>
           <CardHeader>
             <CardTitle>Growth Development Chart</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="h-[350px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={[...measurements].reverse().map(m => ({
-                    date: format(new Date(m.measurement_date), "MMM yyyy"),
-                    Height: m.height_cm,
-                    Weight: m.weight_kg,
-                    BMI: calculateBMI(m.height_cm, m.weight_kg)?.toFixed(1),
-                  }))}
-                  margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                  <XAxis dataKey="date" className="text-xs fill-muted-foreground" />
-                  <YAxis className="text-xs fill-muted-foreground" />
-                  <Tooltip 
-                    contentStyle={{ 
-                      backgroundColor: 'hsl(var(--background))', 
-                      border: '1px solid hsl(var(--border))',
-                      borderRadius: '8px'
-                    }}
-                  />
-                  <Legend />
-                  <Bar dataKey="Height" fill="hsl(var(--primary))" name="Height (cm)" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Weight" fill="#91c4ff" name="Weight (kg)" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="BMI" fill="#5086ed" name="BMI" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Height Chart */}
+              <div className="space-y-2">
+                <h4 className="text-sm font-medium text-center text-muted-foreground">Height (cm)</h4>
+                <div className="h-[250px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={[...measurements].reverse().map(m => ({
+                        month: format(new Date(m.measurement_date), "MMM"),
+                        value: m.height_cm,
+                      }))}
+                      margin={{ top: 10, right: 10, left: 0, bottom: 5 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                      <XAxis dataKey="month" className="text-xs fill-muted-foreground" />
+                      <YAxis className="text-xs fill-muted-foreground" />
+                      <Tooltip 
+                        contentStyle={{ 
+                          backgroundColor: 'hsl(var(--background))', 
+                          border: '1px solid hsl(var(--border))',
+                          borderRadius: '8px'
+                        }}
+                        formatter={(value) => [`${value} cm`, 'Height']}
+                      />
+                      <Bar dataKey="value" fill="hsl(var(--primary))" name="Height" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* Weight Chart */}
+              <div className="space-y-2">
+                <h4 className="text-sm font-medium text-center text-muted-foreground">Weight (kg)</h4>
+                <div className="h-[250px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={[...measurements].reverse().map(m => ({
+                        month: format(new Date(m.measurement_date), "MMM"),
+                        value: m.weight_kg,
+                      }))}
+                      margin={{ top: 10, right: 10, left: 0, bottom: 5 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                      <XAxis dataKey="month" className="text-xs fill-muted-foreground" />
+                      <YAxis className="text-xs fill-muted-foreground" />
+                      <Tooltip 
+                        contentStyle={{ 
+                          backgroundColor: 'hsl(var(--background))', 
+                          border: '1px solid hsl(var(--border))',
+                          borderRadius: '8px'
+                        }}
+                        formatter={(value) => [`${value} kg`, 'Weight']}
+                      />
+                      <Bar dataKey="value" fill="#60a5fa" name="Weight" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* BMI Chart */}
+              <div className="space-y-2">
+                <h4 className="text-sm font-medium text-center text-muted-foreground">BMI</h4>
+                <div className="h-[250px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={[...measurements].reverse().map(m => ({
+                        month: format(new Date(m.measurement_date), "MMM"),
+                        value: calculateBMI(m.height_cm, m.weight_kg)?.toFixed(1),
+                      }))}
+                      margin={{ top: 10, right: 10, left: 0, bottom: 5 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                      <XAxis dataKey="month" className="text-xs fill-muted-foreground" />
+                      <YAxis className="text-xs fill-muted-foreground" />
+                      <Tooltip 
+                        contentStyle={{ 
+                          backgroundColor: 'hsl(var(--background))', 
+                          border: '1px solid hsl(var(--border))',
+                          borderRadius: '8px'
+                        }}
+                        formatter={(value) => [value, 'BMI']}
+                      />
+                      <Bar dataKey="value" fill="#3b82f6" name="BMI" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
             </div>
           </CardContent>
         </Card>
