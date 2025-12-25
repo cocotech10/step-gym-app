@@ -277,11 +277,11 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
 
       {/* Measurement Records Card */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Measurement Records</CardTitle>
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4">
+          <CardTitle className="text-lg md:text-xl">Measurement Records</CardTitle>
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
-              <Button onClick={openAddDialog}>
+              <Button onClick={openAddDialog} size="sm" className="w-full sm:w-auto">
                 <Plus className="h-4 w-4 mr-2" />
                 Add Measurement
               </Button>
@@ -404,41 +404,41 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-4">
+                      <div className="grid grid-cols-2 gap-x-4 md:gap-x-8 gap-y-3 md:gap-y-4">
                         <div className="space-y-1">
-                          <p className="text-sm font-medium text-muted-foreground">Height (cm)</p>
-                          <div className="h-10 px-3 py-2 rounded-md border bg-muted/50 flex items-center">
-                            <span className="text-sm">{m.height_cm ?? "-"}</span>
+                          <p className="text-xs md:text-sm font-medium text-muted-foreground">Height (cm)</p>
+                          <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                            <span className="text-xs md:text-sm">{m.height_cm ?? "-"}</span>
                           </div>
                         </div>
                         <div className="space-y-1">
-                          <p className="text-sm font-medium text-muted-foreground">Weight (kg)</p>
-                          <div className="h-10 px-3 py-2 rounded-md border bg-muted/50 flex items-center">
-                            <span className="text-sm">{m.weight_kg ?? "-"}</span>
+                          <p className="text-xs md:text-sm font-medium text-muted-foreground">Weight (kg)</p>
+                          <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                            <span className="text-xs md:text-sm">{m.weight_kg ?? "-"}</span>
                           </div>
                         </div>
                         <div className="space-y-1">
-                          <p className="text-sm font-medium text-muted-foreground">Height Sitting (cm)</p>
-                          <div className="h-10 px-3 py-2 rounded-md border bg-muted/50 flex items-center">
-                            <span className="text-sm">{m.height_sitting_cm ?? "-"}</span>
+                          <p className="text-xs md:text-sm font-medium text-muted-foreground">Height Sitting (cm)</p>
+                          <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                            <span className="text-xs md:text-sm">{m.height_sitting_cm ?? "-"}</span>
                           </div>
                         </div>
                         <div className="space-y-1">
-                          <p className="text-sm font-medium text-muted-foreground">Arm Length (cm)</p>
-                          <div className="h-10 px-3 py-2 rounded-md border bg-muted/50 flex items-center">
-                            <span className="text-sm">{m.arm_length_cm ?? "-"}</span>
+                          <p className="text-xs md:text-sm font-medium text-muted-foreground">Arm Length (cm)</p>
+                          <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                            <span className="text-xs md:text-sm">{m.arm_length_cm ?? "-"}</span>
                           </div>
                         </div>
                         <div className="space-y-1">
-                          <p className="text-sm font-medium text-muted-foreground">BMI</p>
-                          <div className="h-10 px-3 py-2 rounded-md border bg-muted/50 flex items-center">
-                            <span className="text-sm">{bmi ? bmi.toFixed(1) : "-"}</span>
+                          <p className="text-xs md:text-sm font-medium text-muted-foreground">BMI</p>
+                          <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                            <span className="text-xs md:text-sm">{bmi ? bmi.toFixed(1) : "-"}</span>
                           </div>
                         </div>
                         <div className="space-y-1">
-                          <p className="text-sm font-medium text-muted-foreground">BMI Category</p>
-                          <div className="h-10 px-3 py-2 rounded-md border bg-muted/50 flex items-center">
-                            <Badge variant={bmiCategory.variant}>{bmiCategory.label}</Badge>
+                          <p className="text-xs md:text-sm font-medium text-muted-foreground">BMI Category</p>
+                          <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                            <Badge variant={bmiCategory.variant} className="text-xs">{bmiCategory.label}</Badge>
                           </div>
                         </div>
                       </div>
