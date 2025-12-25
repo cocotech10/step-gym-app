@@ -365,14 +365,14 @@ export default function RoomDetail() {
               <div className="space-y-2">
                 <Label htmlFor="staff_id">Assign Teacher</Label>
                 <Select 
-                  value={formData.staff_id} 
-                  onValueChange={(v) => setFormData({ ...formData, staff_id: v })}
+                  value={formData.staff_id || "none"} 
+                  onValueChange={(v) => setFormData({ ...formData, staff_id: v === "none" ? "" : v })}
                 >
                   <SelectTrigger className="bg-background">
                     <SelectValue placeholder="Select a teacher" />
                   </SelectTrigger>
                   <SelectContent className="bg-popover z-50">
-                    <SelectItem value="">No teacher assigned</SelectItem>
+                    <SelectItem value="none">No teacher assigned</SelectItem>
                     {staff.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
                         {s.name} ({s.role})
