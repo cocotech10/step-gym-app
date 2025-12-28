@@ -617,42 +617,83 @@ export type Database = {
           },
         ]
       }
-      student_progress_evaluations: {
+      student_progress_cognitive_development: {
         Row: {
-          aspect: string
+          attention_span_rating: number
           created_at: string
           id: string
+          memory_rating: number
           notes: string | null
+          problem_solving_rating: number
           progress_period_id: string
-          rating: number
-          sub_aspect: string
-          sub_aspect_description: string | null
+          updated_at: string
         }
         Insert: {
-          aspect: string
+          attention_span_rating?: number
           created_at?: string
           id?: string
+          memory_rating?: number
           notes?: string | null
+          problem_solving_rating?: number
           progress_period_id: string
-          rating?: number
-          sub_aspect: string
-          sub_aspect_description?: string | null
+          updated_at?: string
         }
         Update: {
-          aspect?: string
+          attention_span_rating?: number
           created_at?: string
           id?: string
+          memory_rating?: number
           notes?: string | null
+          problem_solving_rating?: number
           progress_period_id?: string
-          rating?: number
-          sub_aspect?: string
-          sub_aspect_description?: string | null
+          updated_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: "student_progress_evaluations_progress_period_id_fkey"
+            foreignKeyName: "student_progress_cognitive_development_progress_period_id_fkey"
             columns: ["progress_period_id"]
-            isOneToOne: false
+            isOneToOne: true
+            referencedRelation: "student_progress_periods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_progress_language_development: {
+        Row: {
+          communication_skills_rating: number
+          created_at: string
+          expressive_language_rating: number
+          id: string
+          notes: string | null
+          progress_period_id: string
+          receptive_language_rating: number
+          updated_at: string
+        }
+        Insert: {
+          communication_skills_rating?: number
+          created_at?: string
+          expressive_language_rating?: number
+          id?: string
+          notes?: string | null
+          progress_period_id: string
+          receptive_language_rating?: number
+          updated_at?: string
+        }
+        Update: {
+          communication_skills_rating?: number
+          created_at?: string
+          expressive_language_rating?: number
+          id?: string
+          notes?: string | null
+          progress_period_id?: string
+          receptive_language_rating?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_progress_language_development_progress_period_id_fkey"
+            columns: ["progress_period_id"]
+            isOneToOne: true
             referencedRelation: "student_progress_periods"
             referencedColumns: ["id"]
           },
@@ -696,6 +737,44 @@ export type Database = {
           },
         ]
       }
+      student_progress_physical_development: {
+        Row: {
+          created_at: string
+          fine_motor_rating: number
+          gross_motor_rating: number
+          id: string
+          notes: string | null
+          progress_period_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          fine_motor_rating?: number
+          gross_motor_rating?: number
+          id?: string
+          notes?: string | null
+          progress_period_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          fine_motor_rating?: number
+          gross_motor_rating?: number
+          id?: string
+          notes?: string | null
+          progress_period_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_progress_physical_development_progress_period_id_fkey"
+            columns: ["progress_period_id"]
+            isOneToOne: true
+            referencedRelation: "student_progress_periods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_progress_records: {
         Row: {
           created_at: string
@@ -727,6 +806,47 @@ export type Database = {
             columns: ["student_id"]
             isOneToOne: false
             referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_progress_social_emotional: {
+        Row: {
+          created_at: string
+          emotional_expression_rating: number
+          id: string
+          notes: string | null
+          progress_period_id: string
+          self_regulation_rating: number
+          social_interaction_rating: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          emotional_expression_rating?: number
+          id?: string
+          notes?: string | null
+          progress_period_id: string
+          self_regulation_rating?: number
+          social_interaction_rating?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          emotional_expression_rating?: number
+          id?: string
+          notes?: string | null
+          progress_period_id?: string
+          self_regulation_rating?: number
+          social_interaction_rating?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_progress_social_emotional_progress_period_id_fkey"
+            columns: ["progress_period_id"]
+            isOneToOne: true
+            referencedRelation: "student_progress_periods"
             referencedColumns: ["id"]
           },
         ]

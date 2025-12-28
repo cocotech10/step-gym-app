@@ -12,67 +12,53 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 
-// Define aspects and sub-aspects structure
+// Define aspects matching the 4 database tables
 const ASPECTS_DATA = [
   {
-    aspect: "Body Management",
+    aspect: "Physical Development",
+    tableName: "student_progress_physical_development" as const,
     subAspects: [
-      { name: "Balance Static", description: null },
-      { name: "Balance Dynamic", description: null },
-      { name: "Rolling", description: null },
-      { name: "Hanging", description: null },
-      { name: "Posture", description: null },
+      { key: "gross_motor_rating", name: "Gross Motor", description: "Large muscle movements like running, jumping, and climbing" },
+      { key: "fine_motor_rating", name: "Fine Motor", description: "Small muscle movements like writing, cutting, and buttoning" },
     ],
   },
   {
-    aspect: "Locomotor Skills",
+    aspect: "Cognitive Development",
+    tableName: "student_progress_cognitive_development" as const,
     subAspects: [
-      { name: "Running", description: null },
-      { name: "Jumping", description: null },
-      { name: "Hopping", description: null },
-      { name: "Skipping", description: null },
+      { key: "problem_solving_rating", name: "Problem Solving", description: "Ability to think through challenges and find solutions" },
+      { key: "memory_rating", name: "Memory", description: "Ability to recall information and past experiences" },
+      { key: "attention_span_rating", name: "Attention Span", description: "Ability to focus on tasks for appropriate periods" },
     ],
   },
   {
-    aspect: "Object Control",
+    aspect: "Social Emotional Development",
+    tableName: "student_progress_social_emotional" as const,
     subAspects: [
-      { name: "Throwing", description: null },
-      { name: "Catching", description: null },
-      { name: "Kicking", description: null },
-      { name: "Visual Motor Coordination", description: null },
+      { key: "self_regulation_rating", name: "Self Regulation", description: "Managing emotions, stress, and impulses appropriately" },
+      { key: "social_interaction_rating", name: "Social Interaction", description: "Playing and cooperating with peers effectively" },
+      { key: "emotional_expression_rating", name: "Emotional Expression", description: "Expressing feelings in healthy ways" },
     ],
   },
   {
-    aspect: "Social & Emotional",
+    aspect: "Language Development",
+    tableName: "student_progress_language_development" as const,
     subAspects: [
-      {
-        name: "Self-Awareness",
-        description: "Recognizing emotions (happy, sad, angry), strengths, and limitations.",
-      },
-      {
-        name: "Self-Management/Regulation",
-        description: "Handling emotions, stress, and impulses in different situations (e.g., managing frustration).",
-      },
-      {
-        name: "Social Awareness",
-        description: "Understanding others' perspectives, showing empathy, and appreciating diversity.",
-      },
-      {
-        name: "Relationship Skills",
-        description: "Communicating, cooperating, sharing, resolving conflicts, and forming healthy bonds with family and friends.",
-      },
+      { key: "receptive_language_rating", name: "Receptive Language", description: "Understanding spoken language and instructions" },
+      { key: "expressive_language_rating", name: "Expressive Language", description: "Using words and sentences to communicate" },
+      { key: "communication_skills_rating", name: "Communication Skills", description: "Overall ability to convey and receive messages" },
     ],
   },
 ];
 
 interface EvaluationState {
-  [key: string]: {
-    rating: number;
+  [aspectTable: string]: {
+    [subAspectKey: string]: number;
   };
 }
 
 interface AspectNotesState {
-  [key: string]: string;
+  [aspectTable: string]: string;
 }
 
 // Star Rating Component
@@ -117,35 +103,40 @@ export default function AddProgressRecord() {
   const [periodStartDate, setPeriodStartDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [periodEndDate, setPeriodEndDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [description, setDescription] = useState("");
+  
   const [evaluations, setEvaluations] = useState<EvaluationState>(() => {
     const initial: EvaluationState = {};
     ASPECTS_DATA.forEach((aspect) => {
+      initial[aspect.tableName] = {};
       aspect.subAspects.forEach((sub) => {
-        initial[`${aspect.aspect}|${sub.name}`] = { rating: 0 };
+        initial[aspect.tableName][sub.key] = 0;
       });
     });
     return initial;
   });
+  
   const [aspectNotes, setAspectNotes] = useState<AspectNotesState>(() => {
     const initial: AspectNotesState = {};
     ASPECTS_DATA.forEach((aspect) => {
-      initial[aspect.aspect] = "";
+      initial[aspect.tableName] = "";
     });
     return initial;
   });
 
-  const handleRatingChange = (aspectName: string, subAspectName: string, rating: number) => {
-    const key = `${aspectName}|${subAspectName}`;
+  const handleRatingChange = (tableName: string, subAspectKey: string, rating: number) => {
     setEvaluations((prev) => ({
       ...prev,
-      [key]: { rating },
+      [tableName]: {
+        ...prev[tableName],
+        [subAspectKey]: rating,
+      },
     }));
   };
 
-  const handleAspectNoteChange = (aspectName: string, note: string) => {
+  const handleAspectNoteChange = (tableName: string, note: string) => {
     setAspectNotes((prev) => ({
       ...prev,
-      [aspectName]: note,
+      [tableName]: note,
     }));
   };
 
@@ -164,7 +155,9 @@ export default function AddProgressRecord() {
     }
 
     // Check if at least one evaluation has a rating
-    const hasEvaluations = Object.values(evaluations).some((v) => v.rating > 0);
+    const hasEvaluations = Object.values(evaluations).some((aspectRatings) =>
+      Object.values(aspectRatings).some((rating) => rating > 0)
+    );
     if (!hasEvaluations) {
       toast.error("Please rate at least one sub-aspect");
       return;
@@ -173,9 +166,9 @@ export default function AddProgressRecord() {
     setSaving(true);
     try {
       // Combine aspect notes into description
-      const aspectNotesText = Object.entries(aspectNotes)
-        .filter(([, note]) => note.trim())
-        .map(([aspect, note]) => `[${aspect}]\n${note}`)
+      const aspectNotesText = ASPECTS_DATA
+        .filter((aspect) => aspectNotes[aspect.tableName]?.trim())
+        .map((aspect) => `[${aspect.aspect}]\n${aspectNotes[aspect.tableName]}`)
         .join("\n\n");
       
       const fullDescription = [description.trim(), aspectNotesText].filter(Boolean).join("\n\n---\n\n");
@@ -194,30 +187,66 @@ export default function AddProgressRecord() {
 
       if (periodError) throw periodError;
 
-      // Create evaluations with rating and notes
-      const evaluationRecords = Object.entries(evaluations)
-        .filter(([, value]) => value.rating > 0)
-        .map(([key, evalData]) => {
-          const [aspect, subAspect] = key.split("|");
-          const aspectData = ASPECTS_DATA.find((a) => a.aspect === aspect);
-          const subAspectData = aspectData?.subAspects.find((s) => s.name === subAspect);
+      // Insert into each aspect table
+      const ratings = evaluations;
 
-          return {
+      // Physical Development
+      const physicalRatings = ratings["student_progress_physical_development"];
+      if (physicalRatings && Object.values(physicalRatings).some((r) => r > 0)) {
+        const { error } = await supabase
+          .from("student_progress_physical_development")
+          .insert({
             progress_period_id: periodData.id,
-            aspect,
-            sub_aspect: subAspect,
-            sub_aspect_description: subAspectData?.description || null,
-            rating: evalData.rating,
-            notes: aspectNotes[aspect] || null,
-          };
-        });
+            gross_motor_rating: physicalRatings.gross_motor_rating || 1,
+            fine_motor_rating: physicalRatings.fine_motor_rating || 1,
+            notes: aspectNotes["student_progress_physical_development"] || null,
+          });
+        if (error) throw error;
+      }
 
-      if (evaluationRecords.length > 0) {
-        const { error: evalError } = await supabase
-          .from("student_progress_evaluations")
-          .insert(evaluationRecords);
+      // Cognitive Development
+      const cognitiveRatings = ratings["student_progress_cognitive_development"];
+      if (cognitiveRatings && Object.values(cognitiveRatings).some((r) => r > 0)) {
+        const { error } = await supabase
+          .from("student_progress_cognitive_development")
+          .insert({
+            progress_period_id: periodData.id,
+            problem_solving_rating: cognitiveRatings.problem_solving_rating || 1,
+            memory_rating: cognitiveRatings.memory_rating || 1,
+            attention_span_rating: cognitiveRatings.attention_span_rating || 1,
+            notes: aspectNotes["student_progress_cognitive_development"] || null,
+          });
+        if (error) throw error;
+      }
 
-        if (evalError) throw evalError;
+      // Social Emotional
+      const socialRatings = ratings["student_progress_social_emotional"];
+      if (socialRatings && Object.values(socialRatings).some((r) => r > 0)) {
+        const { error } = await supabase
+          .from("student_progress_social_emotional")
+          .insert({
+            progress_period_id: periodData.id,
+            self_regulation_rating: socialRatings.self_regulation_rating || 1,
+            social_interaction_rating: socialRatings.social_interaction_rating || 1,
+            emotional_expression_rating: socialRatings.emotional_expression_rating || 1,
+            notes: aspectNotes["student_progress_social_emotional"] || null,
+          });
+        if (error) throw error;
+      }
+
+      // Language Development
+      const languageRatings = ratings["student_progress_language_development"];
+      if (languageRatings && Object.values(languageRatings).some((r) => r > 0)) {
+        const { error } = await supabase
+          .from("student_progress_language_development")
+          .insert({
+            progress_period_id: periodData.id,
+            receptive_language_rating: languageRatings.receptive_language_rating || 1,
+            expressive_language_rating: languageRatings.expressive_language_rating || 1,
+            communication_skills_rating: languageRatings.communication_skills_rating || 1,
+            notes: aspectNotes["student_progress_language_development"] || null,
+          });
+        if (error) throw error;
       }
 
       toast.success("Progress record saved successfully");
@@ -285,7 +314,7 @@ export default function AddProgressRecord() {
 
         {/* Aspects Evaluation */}
         {ASPECTS_DATA.map((aspectGroup) => (
-          <Card key={aspectGroup.aspect}>
+          <Card key={aspectGroup.tableName}>
             <CardHeader className="pb-3">
               <CardTitle className="text-base md:text-lg">{aspectGroup.aspect}</CardTitle>
             </CardHeader>
@@ -293,12 +322,11 @@ export default function AddProgressRecord() {
               {/* Sub-aspects */}
               <div className="space-y-3">
                 {aspectGroup.subAspects.map((subAspect) => {
-                  const key = `${aspectGroup.aspect}|${subAspect.name}`;
-                  const evalData = evaluations[key];
+                  const rating = evaluations[aspectGroup.tableName]?.[subAspect.key] || 0;
 
                   return (
                     <div
-                      key={subAspect.name}
+                      key={subAspect.key}
                       className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-muted/50"
                     >
                       <div className="flex-1 min-w-0">
@@ -309,8 +337,8 @@ export default function AddProgressRecord() {
                       </div>
                       <div className="flex-shrink-0">
                         <StarRating
-                          rating={evalData.rating}
-                          onRatingChange={(rating) => handleRatingChange(aspectGroup.aspect, subAspect.name, rating)}
+                          rating={rating}
+                          onRatingChange={(newRating) => handleRatingChange(aspectGroup.tableName, subAspect.key, newRating)}
                         />
                       </div>
                     </div>
@@ -323,8 +351,8 @@ export default function AddProgressRecord() {
                 <Label className="text-sm text-muted-foreground">Notes for {aspectGroup.aspect}</Label>
                 <Textarea
                   placeholder={`Add notes about ${aspectGroup.aspect.toLowerCase()}...`}
-                  value={aspectNotes[aspectGroup.aspect]}
-                  onChange={(e) => handleAspectNoteChange(aspectGroup.aspect, e.target.value)}
+                  value={aspectNotes[aspectGroup.tableName]}
+                  onChange={(e) => handleAspectNoteChange(aspectGroup.tableName, e.target.value)}
                   rows={2}
                   className="mt-2 text-sm"
                 />
