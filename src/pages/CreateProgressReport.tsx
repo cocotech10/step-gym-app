@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Sparkles, FileDown, Loader2 } from "lucide-react";
+import { ArrowLeft, Sparkles, FileDown, Loader2, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,6 +11,14 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { generateProgressReportPDF } from "@/lib/generateProgressReportPDF";
+import { ReportPreview } from "@/components/progress/ReportPreview";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 interface ProgressPeriod {
   id: string;
@@ -36,6 +44,39 @@ interface BodyMeasurement {
   measurement_date: string;
 }
 
+interface BodyManagement {
+  balance_static_rating: number;
+  balance_dynamic_rating: number;
+  rolling_rating: number;
+  hanging_rating: number;
+  posture_rating: number;
+  notes: string | null;
+}
+
+interface LocomotorSkills {
+  running_rating: number;
+  jumping_rating: number;
+  hopping_rating: number;
+  skipping_rating: number;
+  notes: string | null;
+}
+
+interface ObjectControl {
+  throwing_rating: number;
+  catching_rating: number;
+  kicking_rating: number;
+  visual_motor_coordination_rating: number;
+  notes: string | null;
+}
+
+interface SocialEmotional {
+  self_awareness_rating: number;
+  self_management_regulation_rating: number;
+  social_awareness_rating: number;
+  relationship_skills_rating: number;
+  notes: string | null;
+}
+
 interface ExistingReport {
   id: string;
   development_feedback_raw: string | null;
@@ -55,6 +96,14 @@ export default function CreateProgressReport() {
   const [period, setPeriod] = useState<ProgressPeriod | null>(null);
   const [existingReport, setExistingReport] = useState<ExistingReport | null>(null);
   
+  // Preview data
+  const [measurement, setMeasurement] = useState<BodyMeasurement | null>(null);
+  const [attendanceRate, setAttendanceRate] = useState(0);
+  const [bodyManagement, setBodyManagement] = useState<BodyManagement | null>(null);
+  const [locomotorSkills, setLocomotorSkills] = useState<LocomotorSkills | null>(null);
+  const [objectControl, setObjectControl] = useState<ObjectControl | null>(null);
+  const [socialEmotional, setSocialEmotional] = useState<SocialEmotional | null>(null);
+  
   const [developmentFeedback, setDevelopmentFeedback] = useState("");
   const [futurePlanning, setFuturePlanning] = useState("");
   
@@ -62,6 +111,7 @@ export default function CreateProgressReport() {
   const [enhancingFuture, setEnhancingFuture] = useState(false);
   const [generatingPDF, setGeneratingPDF] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   useEffect(() => {
     if (!studentId || !periodId) return;
@@ -69,36 +119,86 @@ export default function CreateProgressReport() {
     const fetchData = async () => {
       setLoading(true);
       
-      // Fetch student
-      const { data: studentData } = await supabase
-        .from("students")
-        .select("id, student_name, preferred_name, photo_url, date_of_birth")
-        .eq("id", studentId)
-        .single();
+      // Fetch all data in parallel
+      const [
+        studentRes,
+        periodRes,
+        reportRes,
+        measurementRes,
+        attendanceRes,
+        bodyMgmtRes,
+        locomotorRes,
+        objectCtrlRes,
+        socialRes,
+      ] = await Promise.all([
+        supabase
+          .from("students")
+          .select("id, student_name, preferred_name, photo_url, date_of_birth")
+          .eq("id", studentId)
+          .single(),
+        supabase
+          .from("student_progress_periods")
+          .select("*")
+          .eq("id", periodId)
+          .single(),
+        supabase
+          .from("student_progress_reports")
+          .select("*")
+          .eq("progress_period_id", periodId)
+          .maybeSingle(),
+        supabase
+          .from("student_body_measurements")
+          .select("*")
+          .eq("student_id", studentId)
+          .order("measurement_date", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from("attendance_records")
+          .select("status")
+          .eq("student_id", studentId),
+        supabase
+          .from("student_progress_body_management")
+          .select("*")
+          .eq("progress_period_id", periodId)
+          .maybeSingle(),
+        supabase
+          .from("student_progress_locomotor_skills")
+          .select("*")
+          .eq("progress_period_id", periodId)
+          .maybeSingle(),
+        supabase
+          .from("student_progress_object_control")
+          .select("*")
+          .eq("progress_period_id", periodId)
+          .maybeSingle(),
+        supabase
+          .from("student_progress_social_emotional")
+          .select("*")
+          .eq("progress_period_id", periodId)
+          .maybeSingle(),
+      ]);
       
-      if (studentData) setStudent(studentData);
+      if (studentRes.data) setStudent(studentRes.data);
+      if (periodRes.data) setPeriod(periodRes.data);
       
-      // Fetch period
-      const { data: periodData } = await supabase
-        .from("student_progress_periods")
-        .select("*")
-        .eq("id", periodId)
-        .single();
+      // Set preview data
+      if (measurementRes.data) setMeasurement(measurementRes.data);
+      if (bodyMgmtRes.data) setBodyManagement(bodyMgmtRes.data);
+      if (locomotorRes.data) setLocomotorSkills(locomotorRes.data);
+      if (objectCtrlRes.data) setObjectControl(objectCtrlRes.data);
+      if (socialRes.data) setSocialEmotional(socialRes.data);
       
-      if (periodData) setPeriod(periodData);
+      // Calculate attendance rate
+      const attendanceRecords = attendanceRes.data || [];
+      const totalAttendance = attendanceRecords.length;
+      const presentCount = attendanceRecords.filter((r) => r.status === "present").length;
+      setAttendanceRate(totalAttendance > 0 ? Math.round((presentCount / totalAttendance) * 100) : 0);
       
-      // Fetch existing report
-      const { data: reportData } = await supabase
-        .from("student_progress_reports")
-        .select("*")
-        .eq("progress_period_id", periodId)
-        .maybeSingle();
-      
-      if (reportData) {
-        setExistingReport(reportData);
-        // Use enhanced version if available, otherwise use raw notes
-        setDevelopmentFeedback(reportData.development_feedback_enhanced || reportData.development_feedback_raw || "");
-        setFuturePlanning(reportData.future_planning_enhanced || reportData.future_planning_raw || "");
+      if (reportRes.data) {
+        setExistingReport(reportRes.data);
+        setDevelopmentFeedback(reportRes.data.development_feedback_enhanced || reportRes.data.development_feedback_raw || "");
+        setFuturePlanning(reportRes.data.future_planning_enhanced || reportRes.data.future_planning_raw || "");
       }
       
       setLoading(false);
@@ -136,7 +236,6 @@ export default function CreateProgressReport() {
       
       if (error) throw error;
       
-      // Replace the content in the same input box
       setNotes(data.enhancedNotes);
       toast.success("Notes enhanced successfully!");
     } catch (error) {
@@ -198,63 +297,19 @@ export default function CreateProgressReport() {
     setGeneratingPDF(true);
     
     try {
-      // Save report first
       await saveReport();
-      
-      // Fetch all required data
-      const [measurementRes, attendanceRes, bodyMgmtRes, locomotorRes, objectCtrlRes, socialRes] = await Promise.all([
-        supabase
-          .from("student_body_measurements")
-          .select("*")
-          .eq("student_id", studentId)
-          .order("measurement_date", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
-        supabase
-          .from("attendance_records")
-          .select("status")
-          .eq("student_id", studentId),
-        supabase
-          .from("student_progress_body_management")
-          .select("*")
-          .eq("progress_period_id", periodId)
-          .maybeSingle(),
-        supabase
-          .from("student_progress_locomotor_skills")
-          .select("*")
-          .eq("progress_period_id", periodId)
-          .maybeSingle(),
-        supabase
-          .from("student_progress_object_control")
-          .select("*")
-          .eq("progress_period_id", periodId)
-          .maybeSingle(),
-        supabase
-          .from("student_progress_social_emotional")
-          .select("*")
-          .eq("progress_period_id", periodId)
-          .maybeSingle(),
-      ]);
-      
-      const measurement: BodyMeasurement | null = measurementRes.data;
-      
-      // Calculate attendance rate
-      const attendanceRecords = attendanceRes.data || [];
-      const totalAttendance = attendanceRecords.length;
-      const presentCount = attendanceRecords.filter((r: { status: string }) => r.status === "present").length;
-      const attendanceRate = totalAttendance > 0 ? Math.round((presentCount / totalAttendance) * 100) : 0;
 
       await generateProgressReportPDF({
         student: student!,
         period: period!,
         measurement,
         attendanceRate,
-        bodyManagement: bodyMgmtRes.data,
-        locomotorSkills: locomotorRes.data,
-        objectControl: objectCtrlRes.data,
-        socialEmotional: socialRes.data,
-        developmentFeedback: developmentFeedback,
-        futurePlanning: futurePlanning,
+        bodyManagement,
+        locomotorSkills,
+        objectControl,
+        socialEmotional,
+        developmentFeedback,
+        futurePlanning,
       });
       
       toast.success("PDF report generated and downloaded!");
@@ -365,11 +420,38 @@ export default function CreateProgressReport() {
           </Card>
 
           {/* Actions */}
-          <div className="flex gap-4">
+          <div className="flex gap-4 flex-wrap">
             <Button variant="outline" onClick={saveReport} disabled={saving}>
               {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
               Save Draft
             </Button>
+            
+            <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+              <DialogTrigger asChild>
+                <Button variant="outline">
+                  <Eye className="h-4 w-4 mr-2" />
+                  Preview Report
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>Report Preview</DialogTitle>
+                </DialogHeader>
+                <ReportPreview
+                  student={student}
+                  period={period}
+                  measurement={measurement}
+                  attendanceRate={attendanceRate}
+                  bodyManagement={bodyManagement}
+                  locomotorSkills={locomotorSkills}
+                  objectControl={objectControl}
+                  socialEmotional={socialEmotional}
+                  developmentFeedback={developmentFeedback}
+                  futurePlanning={futurePlanning}
+                />
+              </DialogContent>
+            </Dialog>
+            
             <Button
               onClick={handleGeneratePDF}
               disabled={generatingPDF || !developmentFeedback.trim() || !futurePlanning.trim()}
