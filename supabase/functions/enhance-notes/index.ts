@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -11,14 +12,78 @@ serve(async (req) => {
   }
 
   try {
+    // Verify authentication
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader) {
+      console.error('No authorization header provided');
+      return new Response(JSON.stringify({ error: 'Unauthorized: No authorization header' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // Create Supabase client with the user's JWT
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
+    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      global: {
+        headers: { Authorization: authHeader },
+      },
+    });
+
+    // Verify the user is authenticated
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) {
+      console.error('Authentication failed:', authError?.message);
+      return new Response(JSON.stringify({ error: 'Unauthorized: Invalid token' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    console.log(`Authenticated user: ${user.id}`);
+
+    // Check if user has staff role (admin or teacher)
+    const { data: roleData, error: roleError } = await supabase
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', user.id)
+      .in('role', ['admin', 'teacher'])
+      .single();
+
+    if (roleError || !roleData) {
+      console.error('User does not have required role:', roleError?.message);
+      return new Response(JSON.stringify({ error: 'Forbidden: Insufficient permissions' }), {
+        status: 403,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    console.log(`User role verified: ${roleData.role}`);
+
     const { notes, type, studentName, periodDates } = await req.json();
+
+    // Input validation
+    if (!notes || typeof notes !== 'string' || notes.length > 5000) {
+      return new Response(JSON.stringify({ error: 'Invalid notes: must be a string under 5000 characters' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (!type || !['development_feedback', 'future_planning'].includes(type)) {
+      return new Response(JSON.stringify({ error: 'Invalid type: must be development_feedback or future_planning' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
     
     const OPENAI_API_KEY = Deno.env.get('OPENAI_API_KEY');
     if (!OPENAI_API_KEY) {
       throw new Error('OPENAI_API_KEY is not configured');
     }
 
-    console.log(`Enhancing ${type} notes for student: ${studentName}`);
+    console.log(`Enhancing ${type} notes for student: ${studentName} by user: ${user.email}`);
 
     const systemPrompt = type === 'development_feedback' 
       ? `You are an expert early childhood education specialist. Your task is to enhance and expand development feedback notes for a student's progress report. 
@@ -74,7 +139,7 @@ Please enhance these notes into a professional ${type === 'development_feedback'
       throw new Error('No content returned from OpenAI');
     }
 
-    console.log('Notes enhanced successfully');
+    console.log(`Notes enhanced successfully for user: ${user.email}`);
 
     return new Response(JSON.stringify({ enhancedNotes }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
