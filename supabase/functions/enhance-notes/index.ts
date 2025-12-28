@@ -12,7 +12,8 @@ serve(async (req) => {
   }
 
   try {
-    // Verify authentication
+    // JWT is verified automatically by Supabase when verify_jwt = true
+    // Get the authorization header for user context
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
       console.error('No authorization header provided');
@@ -22,7 +23,7 @@ serve(async (req) => {
       });
     }
 
-    // Create Supabase client with the user's JWT
+    // Create Supabase client with the user's JWT for authorization checks
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
     const supabase = createClient(supabaseUrl, supabaseAnonKey, {
@@ -31,11 +32,11 @@ serve(async (req) => {
       },
     });
 
-    // Verify the user is authenticated
+    // Get the authenticated user (JWT already verified by Supabase)
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) {
-      console.error('Authentication failed:', authError?.message);
-      return new Response(JSON.stringify({ error: 'Unauthorized: Invalid token' }), {
+      console.error('Failed to get user:', authError?.message);
+      return new Response(JSON.stringify({ error: 'Unauthorized: Invalid user' }), {
         status: 401,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
