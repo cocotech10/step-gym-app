@@ -57,8 +57,6 @@ export default function CreateProgressReport() {
   
   const [developmentFeedback, setDevelopmentFeedback] = useState("");
   const [futurePlanning, setFuturePlanning] = useState("");
-  const [enhancedDevelopment, setEnhancedDevelopment] = useState("");
-  const [enhancedFuturePlanning, setEnhancedFuturePlanning] = useState("");
   
   const [enhancingDevelopment, setEnhancingDevelopment] = useState(false);
   const [enhancingFuture, setEnhancingFuture] = useState(false);
@@ -98,10 +96,9 @@ export default function CreateProgressReport() {
       
       if (reportData) {
         setExistingReport(reportData);
-        setDevelopmentFeedback(reportData.development_feedback_raw || "");
-        setFuturePlanning(reportData.future_planning_raw || "");
-        setEnhancedDevelopment(reportData.development_feedback_enhanced || "");
-        setEnhancedFuturePlanning(reportData.future_planning_enhanced || "");
+        // Use enhanced version if available, otherwise use raw notes
+        setDevelopmentFeedback(reportData.development_feedback_enhanced || reportData.development_feedback_raw || "");
+        setFuturePlanning(reportData.future_planning_enhanced || reportData.future_planning_raw || "");
       }
       
       setLoading(false);
@@ -112,6 +109,7 @@ export default function CreateProgressReport() {
 
   const enhanceNotes = async (type: "development_feedback" | "future_planning") => {
     const notes = type === "development_feedback" ? developmentFeedback : futurePlanning;
+    const setNotes = type === "development_feedback" ? setDevelopmentFeedback : setFuturePlanning;
     
     if (!notes.trim()) {
       toast.error("Please enter some notes first");
@@ -119,7 +117,6 @@ export default function CreateProgressReport() {
     }
 
     const setEnhancing = type === "development_feedback" ? setEnhancingDevelopment : setEnhancingFuture;
-    const setEnhanced = type === "development_feedback" ? setEnhancedDevelopment : setEnhancedFuturePlanning;
 
     setEnhancing(true);
     
@@ -139,7 +136,8 @@ export default function CreateProgressReport() {
       
       if (error) throw error;
       
-      setEnhanced(data.enhancedNotes);
+      // Replace the content in the same input box
+      setNotes(data.enhancedNotes);
       toast.success("Notes enhanced successfully!");
     } catch (error) {
       console.error("Error enhancing notes:", error);
@@ -159,9 +157,9 @@ export default function CreateProgressReport() {
         progress_period_id: periodId,
         student_id: studentId,
         development_feedback_raw: developmentFeedback,
-        development_feedback_enhanced: enhancedDevelopment,
+        development_feedback_enhanced: developmentFeedback,
         future_planning_raw: futurePlanning,
-        future_planning_enhanced: enhancedFuturePlanning,
+        future_planning_enhanced: futurePlanning,
       };
       
       if (existingReport) {
@@ -192,8 +190,8 @@ export default function CreateProgressReport() {
   };
 
   const handleGeneratePDF = async () => {
-    if (!enhancedDevelopment || !enhancedFuturePlanning) {
-      toast.error("Please enhance both Development Feedback and Future Planning notes before generating the report.");
+    if (!developmentFeedback.trim() || !futurePlanning.trim()) {
+      toast.error("Please fill in both Development Feedback and Future Planning notes before generating the report.");
       return;
     }
     
@@ -255,8 +253,8 @@ export default function CreateProgressReport() {
         locomotorSkills: locomotorRes.data,
         objectControl: objectCtrlRes.data,
         socialEmotional: socialRes.data,
-        developmentFeedback: enhancedDevelopment,
-        futurePlanning: enhancedFuturePlanning,
+        developmentFeedback: developmentFeedback,
+        futurePlanning: futurePlanning,
       });
       
       toast.success("PDF report generated and downloaded!");
@@ -313,15 +311,16 @@ export default function CreateProgressReport() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label>Your Notes</Label>
+                <Label>Notes</Label>
                 <Textarea
                   placeholder="Enter your observations about the student's development areas..."
                   value={developmentFeedback}
                   onChange={(e) => setDevelopmentFeedback(e.target.value)}
-                  rows={4}
+                  rows={6}
                 />
               </div>
               <Button
+                variant="outline"
                 onClick={() => enhanceNotes("development_feedback")}
                 disabled={enhancingDevelopment || !developmentFeedback.trim()}
               >
@@ -330,16 +329,8 @@ export default function CreateProgressReport() {
                 ) : (
                   <Sparkles className="h-4 w-4 mr-2" />
                 )}
-                Enhance with AI
+                Enhance with AI (Optional)
               </Button>
-              {enhancedDevelopment && (
-                <div className="space-y-2">
-                  <Label>Enhanced Feedback</Label>
-                  <div className="p-4 bg-muted rounded-lg text-sm whitespace-pre-wrap">
-                    {enhancedDevelopment}
-                  </div>
-                </div>
-              )}
             </CardContent>
           </Card>
 
@@ -350,15 +341,16 @@ export default function CreateProgressReport() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label>Your Notes</Label>
+                <Label>Notes</Label>
                 <Textarea
                   placeholder="Enter your plans for developing the student's skills..."
                   value={futurePlanning}
                   onChange={(e) => setFuturePlanning(e.target.value)}
-                  rows={4}
+                  rows={6}
                 />
               </div>
               <Button
+                variant="outline"
                 onClick={() => enhanceNotes("future_planning")}
                 disabled={enhancingFuture || !futurePlanning.trim()}
               >
@@ -367,16 +359,8 @@ export default function CreateProgressReport() {
                 ) : (
                   <Sparkles className="h-4 w-4 mr-2" />
                 )}
-                Enhance with AI
+                Enhance with AI (Optional)
               </Button>
-              {enhancedFuturePlanning && (
-                <div className="space-y-2">
-                  <Label>Enhanced Planning</Label>
-                  <div className="p-4 bg-muted rounded-lg text-sm whitespace-pre-wrap">
-                    {enhancedFuturePlanning}
-                  </div>
-                </div>
-              )}
             </CardContent>
           </Card>
 
@@ -388,7 +372,7 @@ export default function CreateProgressReport() {
             </Button>
             <Button
               onClick={handleGeneratePDF}
-              disabled={generatingPDF || !enhancedDevelopment || !enhancedFuturePlanning}
+              disabled={generatingPDF || !developmentFeedback.trim() || !futurePlanning.trim()}
             >
               {generatingPDF ? (
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
