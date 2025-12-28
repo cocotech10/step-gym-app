@@ -825,6 +825,60 @@ export type Database = {
           },
         ]
       }
+      student_progress_reports: {
+        Row: {
+          created_at: string
+          development_feedback_enhanced: string | null
+          development_feedback_raw: string | null
+          future_planning_enhanced: string | null
+          future_planning_raw: string | null
+          id: string
+          pdf_url: string | null
+          progress_period_id: string
+          student_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          development_feedback_enhanced?: string | null
+          development_feedback_raw?: string | null
+          future_planning_enhanced?: string | null
+          future_planning_raw?: string | null
+          id?: string
+          pdf_url?: string | null
+          progress_period_id: string
+          student_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          development_feedback_enhanced?: string | null
+          development_feedback_raw?: string | null
+          future_planning_enhanced?: string | null
+          future_planning_raw?: string | null
+          id?: string
+          pdf_url?: string | null
+          progress_period_id?: string
+          student_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_progress_reports_progress_period_id_fkey"
+            columns: ["progress_period_id"]
+            isOneToOne: true
+            referencedRelation: "student_progress_periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_progress_reports_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_progress_social_emotional: {
         Row: {
           created_at: string

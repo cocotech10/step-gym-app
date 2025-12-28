@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Trash2, Eye } from "lucide-react";
+import { Plus, Trash2, Eye, FileText, Download, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { ViewEditProgressDialog } from "./ViewEditProgressDialog";
+import { generateProgressReportPDF } from "@/lib/generateProgressReportPDF";
 
 interface ProgressPeriod {
   id: string;
@@ -18,6 +19,13 @@ interface ProgressPeriod {
   created_at: string;
 }
 
+interface ProgressReport {
+  id: string;
+  progress_period_id: string;
+  development_feedback_enhanced: string | null;
+  future_planning_enhanced: string | null;
+}
+
 interface StudentProgressTabProps {
   studentId: string;
   studentName: string;
@@ -26,9 +34,11 @@ interface StudentProgressTabProps {
 export function StudentProgressTab({ studentId, studentName }: StudentProgressTabProps) {
   const navigate = useNavigate();
   const [periods, setPeriods] = useState<ProgressPeriod[]>([]);
+  const [reports, setReports] = useState<Record<string, ProgressReport>>({});
   const [loading, setLoading] = useState(true);
   const [selectedPeriod, setSelectedPeriod] = useState<ProgressPeriod | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const fetchPeriods = async () => {
     const { data, error } = await supabase
@@ -45,8 +55,24 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
     setLoading(false);
   };
 
+  const fetchReports = async () => {
+    const { data } = await supabase
+      .from("student_progress_reports")
+      .select("id, progress_period_id, development_feedback_enhanced, future_planning_enhanced")
+      .eq("student_id", studentId);
+
+    if (data) {
+      const reportsMap: Record<string, ProgressReport> = {};
+      data.forEach((r) => {
+        reportsMap[r.progress_period_id] = r;
+      });
+      setReports(reportsMap);
+    }
+  };
+
   useEffect(() => {
     fetchPeriods();
+    fetchReports();
   }, [studentId]);
 
   const handleDelete = async (periodId: string) => {
@@ -62,12 +88,94 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
     } else {
       toast.success("Progress record deleted");
       fetchPeriods();
+      fetchReports();
     }
   };
 
   const handleViewEdit = (period: ProgressPeriod) => {
     setSelectedPeriod(period);
     setDialogOpen(true);
+  };
+
+  const handleDownloadReport = async (period: ProgressPeriod) => {
+    const report = reports[period.id];
+    if (!report?.development_feedback_enhanced || !report?.future_planning_enhanced) {
+      toast.error("Please create and generate the report first");
+      return;
+    }
+
+    setDownloadingId(period.id);
+
+    try {
+      // Fetch student data
+      const { data: student } = await supabase
+        .from("students")
+        .select("id, student_name, preferred_name, photo_url, date_of_birth")
+        .eq("id", studentId)
+        .single();
+
+      if (!student) throw new Error("Student not found");
+
+      // Fetch all required data
+      const [measurementRes, attendanceRes, bodyMgmtRes, locomotorRes, objectCtrlRes, socialRes] = await Promise.all([
+        supabase
+          .from("student_body_measurements")
+          .select("*")
+          .eq("student_id", studentId)
+          .order("measurement_date", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from("attendance_records")
+          .select("status")
+          .eq("student_id", studentId),
+        supabase
+          .from("student_progress_body_management")
+          .select("*")
+          .eq("progress_period_id", period.id)
+          .maybeSingle(),
+        supabase
+          .from("student_progress_locomotor_skills")
+          .select("*")
+          .eq("progress_period_id", period.id)
+          .maybeSingle(),
+        supabase
+          .from("student_progress_object_control")
+          .select("*")
+          .eq("progress_period_id", period.id)
+          .maybeSingle(),
+        supabase
+          .from("student_progress_social_emotional")
+          .select("*")
+          .eq("progress_period_id", period.id)
+          .maybeSingle(),
+      ]);
+
+      const attendanceRecords = attendanceRes.data || [];
+      const totalAttendance = attendanceRecords.length;
+      const presentCount = attendanceRecords.filter((r: { status: string }) => r.status === "present").length;
+      const attendanceRate = totalAttendance > 0 ? Math.round((presentCount / totalAttendance) * 100) : 0;
+
+      await generateProgressReportPDF({
+        student,
+        period,
+        measurement: measurementRes.data,
+        attendanceRate,
+        bodyManagement: bodyMgmtRes.data,
+        locomotorSkills: locomotorRes.data,
+        objectControl: objectCtrlRes.data,
+        socialEmotional: socialRes.data,
+        developmentFeedback: report.development_feedback_enhanced,
+        futurePlanning: report.future_planning_enhanced,
+      });
+
+      toast.success("PDF downloaded!");
+    } catch (error) {
+      console.error("Error downloading report:", error);
+      toast.error("Failed to download report");
+    } finally {
+      setDownloadingId(null);
+    }
   };
 
   if (loading) {
@@ -94,41 +202,73 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
             </p>
           ) : (
             <div className="space-y-3">
-              {periods.map((period) => (
-                <div
-                  key={period.id}
-                  className="flex items-center justify-between p-4 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
-                >
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium">
-                      {format(new Date(period.period_start_date), "d MMMM yyyy", { locale: idLocale })} -{" "}
-                      {format(new Date(period.period_end_date), "d MMMM yyyy", { locale: idLocale })}
-                    </p>
-                    {period.description && (
-                      <p className="text-sm text-muted-foreground mt-1 line-clamp-1">
-                        {period.description}
+              {periods.map((period) => {
+                const hasReport = reports[period.id]?.development_feedback_enhanced && reports[period.id]?.future_planning_enhanced;
+                
+                return (
+                  <div
+                    key={period.id}
+                    className="flex items-center justify-between p-4 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium">
+                        {format(new Date(period.period_start_date), "d MMMM yyyy", { locale: idLocale })} -{" "}
+                        {format(new Date(period.period_end_date), "d MMMM yyyy", { locale: idLocale })}
                       </p>
-                    )}
+                      {period.description && (
+                        <p className="text-sm text-muted-foreground mt-1 line-clamp-1">
+                          {period.description}
+                        </p>
+                      )}
+                      {hasReport && (
+                        <span className="inline-flex items-center text-xs text-green-600 mt-1">
+                          <FileText className="h-3 w-3 mr-1" />
+                          Report ready
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 ml-4 flex-wrap">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleViewEdit(period)}
+                      >
+                        <Eye className="h-4 w-4 mr-1" />
+                        View/Edit
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => navigate(`/students/${studentId}/create-report?periodId=${period.id}`)}
+                      >
+                        <FileText className="h-4 w-4 mr-1" />
+                        Create Report
+                      </Button>
+                      {hasReport && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleDownloadReport(period)}
+                          disabled={downloadingId === period.id}
+                        >
+                          {downloadingId === period.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Download className="h-4 w-4" />
+                          )}
+                        </Button>
+                      )}
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => handleDelete(period.id)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 ml-4">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleViewEdit(period)}
-                    >
-                      <Eye className="h-4 w-4 mr-1" />
-                      View/Edit
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => handleDelete(period.id)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </CardContent>
@@ -138,7 +278,10 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         period={selectedPeriod}
-        onUpdate={fetchPeriods}
+        onUpdate={() => {
+          fetchPeriods();
+          fetchReports();
+        }}
       />
     </div>
   );
