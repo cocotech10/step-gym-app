@@ -6,8 +6,7 @@ import {
   Package,
   ChevronDown,
   UserCog,
-  BookOpen,
-  LogOut
+  BookOpen
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
@@ -19,7 +18,6 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarFooter,
   useSidebar,
 } from "@/components/ui/sidebar";
 import {
@@ -27,8 +25,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { useAuth } from "@/hooks/useAuth";
-import { Button } from "@/components/ui/button";
 
 const studentMenuItems = [
   { title: "Students", url: "/students", icon: Users },
@@ -50,7 +46,6 @@ export function AppSidebar() {
   const location = useLocation();
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
-  const { user, signOut } = useAuth();
 
   const isActive = (url: string) => location.pathname.startsWith(url);
   const isStudentMenuActive = studentMenuItems.some(item => isActive(item.url));
@@ -147,25 +142,6 @@ export function AppSidebar() {
           </Collapsible>
         </SidebarGroup>
       </SidebarContent>
-      
-      <SidebarFooter className="p-4 border-t">
-        {user && (
-          <div className="space-y-2">
-            <p className={`text-sm text-muted-foreground truncate ${collapsed ? "hidden" : ""}`}>
-              {user.email}
-            </p>
-            <Button 
-              variant="outline" 
-              size="sm" 
-              className="w-full justify-start" 
-              onClick={signOut}
-            >
-              <LogOut className="h-4 w-4 mr-2" />
-              <span className={collapsed ? "hidden" : ""}>Sign Out</span>
-            </Button>
-          </div>
-        )}
-      </SidebarFooter>
     </Sidebar>
   );
 }

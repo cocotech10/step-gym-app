@@ -1,5 +1,5 @@
+import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -12,56 +12,6 @@ serve(async (req) => {
   }
 
   try {
-    // JWT is verified automatically by Supabase when verify_jwt = true
-    // Get the authorization header for user context
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader) {
-      console.error('No authorization header provided');
-      return new Response(JSON.stringify({ error: 'Unauthorized: No authorization header' }), {
-        status: 401,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    // Create Supabase client with the user's JWT for authorization checks
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
-    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-      global: {
-        headers: { Authorization: authHeader },
-      },
-    });
-
-    // Get the authenticated user (JWT already verified by Supabase)
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) {
-      console.error('Failed to get user:', authError?.message);
-      return new Response(JSON.stringify({ error: 'Unauthorized: Invalid user' }), {
-        status: 401,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    console.log(`Authenticated user: ${user.id}`);
-
-    // Check if user has staff role (admin or teacher)
-    const { data: roleData, error: roleError } = await supabase
-      .from('user_roles')
-      .select('role')
-      .eq('user_id', user.id)
-      .in('role', ['admin', 'teacher'])
-      .single();
-
-    if (roleError || !roleData) {
-      console.error('User does not have required role:', roleError?.message);
-      return new Response(JSON.stringify({ error: 'Forbidden: Insufficient permissions' }), {
-        status: 403,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    console.log(`User role verified: ${roleData.role}`);
-
     const { notes, type, studentName, periodDates } = await req.json();
 
     // Input validation
@@ -84,7 +34,7 @@ serve(async (req) => {
       throw new Error('OPENAI_API_KEY is not configured');
     }
 
-    console.log(`Enhancing ${type} notes for student: ${studentName} by user: ${user.email}`);
+    console.log(`Enhancing ${type} notes for student: ${studentName}`);
 
     const systemPrompt = type === 'development_feedback' 
       ? `You are an expert early childhood education specialist. Your task is to enhance and expand development feedback notes for a student's progress report. 
@@ -140,7 +90,7 @@ Please enhance these notes into a professional ${type === 'development_feedback'
       throw new Error('No content returned from OpenAI');
     }
 
-    console.log(`Notes enhanced successfully for user: ${user.email}`);
+    console.log('Notes enhanced successfully');
 
     return new Response(JSON.stringify({ enhancedNotes }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
