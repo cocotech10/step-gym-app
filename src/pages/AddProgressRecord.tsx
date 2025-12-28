@@ -194,7 +194,7 @@ export default function AddProgressRecord() {
 
       if (periodError) throw periodError;
 
-      // Create evaluations - convert rating to is_achieved (rating >= 4 means achieved)
+      // Create evaluations with rating and notes
       const evaluationRecords = Object.entries(evaluations)
         .filter(([, value]) => value.rating > 0)
         .map(([key, evalData]) => {
@@ -206,10 +206,9 @@ export default function AddProgressRecord() {
             progress_period_id: periodData.id,
             aspect,
             sub_aspect: subAspect,
-            sub_aspect_description: subAspectData?.description 
-              ? `${subAspectData.description} | Rating: ${evalData.rating}/5`
-              : `Rating: ${evalData.rating}/5`,
-            is_achieved: evalData.rating >= 4,
+            sub_aspect_description: subAspectData?.description || null,
+            rating: evalData.rating,
+            notes: aspectNotes[aspect] || null,
           };
         });
 

@@ -622,8 +622,9 @@ export type Database = {
           aspect: string
           created_at: string
           id: string
-          is_achieved: boolean
+          notes: string | null
           progress_period_id: string
+          rating: number
           sub_aspect: string
           sub_aspect_description: string | null
         }
@@ -631,8 +632,9 @@ export type Database = {
           aspect: string
           created_at?: string
           id?: string
-          is_achieved?: boolean
+          notes?: string | null
           progress_period_id: string
+          rating?: number
           sub_aspect: string
           sub_aspect_description?: string | null
         }
@@ -640,8 +642,9 @@ export type Database = {
           aspect?: string
           created_at?: string
           id?: string
-          is_achieved?: boolean
+          notes?: string | null
           progress_period_id?: string
+          rating?: number
           sub_aspect?: string
           sub_aspect_description?: string | null
         }
