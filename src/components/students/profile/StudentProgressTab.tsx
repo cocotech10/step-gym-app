@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, History, FileText, Trash2, Download } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,7 +26,6 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
   const navigate = useNavigate();
   const [periods, setPeriods] = useState<ProgressPeriod[]>([]);
   const [loading, setLoading] = useState(true);
-  const [generating, setGenerating] = useState<string | null>(null);
 
   const fetchPeriods = async () => {
     const { data, error } = await supabase
@@ -63,39 +62,6 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
     }
   };
 
-  const handleGenerateReport = async (period: ProgressPeriod) => {
-    setGenerating(period.id);
-    try {
-      const { data, error } = await supabase.functions.invoke("generate-progress-report", {
-        body: {
-          studentId,
-          studentName,
-          progressPeriodId: period.id,
-        },
-      });
-
-      if (error) throw error;
-
-      if (data?.pdfBase64) {
-        // Download the PDF
-        const link = document.createElement("a");
-        link.href = `data:application/pdf;base64,${data.pdfBase64}`;
-        link.download = `Progress_Report_${studentName.replace(/\s+/g, "_")}_${period.period_start_date}_${period.period_end_date}.pdf`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        toast.success("Report generated and downloaded");
-      } else {
-        toast.error("Failed to generate PDF");
-      }
-    } catch (error: any) {
-      console.error("Error generating report:", error);
-      toast.error(error.message || "Failed to generate report");
-    } finally {
-      setGenerating(null);
-    }
-  };
-
   if (loading) {
     return <div className="text-center py-8">Loading progress records...</div>;
   }
@@ -106,14 +72,6 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
         <Button onClick={() => navigate(`/students/${studentId}/add-progress`)}>
           <Plus className="h-4 w-4 mr-2" />
           Add Progress Record
-        </Button>
-
-        <Button
-          variant="outline"
-          onClick={() => navigate(`/students/${studentId}/progress-reports`)}
-        >
-          <History className="h-4 w-4 mr-2" />
-          Report History
         </Button>
       </div>
 
@@ -144,24 +102,13 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
                       </p>
                     )}
                   </div>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleGenerateReport(period)}
-                      disabled={generating === period.id}
-                    >
-                      <Download className="h-4 w-4 mr-2" />
-                      {generating === period.id ? "Generating..." : "Generate PDF"}
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => handleDelete(period.id)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => handleDelete(period.id)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
                 </div>
               ))}
             </div>
