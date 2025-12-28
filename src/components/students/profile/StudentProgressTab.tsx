@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
+import { ViewEditProgressDialog } from "./ViewEditProgressDialog";
 
 interface ProgressPeriod {
   id: string;
@@ -26,6 +27,8 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
   const navigate = useNavigate();
   const [periods, setPeriods] = useState<ProgressPeriod[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedPeriod, setSelectedPeriod] = useState<ProgressPeriod | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
 
   const fetchPeriods = async () => {
     const { data, error } = await supabase
@@ -62,6 +65,11 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
     }
   };
 
+  const handleViewEdit = (period: ProgressPeriod) => {
+    setSelectedPeriod(period);
+    setDialogOpen(true);
+  };
+
   if (loading) {
     return <div className="text-center py-8">Loading progress records...</div>;
   }
@@ -91,7 +99,7 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
                   key={period.id}
                   className="flex items-center justify-between p-4 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
                 >
-                  <div>
+                  <div className="flex-1 min-w-0">
                     <p className="font-medium">
                       {format(new Date(period.period_start_date), "d MMMM yyyy", { locale: idLocale })} -{" "}
                       {format(new Date(period.period_end_date), "d MMMM yyyy", { locale: idLocale })}
@@ -102,19 +110,36 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
                       </p>
                     )}
                   </div>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => handleDelete(period.id)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  <div className="flex items-center gap-2 ml-4">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleViewEdit(period)}
+                    >
+                      <Eye className="h-4 w-4 mr-1" />
+                      View/Edit
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => handleDelete(period.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
               ))}
             </div>
           )}
         </CardContent>
       </Card>
+
+      <ViewEditProgressDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        period={selectedPeriod}
+        onUpdate={fetchPeriods}
+      />
     </div>
   );
 }
