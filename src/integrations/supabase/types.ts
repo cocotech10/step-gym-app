@@ -728,51 +728,6 @@ export type Database = {
           },
         ]
       }
-      student_progress_reports: {
-        Row: {
-          created_at: string
-          generated_at: string
-          id: string
-          progress_period_id: string | null
-          report_content: string
-          report_title: string
-          student_id: string
-        }
-        Insert: {
-          created_at?: string
-          generated_at?: string
-          id?: string
-          progress_period_id?: string | null
-          report_content: string
-          report_title: string
-          student_id: string
-        }
-        Update: {
-          created_at?: string
-          generated_at?: string
-          id?: string
-          progress_period_id?: string | null
-          report_content?: string
-          report_title?: string
-          student_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "student_progress_reports_progress_period_id_fkey"
-            columns: ["progress_period_id"]
-            isOneToOne: false
-            referencedRelation: "student_progress_periods"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "student_progress_reports_student_id_fkey"
-            columns: ["student_id"]
-            isOneToOne: false
-            referencedRelation: "students"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       student_schedules: {
         Row: {
           created_at: string
