@@ -1,1 +1,4 @@
 project_id = "ihxcufxidugamrnezlid"
+
+[functions.enhance-notes]
+verify_jwt = false
