@@ -1,0 +1,363 @@
+import { format } from "date-fns";
+import { id as idLocale } from "date-fns/locale";
+import { User, Star } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
+interface Student {
+  id: string;
+  student_name: string;
+  preferred_name: string | null;
+  photo_url: string | null;
+  date_of_birth: string | null;
+}
+
+interface ProgressPeriod {
+  id: string;
+  period_start_date: string;
+  period_end_date: string;
+}
+
+interface BodyMeasurement {
+  height_cm: number | null;
+  weight_kg: number | null;
+  height_sitting_cm: number | null;
+  arm_length_cm: number | null;
+  measurement_date: string;
+}
+
+interface BodyManagement {
+  balance_static_rating: number;
+  balance_dynamic_rating: number;
+  rolling_rating: number;
+  hanging_rating: number;
+  posture_rating: number;
+  notes: string | null;
+}
+
+interface LocomotorSkills {
+  running_rating: number;
+  jumping_rating: number;
+  hopping_rating: number;
+  skipping_rating: number;
+  notes: string | null;
+}
+
+interface ObjectControl {
+  throwing_rating: number;
+  catching_rating: number;
+  kicking_rating: number;
+  visual_motor_coordination_rating: number;
+  notes: string | null;
+}
+
+interface SocialEmotional {
+  self_awareness_rating: number;
+  self_management_regulation_rating: number;
+  social_awareness_rating: number;
+  relationship_skills_rating: number;
+  notes: string | null;
+}
+
+interface ReportPreviewProps {
+  student: Student;
+  period: ProgressPeriod;
+  measurement: BodyMeasurement | null;
+  attendanceRate: number;
+  bodyManagement: BodyManagement | null;
+  locomotorSkills: LocomotorSkills | null;
+  objectControl: ObjectControl | null;
+  socialEmotional: SocialEmotional | null;
+  developmentFeedback: string;
+  futurePlanning: string;
+}
+
+function RatingStars({ rating }: { rating: number }) {
+  return (
+    <div className="flex gap-0.5">
+      {[1, 2, 3, 4, 5].map((star) => (
+        <Star
+          key={star}
+          className={`h-4 w-4 ${
+            star <= rating
+              ? "fill-yellow-400 text-yellow-400"
+              : "text-muted-foreground/30"
+          }`}
+        />
+      ))}
+    </div>
+  );
+}
+
+function AspectTable({
+  title,
+  items,
+  notes,
+}: {
+  title: string;
+  items: { label: string; rating: number }[];
+  notes: string | null;
+}) {
+  return (
+    <div className="space-y-3">
+      <h4 className="font-semibold text-sm">{title}</h4>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Sub-Aspect</TableHead>
+            <TableHead className="w-[120px]">Rating</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {items.map((item) => (
+            <TableRow key={item.label}>
+              <TableCell className="text-sm">{item.label}</TableCell>
+              <TableCell>
+                <RatingStars rating={item.rating} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {notes && (
+        <p className="text-xs text-muted-foreground italic pl-2">
+          Notes: {notes}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function ReportPreview({
+  student,
+  period,
+  measurement,
+  attendanceRate,
+  bodyManagement,
+  locomotorSkills,
+  objectControl,
+  socialEmotional,
+  developmentFeedback,
+  futurePlanning,
+}: ReportPreviewProps) {
+  const periodDates = `${format(new Date(period.period_start_date), "d MMMM yyyy", { locale: idLocale })} - ${format(new Date(period.period_end_date), "d MMMM yyyy", { locale: idLocale })}`;
+
+  return (
+    <Tabs defaultValue="page1" className="w-full">
+      <TabsList className="grid w-full grid-cols-4">
+        <TabsTrigger value="page1">Student Info</TabsTrigger>
+        <TabsTrigger value="page2">Progress</TabsTrigger>
+        <TabsTrigger value="page3">Feedback</TabsTrigger>
+        <TabsTrigger value="page4">Planning</TabsTrigger>
+      </TabsList>
+
+      {/* Page 1: Student Info */}
+      <TabsContent value="page1">
+        <Card className="border-2">
+          <CardHeader className="text-center pb-2">
+            <CardTitle className="text-xl">Student Progress Report</CardTitle>
+            <p className="text-sm text-muted-foreground">{periodDates}</p>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="flex flex-col items-center gap-4">
+              <Avatar className="h-24 w-24">
+                <AvatarImage src={student.photo_url || ""} alt={student.student_name} />
+                <AvatarFallback className="text-2xl">
+                  <User className="h-12 w-12" />
+                </AvatarFallback>
+              </Avatar>
+              <div className="text-center">
+                <h2 className="text-xl font-bold">{student.student_name}</h2>
+                {student.preferred_name && (
+                  <p className="text-muted-foreground italic">"{student.preferred_name}"</p>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 text-sm">
+              <div className="space-y-1">
+                <span className="font-medium">Date of Birth:</span>
+                <p className="text-muted-foreground">
+                  {student.date_of_birth
+                    ? format(new Date(student.date_of_birth), "d MMMM yyyy", { locale: idLocale })
+                    : "Not recorded"}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <span className="font-medium">Attendance Rate:</span>
+                <p>
+                  <Badge variant={attendanceRate >= 80 ? "default" : "destructive"}>
+                    {attendanceRate}%
+                  </Badge>
+                </p>
+              </div>
+              {measurement && (
+                <>
+                  <div className="space-y-1">
+                    <span className="font-medium">Height:</span>
+                    <p className="text-muted-foreground">
+                      {measurement.height_cm ? `${measurement.height_cm} cm` : "Not recorded"}
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <span className="font-medium">Weight:</span>
+                    <p className="text-muted-foreground">
+                      {measurement.weight_kg ? `${measurement.weight_kg} kg` : "Not recorded"}
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <span className="font-medium">Sitting Height:</span>
+                    <p className="text-muted-foreground">
+                      {measurement.height_sitting_cm ? `${measurement.height_sitting_cm} cm` : "Not recorded"}
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <span className="font-medium">Arm Length:</span>
+                    <p className="text-muted-foreground">
+                      {measurement.arm_length_cm ? `${measurement.arm_length_cm} cm` : "Not recorded"}
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="text-center text-xs text-muted-foreground pt-4 border-t">
+              Page 1 of 4
+            </div>
+          </CardContent>
+        </Card>
+      </TabsContent>
+
+      {/* Page 2: Progress Evaluation */}
+      <TabsContent value="page2">
+        <Card className="border-2">
+          <CardHeader className="text-center pb-2">
+            <CardTitle className="text-xl">Progress Evaluation</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            {bodyManagement && (
+              <AspectTable
+                title="A. Body Management"
+                items={[
+                  { label: "Balance Static", rating: bodyManagement.balance_static_rating },
+                  { label: "Balance Dynamic", rating: bodyManagement.balance_dynamic_rating },
+                  { label: "Rolling", rating: bodyManagement.rolling_rating },
+                  { label: "Hanging", rating: bodyManagement.hanging_rating },
+                  { label: "Posture", rating: bodyManagement.posture_rating },
+                ]}
+                notes={bodyManagement.notes}
+              />
+            )}
+
+            {locomotorSkills && (
+              <AspectTable
+                title="B. Locomotor Skills"
+                items={[
+                  { label: "Running", rating: locomotorSkills.running_rating },
+                  { label: "Jumping", rating: locomotorSkills.jumping_rating },
+                  { label: "Hopping", rating: locomotorSkills.hopping_rating },
+                  { label: "Skipping", rating: locomotorSkills.skipping_rating },
+                ]}
+                notes={locomotorSkills.notes}
+              />
+            )}
+
+            {objectControl && (
+              <AspectTable
+                title="C. Object Control"
+                items={[
+                  { label: "Throwing", rating: objectControl.throwing_rating },
+                  { label: "Catching", rating: objectControl.catching_rating },
+                  { label: "Kicking", rating: objectControl.kicking_rating },
+                  { label: "Visual Motor Coordination", rating: objectControl.visual_motor_coordination_rating },
+                ]}
+                notes={objectControl.notes}
+              />
+            )}
+
+            {socialEmotional && (
+              <AspectTable
+                title="D. Social & Emotional"
+                items={[
+                  { label: "Self-Awareness", rating: socialEmotional.self_awareness_rating },
+                  { label: "Self-Management/Regulation", rating: socialEmotional.self_management_regulation_rating },
+                  { label: "Social Awareness", rating: socialEmotional.social_awareness_rating },
+                  { label: "Relationship Skills", rating: socialEmotional.relationship_skills_rating },
+                ]}
+                notes={socialEmotional.notes}
+              />
+            )}
+
+            {!bodyManagement && !locomotorSkills && !objectControl && !socialEmotional && (
+              <div className="text-center text-muted-foreground py-8">
+                No progress evaluation data recorded yet.
+              </div>
+            )}
+
+            <div className="text-center text-xs text-muted-foreground pt-4 border-t">
+              Page 2 of 4
+            </div>
+          </CardContent>
+        </Card>
+      </TabsContent>
+
+      {/* Page 3: Development Feedback */}
+      <TabsContent value="page3">
+        <Card className="border-2">
+          <CardHeader className="text-center pb-2">
+            <CardTitle className="text-xl">Development Area Feedback</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="min-h-[200px] p-4 bg-muted/30 rounded-lg">
+              {developmentFeedback ? (
+                <p className="text-sm whitespace-pre-wrap">{developmentFeedback}</p>
+              ) : (
+                <p className="text-muted-foreground text-sm italic">
+                  No development feedback written yet.
+                </p>
+              )}
+            </div>
+
+            <div className="text-center text-xs text-muted-foreground pt-4 border-t">
+              Page 3 of 4
+            </div>
+          </CardContent>
+        </Card>
+      </TabsContent>
+
+      {/* Page 4: Future Planning */}
+      <TabsContent value="page4">
+        <Card className="border-2">
+          <CardHeader className="text-center pb-2">
+            <CardTitle className="text-xl">Future Planning</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="min-h-[200px] p-4 bg-muted/30 rounded-lg">
+              {futurePlanning ? (
+                <p className="text-sm whitespace-pre-wrap">{futurePlanning}</p>
+              ) : (
+                <p className="text-muted-foreground text-sm italic">
+                  No future planning written yet.
+                </p>
+              )}
+            </div>
+
+            <div className="text-center text-xs text-muted-foreground pt-4 border-t">
+              Page 4 of 4
+            </div>
+          </CardContent>
+        </Card>
+      </TabsContent>
+    </Tabs>
+  );
+}
