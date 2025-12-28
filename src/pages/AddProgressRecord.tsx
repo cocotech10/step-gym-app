@@ -15,38 +15,44 @@ import { cn } from "@/lib/utils";
 // Define aspects matching the 4 database tables
 const ASPECTS_DATA = [
   {
-    aspect: "Physical Development",
-    tableName: "student_progress_physical_development" as const,
+    aspect: "Body Management",
+    tableName: "student_progress_body_management" as const,
     subAspects: [
-      { key: "gross_motor_rating", name: "Gross Motor", description: "Large muscle movements like running, jumping, and climbing" },
-      { key: "fine_motor_rating", name: "Fine Motor", description: "Small muscle movements like writing, cutting, and buttoning" },
+      { key: "balance_static_rating", name: "Balance Static", description: null },
+      { key: "balance_dynamic_rating", name: "Balance Dynamic", description: null },
+      { key: "rolling_rating", name: "Rolling", description: null },
+      { key: "hanging_rating", name: "Hanging", description: null },
+      { key: "posture_rating", name: "Posture", description: null },
     ],
   },
   {
-    aspect: "Cognitive Development",
-    tableName: "student_progress_cognitive_development" as const,
+    aspect: "Locomotor Skills",
+    tableName: "student_progress_locomotor_skills" as const,
     subAspects: [
-      { key: "problem_solving_rating", name: "Problem Solving", description: "Ability to think through challenges and find solutions" },
-      { key: "memory_rating", name: "Memory", description: "Ability to recall information and past experiences" },
-      { key: "attention_span_rating", name: "Attention Span", description: "Ability to focus on tasks for appropriate periods" },
+      { key: "running_rating", name: "Running", description: null },
+      { key: "jumping_rating", name: "Jumping", description: null },
+      { key: "hopping_rating", name: "Hopping", description: null },
+      { key: "skipping_rating", name: "Skipping", description: null },
     ],
   },
   {
-    aspect: "Social Emotional Development",
+    aspect: "Object Control",
+    tableName: "student_progress_object_control" as const,
+    subAspects: [
+      { key: "throwing_rating", name: "Throwing", description: null },
+      { key: "catching_rating", name: "Catching", description: null },
+      { key: "kicking_rating", name: "Kicking", description: null },
+      { key: "visual_motor_coordination_rating", name: "Visual Motor Coordination", description: null },
+    ],
+  },
+  {
+    aspect: "Social & Emotional",
     tableName: "student_progress_social_emotional" as const,
     subAspects: [
-      { key: "self_regulation_rating", name: "Self Regulation", description: "Managing emotions, stress, and impulses appropriately" },
-      { key: "social_interaction_rating", name: "Social Interaction", description: "Playing and cooperating with peers effectively" },
-      { key: "emotional_expression_rating", name: "Emotional Expression", description: "Expressing feelings in healthy ways" },
-    ],
-  },
-  {
-    aspect: "Language Development",
-    tableName: "student_progress_language_development" as const,
-    subAspects: [
-      { key: "receptive_language_rating", name: "Receptive Language", description: "Understanding spoken language and instructions" },
-      { key: "expressive_language_rating", name: "Expressive Language", description: "Using words and sentences to communicate" },
-      { key: "communication_skills_rating", name: "Communication Skills", description: "Overall ability to convey and receive messages" },
+      { key: "self_awareness_rating", name: "Self-Awareness", description: "Recognizing emotions (happy, sad, angry), strengths, and limitations." },
+      { key: "self_management_regulation_rating", name: "Self-Management/Regulation", description: "Handling emotions, stress, and impulses in different situations (e.g., managing frustration)." },
+      { key: "social_awareness_rating", name: "Social Awareness", description: "Understanding others' perspectives, showing empathy, and appreciating diversity." },
+      { key: "relationship_skills_rating", name: "Relationship Skills", description: "Communicating, cooperating, sharing, resolving conflicts, and forming healthy bonds with family and friends." },
     ],
   },
 ];
@@ -187,64 +193,69 @@ export default function AddProgressRecord() {
 
       if (periodError) throw periodError;
 
-      // Insert into each aspect table
       const ratings = evaluations;
 
-      // Physical Development
-      const physicalRatings = ratings["student_progress_physical_development"];
-      if (physicalRatings && Object.values(physicalRatings).some((r) => r > 0)) {
+      // Body Management
+      const bodyRatings = ratings["student_progress_body_management"];
+      if (bodyRatings && Object.values(bodyRatings).some((r) => r > 0)) {
         const { error } = await supabase
-          .from("student_progress_physical_development")
+          .from("student_progress_body_management")
           .insert({
             progress_period_id: periodData.id,
-            gross_motor_rating: physicalRatings.gross_motor_rating || 1,
-            fine_motor_rating: physicalRatings.fine_motor_rating || 1,
-            notes: aspectNotes["student_progress_physical_development"] || null,
+            balance_static_rating: bodyRatings.balance_static_rating || 1,
+            balance_dynamic_rating: bodyRatings.balance_dynamic_rating || 1,
+            rolling_rating: bodyRatings.rolling_rating || 1,
+            hanging_rating: bodyRatings.hanging_rating || 1,
+            posture_rating: bodyRatings.posture_rating || 1,
+            notes: aspectNotes["student_progress_body_management"] || null,
           });
         if (error) throw error;
       }
 
-      // Cognitive Development
-      const cognitiveRatings = ratings["student_progress_cognitive_development"];
-      if (cognitiveRatings && Object.values(cognitiveRatings).some((r) => r > 0)) {
+      // Locomotor Skills
+      const locomotorRatings = ratings["student_progress_locomotor_skills"];
+      if (locomotorRatings && Object.values(locomotorRatings).some((r) => r > 0)) {
         const { error } = await supabase
-          .from("student_progress_cognitive_development")
+          .from("student_progress_locomotor_skills")
           .insert({
             progress_period_id: periodData.id,
-            problem_solving_rating: cognitiveRatings.problem_solving_rating || 1,
-            memory_rating: cognitiveRatings.memory_rating || 1,
-            attention_span_rating: cognitiveRatings.attention_span_rating || 1,
-            notes: aspectNotes["student_progress_cognitive_development"] || null,
+            running_rating: locomotorRatings.running_rating || 1,
+            jumping_rating: locomotorRatings.jumping_rating || 1,
+            hopping_rating: locomotorRatings.hopping_rating || 1,
+            skipping_rating: locomotorRatings.skipping_rating || 1,
+            notes: aspectNotes["student_progress_locomotor_skills"] || null,
           });
         if (error) throw error;
       }
 
-      // Social Emotional
+      // Object Control
+      const objectRatings = ratings["student_progress_object_control"];
+      if (objectRatings && Object.values(objectRatings).some((r) => r > 0)) {
+        const { error } = await supabase
+          .from("student_progress_object_control")
+          .insert({
+            progress_period_id: periodData.id,
+            throwing_rating: objectRatings.throwing_rating || 1,
+            catching_rating: objectRatings.catching_rating || 1,
+            kicking_rating: objectRatings.kicking_rating || 1,
+            visual_motor_coordination_rating: objectRatings.visual_motor_coordination_rating || 1,
+            notes: aspectNotes["student_progress_object_control"] || null,
+          });
+        if (error) throw error;
+      }
+
+      // Social & Emotional
       const socialRatings = ratings["student_progress_social_emotional"];
       if (socialRatings && Object.values(socialRatings).some((r) => r > 0)) {
         const { error } = await supabase
           .from("student_progress_social_emotional")
           .insert({
             progress_period_id: periodData.id,
-            self_regulation_rating: socialRatings.self_regulation_rating || 1,
-            social_interaction_rating: socialRatings.social_interaction_rating || 1,
-            emotional_expression_rating: socialRatings.emotional_expression_rating || 1,
+            self_awareness_rating: socialRatings.self_awareness_rating || 1,
+            self_management_regulation_rating: socialRatings.self_management_regulation_rating || 1,
+            social_awareness_rating: socialRatings.social_awareness_rating || 1,
+            relationship_skills_rating: socialRatings.relationship_skills_rating || 1,
             notes: aspectNotes["student_progress_social_emotional"] || null,
-          });
-        if (error) throw error;
-      }
-
-      // Language Development
-      const languageRatings = ratings["student_progress_language_development"];
-      if (languageRatings && Object.values(languageRatings).some((r) => r > 0)) {
-        const { error } = await supabase
-          .from("student_progress_language_development")
-          .insert({
-            progress_period_id: periodData.id,
-            receptive_language_rating: languageRatings.receptive_language_rating || 1,
-            expressive_language_rating: languageRatings.expressive_language_rating || 1,
-            communication_skills_rating: languageRatings.communication_skills_rating || 1,
-            notes: aspectNotes["student_progress_language_development"] || null,
           });
         if (error) throw error;
       }
