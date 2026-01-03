@@ -83,7 +83,7 @@ export default function StudentProfile() {
               <TabsTrigger value="body-measurement" className="text-xs md:text-sm px-2 md:px-3">Measurement</TabsTrigger>
               <TabsTrigger value="attendance" className="text-xs md:text-sm px-2 md:px-3">Attendance</TabsTrigger>
               <TabsTrigger value="billing" className="text-xs md:text-sm px-2 md:px-3">Billing</TabsTrigger>
-              <TabsTrigger value="progress" className="text-xs md:text-sm px-2 md:px-3">Progress</TabsTrigger>
+              <TabsTrigger value="progress" className="text-xs md:text-sm px-2 md:px-3">Records</TabsTrigger>
             </TabsList>
           </div>
 
