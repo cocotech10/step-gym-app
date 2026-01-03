@@ -322,6 +322,82 @@ export type Database = {
           },
         ]
       }
+      progress_evaluation_students: {
+        Row: {
+          created_at: string
+          id: string
+          progress_evaluation_id: string
+          progress_period_id: string | null
+          student_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          progress_evaluation_id: string
+          progress_period_id?: string | null
+          student_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          progress_evaluation_id?: string
+          progress_period_id?: string | null
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "progress_evaluation_students_progress_evaluation_id_fkey"
+            columns: ["progress_evaluation_id"]
+            isOneToOne: false
+            referencedRelation: "progress_evaluations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "progress_evaluation_students_progress_period_id_fkey"
+            columns: ["progress_period_id"]
+            isOneToOne: false
+            referencedRelation: "student_progress_periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "progress_evaluation_students_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      progress_evaluations: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          period_end_date: string
+          period_start_date: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          period_end_date: string
+          period_start_date: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          period_end_date?: string
+          period_start_date?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       room_lessons: {
         Row: {
           created_at: string
