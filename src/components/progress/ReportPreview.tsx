@@ -73,6 +73,7 @@ interface ReportPreviewProps {
   student: Student;
   period: ProgressPeriod;
   measurement: BodyMeasurement | null;
+  allMeasurements: BodyMeasurement[];
   attendanceRate: number;
   bodyManagement: BodyManagement | null;
   locomotorSkills: LocomotorSkills | null;
@@ -142,6 +143,7 @@ export function ReportPreview({
   student,
   period,
   measurement,
+  allMeasurements,
   attendanceRate,
   bodyManagement,
   locomotorSkills,
@@ -151,6 +153,59 @@ export function ReportPreview({
   futurePlanning,
 }: ReportPreviewProps) {
   const periodDates = `${format(new Date(period.period_start_date), "d MMMM yyyy", { locale: idLocale })} - ${format(new Date(period.period_end_date), "d MMMM yyyy", { locale: idLocale })}`;
+
+  // Calculate growth development data
+  const calculateBMI = (height: number | null, weight: number | null): number | null => {
+    if (!height || !weight || height === 0) return null;
+    const heightM = height / 100;
+    return weight / (heightM * heightM);
+  };
+
+  const getGrowthData = () => {
+    if (allMeasurements.length < 2) return null;
+    
+    const sorted = [...allMeasurements].sort((a, b) => 
+      new Date(a.measurement_date).getTime() - new Date(b.measurement_date).getTime()
+    );
+    
+    const first = sorted[0];
+    const latest = sorted[sorted.length - 1];
+    
+    const calculateProgress = (firstVal: number | null, latestVal: number | null): { value: string; isPositive: boolean } | null => {
+      if (!firstVal || !latestVal || firstVal === 0) return null;
+      const percent = ((latestVal - firstVal) / firstVal) * 100;
+      return {
+        value: `${percent >= 0 ? "+" : ""}${percent.toFixed(1)}%`,
+        isPositive: percent >= 0
+      };
+    };
+    
+    const firstBMI = calculateBMI(first.height_cm, first.weight_kg);
+    const latestBMI = calculateBMI(latest.height_cm, latest.weight_kg);
+    
+    return [
+      { 
+        metric: "Height", 
+        first: first.height_cm ? `${first.height_cm} cm` : "N/A",
+        latest: latest.height_cm ? `${latest.height_cm} cm` : "N/A",
+        progress: calculateProgress(first.height_cm, latest.height_cm)
+      },
+      { 
+        metric: "Weight", 
+        first: first.weight_kg ? `${first.weight_kg} kg` : "N/A",
+        latest: latest.weight_kg ? `${latest.weight_kg} kg` : "N/A",
+        progress: calculateProgress(first.weight_kg, latest.weight_kg)
+      },
+      { 
+        metric: "BMI", 
+        first: firstBMI ? firstBMI.toFixed(1) : "N/A",
+        latest: latestBMI ? latestBMI.toFixed(1) : "N/A",
+        progress: calculateProgress(firstBMI, latestBMI)
+      },
+    ];
+  };
+
+  const growthData = getGrowthData();
 
   return (
     <Tabs defaultValue="page1" className="w-full">
@@ -230,6 +285,41 @@ export function ReportPreview({
                 </>
               )}
             </div>
+
+            {/* Growth Development Table */}
+            {growthData && (
+              <div className="space-y-3">
+                <h4 className="font-semibold text-sm">Growth Development</h4>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Metric</TableHead>
+                      <TableHead>First</TableHead>
+                      <TableHead>Latest</TableHead>
+                      <TableHead>Progress</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {growthData.map((row) => (
+                      <TableRow key={row.metric}>
+                        <TableCell className="font-medium">{row.metric}</TableCell>
+                        <TableCell>{row.first}</TableCell>
+                        <TableCell>{row.latest}</TableCell>
+                        <TableCell>
+                          {row.progress ? (
+                            <Badge className={row.progress.isPositive ? "bg-green-500" : "bg-red-500"}>
+                              {row.progress.value}
+                            </Badge>
+                          ) : (
+                            "N/A"
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
 
             <div className="text-center text-xs text-muted-foreground pt-4 border-t">
               Page 1 of 4
