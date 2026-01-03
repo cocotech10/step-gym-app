@@ -1,12 +1,12 @@
 import { useState, useEffect } from "react";
-import { Plus, Pencil, Trash2, Scale, TrendingUp, TrendingDown } from "lucide-react";
+import { Plus, Pencil, Trash2, Scale, TrendingUp, TrendingDown, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -425,68 +425,73 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
               <p>No measurements recorded yet</p>
             </div>
           ) : (
-            <div className="space-y-6">
-              {measurements.map((m, index) => {
+            <div className="space-y-2">
+              {measurements.map((m) => {
                 const bmi = calculateBMI(m.height_cm, m.weight_kg);
                 const bmiCategory = getBMICategory(bmi);
                 return (
-                  <div key={m.id}>
-                    {index > 0 && <Separator className="mb-6" />}
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm font-medium text-muted-foreground">
-                          {format(new Date(m.measurement_date), "dd MMMM yyyy")}
-                        </p>
-                        <div className="flex gap-1">
-                          <Button variant="ghost" size="icon" onClick={() => openEditDialog(m)}>
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button variant="ghost" size="icon" onClick={() => handleDelete(m.id)}>
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-x-4 md:gap-x-8 gap-y-3 md:gap-y-4">
-                        <div className="space-y-1">
-                          <p className="text-xs md:text-sm font-medium text-muted-foreground">Height (cm)</p>
-                          <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
-                            <span className="text-xs md:text-sm">{m.height_cm ?? "-"}</span>
-                          </div>
-                        </div>
-                        <div className="space-y-1">
-                          <p className="text-xs md:text-sm font-medium text-muted-foreground">Weight (kg)</p>
-                          <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
-                            <span className="text-xs md:text-sm">{m.weight_kg ?? "-"}</span>
-                          </div>
-                        </div>
-                        <div className="space-y-1">
-                          <p className="text-xs md:text-sm font-medium text-muted-foreground">Height Sitting (cm)</p>
-                          <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
-                            <span className="text-xs md:text-sm">{m.height_sitting_cm ?? "-"}</span>
-                          </div>
-                        </div>
-                        <div className="space-y-1">
-                          <p className="text-xs md:text-sm font-medium text-muted-foreground">Arm Length (cm)</p>
-                          <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
-                            <span className="text-xs md:text-sm">{m.arm_length_cm ?? "-"}</span>
-                          </div>
-                        </div>
-                        <div className="space-y-1">
-                          <p className="text-xs md:text-sm font-medium text-muted-foreground">BMI</p>
-                          <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
-                            <span className="text-xs md:text-sm">{bmi ? bmi.toFixed(1) : "-"}</span>
-                          </div>
-                        </div>
-                        <div className="space-y-1">
-                          <p className="text-xs md:text-sm font-medium text-muted-foreground">BMI Category</p>
-                          <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
-                            <Badge variant={bmiCategory.variant} className="text-xs">{bmiCategory.label}</Badge>
-                          </div>
-                        </div>
+                  <Collapsible key={m.id} className="border rounded-lg bg-card">
+                    <div className="flex items-center justify-between p-3">
+                      <CollapsibleTrigger asChild>
+                        <Button variant="ghost" className="flex-1 justify-start gap-2 p-0 h-auto hover:bg-transparent">
+                          <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200 [&[data-state=open]>svg]:rotate-180" />
+                          <span className="font-medium text-sm">
+                            {format(new Date(m.measurement_date), "dd MMMM yyyy")}
+                          </span>
+                        </Button>
+                      </CollapsibleTrigger>
+                      <div className="flex gap-1">
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEditDialog(m)}>
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleDelete(m.id)}>
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
                       </div>
                     </div>
-                  </div>
+                    <CollapsibleContent>
+                      <div className="px-3 pb-3 pt-1">
+                        <div className="grid grid-cols-2 gap-x-4 md:gap-x-8 gap-y-3 md:gap-y-4">
+                          <div className="space-y-1">
+                            <p className="text-xs md:text-sm font-medium text-muted-foreground">Height (cm)</p>
+                            <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                              <span className="text-xs md:text-sm">{m.height_cm ?? "-"}</span>
+                            </div>
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-xs md:text-sm font-medium text-muted-foreground">Weight (kg)</p>
+                            <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                              <span className="text-xs md:text-sm">{m.weight_kg ?? "-"}</span>
+                            </div>
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-xs md:text-sm font-medium text-muted-foreground">Height Sitting (cm)</p>
+                            <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                              <span className="text-xs md:text-sm">{m.height_sitting_cm ?? "-"}</span>
+                            </div>
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-xs md:text-sm font-medium text-muted-foreground">Arm Length (cm)</p>
+                            <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                              <span className="text-xs md:text-sm">{m.arm_length_cm ?? "-"}</span>
+                            </div>
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-xs md:text-sm font-medium text-muted-foreground">BMI</p>
+                            <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                              <span className="text-xs md:text-sm">{bmi ? bmi.toFixed(1) : "-"}</span>
+                            </div>
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-xs md:text-sm font-medium text-muted-foreground">BMI Category</p>
+                            <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                              <Badge variant={bmiCategory.variant} className="text-xs">{bmiCategory.label}</Badge>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </CollapsibleContent>
+                  </Collapsible>
                 );
               })}
             </div>
