@@ -247,7 +247,7 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
                         }}
                         formatter={(value) => [`${value} cm`, 'Height']}
                       />
-                      <Bar dataKey="value" fill="hsl(var(--primary))" name="Height" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="value" fill="#0038ff" name="Height" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -277,7 +277,7 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
                         }}
                         formatter={(value) => [`${value} kg`, 'Weight']}
                       />
-                      <Bar dataKey="value" fill="#60a5fa" name="Weight" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="value" fill="#0038ff" name="Weight" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -307,7 +307,7 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
                         }}
                         formatter={(value) => [value, 'BMI']}
                       />
-                      <Bar dataKey="value" fill="#3b82f6" name="BMI" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="value" fill="#0038ff" name="BMI" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
