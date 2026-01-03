@@ -174,6 +174,46 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
     );
   }
 
+  // Calculate progress percentages
+  const calculateProgress = (key: 'height_cm' | 'weight_kg') => {
+    const sorted = [...measurements].sort((a, b) => 
+      new Date(a.measurement_date).getTime() - new Date(b.measurement_date).getTime()
+    );
+    const first = sorted[0]?.[key];
+    const latest = sorted[sorted.length - 1]?.[key];
+    if (!first || !latest || first === 0) return null;
+    return ((latest - first) / first) * 100;
+  };
+
+  const calculateBMIProgress = () => {
+    const sorted = [...measurements].sort((a, b) => 
+      new Date(a.measurement_date).getTime() - new Date(b.measurement_date).getTime()
+    );
+    const firstBMI = calculateBMI(sorted[0]?.height_cm, sorted[0]?.weight_kg);
+    const latestBMI = calculateBMI(sorted[sorted.length - 1]?.height_cm, sorted[sorted.length - 1]?.weight_kg);
+    if (!firstBMI || !latestBMI || firstBMI === 0) return null;
+    return ((latestBMI - firstBMI) / firstBMI) * 100;
+  };
+
+  const heightProgress = calculateProgress('height_cm');
+  const weightProgress = calculateProgress('weight_kg');
+  const bmiProgress = calculateBMIProgress();
+
+  const ProgressBadge = ({ value, label }: { value: number | null; label: string }) => {
+    if (value === null) return null;
+    const isPositive = value >= 0;
+    return (
+      <div className="flex items-center justify-center gap-2 mt-2">
+        <Badge 
+          variant={isPositive ? "default" : "secondary"}
+          className="text-xs"
+        >
+          {isPositive ? "+" : ""}{value.toFixed(1)}% {label}
+        </Badge>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-6">
       {/* Growth Charts - shows when 2+ measurements exist */}
@@ -211,6 +251,7 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
+                <ProgressBadge value={heightProgress} label="growth" />
               </div>
 
               {/* Weight Chart */}
@@ -240,6 +281,7 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
+                <ProgressBadge value={weightProgress} label="change" />
               </div>
 
               {/* BMI Chart */}
@@ -269,6 +311,7 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
+                <ProgressBadge value={bmiProgress} label="change" />
               </div>
             </div>
           </CardContent>
