@@ -1,14 +1,21 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Trash2, Eye, Users, Calendar } from "lucide-react";
+import { Plus, Trash2, Eye, Users, Calendar, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
+import { ViewEditProgressDialog } from "@/components/students/profile/ViewEditProgressDialog";
 
 interface ProgressPeriodWithStudents {
   id: string;
@@ -37,10 +44,21 @@ interface GroupedProgress {
   }>;
 }
 
+interface ProgressPeriod {
+  id: string;
+  period_start_date: string;
+  period_end_date: string;
+  description: string | null;
+}
+
 export default function Progress() {
   const navigate = useNavigate();
   const [progressRecords, setProgressRecords] = useState<GroupedProgress[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectStudentDialogOpen, setSelectStudentDialogOpen] = useState(false);
+  const [selectedGroup, setSelectedGroup] = useState<GroupedProgress | null>(null);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [selectedPeriod, setSelectedPeriod] = useState<ProgressPeriod | null>(null);
 
   const fetchProgressRecords = async () => {
     setLoading(true);
@@ -125,6 +143,37 @@ export default function Progress() {
     navigate(`/students/${studentId}?tab=progress`);
   };
 
+  const handleEditGroup = (group: GroupedProgress) => {
+    if (group.students.length === 1) {
+      // Only one student, directly open the edit dialog
+      const student = group.students[0];
+      setSelectedPeriod({
+        id: student.period_id,
+        period_start_date: group.period_start_date,
+        period_end_date: group.period_end_date,
+        description: group.description,
+      });
+      setEditDialogOpen(true);
+    } else {
+      // Multiple students, show selection dialog
+      setSelectedGroup(group);
+      setSelectStudentDialogOpen(true);
+    }
+  };
+
+  const handleSelectStudentForEdit = (student: GroupedProgress["students"][0]) => {
+    if (!selectedGroup) return;
+    
+    setSelectedPeriod({
+      id: student.period_id,
+      period_start_date: selectedGroup.period_start_date,
+      period_end_date: selectedGroup.period_end_date,
+      description: selectedGroup.description,
+    });
+    setSelectStudentDialogOpen(false);
+    setEditDialogOpen(true);
+  };
+
   if (loading) {
     return (
       <DashboardLayout>
@@ -206,6 +255,14 @@ export default function Progress() {
                       {/* Actions */}
                       <div className="flex items-center gap-2">
                         <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleEditGroup(group)}
+                        >
+                          <Pencil className="h-4 w-4 mr-1" />
+                          Edit
+                        </Button>
+                        <Button
                           variant="destructive"
                           size="sm"
                           onClick={() => handleDeleteGroup(group)}
@@ -221,6 +278,41 @@ export default function Progress() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Select Student Dialog (for multi-student groups) */}
+      <Dialog open={selectStudentDialogOpen} onOpenChange={setSelectStudentDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Select Student to Edit</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2 py-4">
+            <p className="text-sm text-muted-foreground mb-4">
+              This progress record includes multiple students. Select which student's evaluation you want to edit:
+            </p>
+            {selectedGroup?.students.map((student) => (
+              <Button
+                key={student.period_id}
+                variant="outline"
+                className="w-full justify-start"
+                onClick={() => handleSelectStudentForEdit(student)}
+              >
+                <Pencil className="h-4 w-4 mr-2" />
+                {student.preferred_name || student.student_name}
+              </Button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Progress Dialog */}
+      <ViewEditProgressDialog
+        open={editDialogOpen}
+        onOpenChange={setEditDialogOpen}
+        period={selectedPeriod}
+        onUpdate={() => {
+          fetchProgressRecords();
+        }}
+      />
     </DashboardLayout>
   );
 }
