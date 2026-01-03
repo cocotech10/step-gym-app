@@ -1,12 +1,25 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Save, Star, Users } from "lucide-react";
+import { ArrowLeft, Save, Star, Users, Check, ChevronsUpDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Badge } from "@/components/ui/badge";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -347,39 +360,81 @@ export default function CreateProgress() {
               </Button>
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             {loadingStudents ? (
               <p className="text-muted-foreground text-center py-4">Loading students...</p>
             ) : students.length === 0 ? (
               <p className="text-muted-foreground text-center py-4">No active students found</p>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                {students.map((student) => (
-                  <div
-                    key={student.id}
-                    className={cn(
-                      "flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors",
-                      selectedStudents.includes(student.id)
-                        ? "bg-primary/10 border-primary"
-                        : "bg-card hover:bg-muted/50"
-                    )}
-                    onClick={() => handleStudentToggle(student.id)}
-                  >
-                    <Checkbox
-                      checked={selectedStudents.includes(student.id)}
-                      onCheckedChange={() => handleStudentToggle(student.id)}
-                    />
-                    <span className="text-sm font-medium truncate">
-                      {student.preferred_name || student.student_name}
-                    </span>
+              <>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      role="combobox"
+                      className="w-full justify-between"
+                    >
+                      {selectedStudents.length === 0
+                        ? "Select students..."
+                        : `${selectedStudents.length} student(s) selected`}
+                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-full p-0 bg-popover border shadow-md z-50" align="start">
+                    <Command>
+                      <CommandInput placeholder="Search students..." />
+                      <CommandList>
+                        <CommandEmpty>No student found.</CommandEmpty>
+                        <CommandGroup>
+                          {students.map((student) => (
+                            <CommandItem
+                              key={student.id}
+                              value={student.preferred_name || student.student_name}
+                              onSelect={() => handleStudentToggle(student.id)}
+                            >
+                              <Check
+                                className={cn(
+                                  "mr-2 h-4 w-4",
+                                  selectedStudents.includes(student.id)
+                                    ? "opacity-100"
+                                    : "opacity-0"
+                                )}
+                              />
+                              {student.preferred_name || student.student_name}
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+
+                {/* Selected students display */}
+                {selectedStudents.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {selectedStudents.map((studentId) => {
+                      const student = students.find((s) => s.id === studentId);
+                      if (!student) return null;
+                      return (
+                        <Badge
+                          key={studentId}
+                          variant="secondary"
+                          className="flex items-center gap-1 pr-1"
+                        >
+                          {student.preferred_name || student.student_name}
+                          <button
+                            type="button"
+                            className="ml-1 rounded-full hover:bg-muted p-0.5"
+                            onClick={() => handleStudentToggle(studentId)}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </Badge>
+                      );
+                    })}
                   </div>
-                ))}
-              </div>
-            )}
-            {selectedStudents.length > 0 && (
-              <p className="text-sm text-muted-foreground mt-4">
-                {selectedStudents.length} student(s) selected
-              </p>
+                )}
+              </>
             )}
           </CardContent>
         </Card>
