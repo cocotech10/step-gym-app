@@ -450,6 +450,7 @@ export default function CreateProgressReport() {
                   student={student}
                   period={period}
                   measurement={measurement}
+                  allMeasurements={allMeasurements}
                   attendanceRate={attendanceRate}
                   bodyManagement={bodyManagement}
                   locomotorSkills={locomotorSkills}
