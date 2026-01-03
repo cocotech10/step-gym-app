@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, Pencil, Trash2, Scale } from "lucide-react";
+import { Plus, Pencil, Trash2, Scale, TrendingUp, TrendingDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -199,16 +199,16 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
   const weightProgress = calculateProgress('weight_kg');
   const bmiProgress = calculateBMIProgress();
 
-  const ProgressBadge = ({ value, label }: { value: number | null; label: string }) => {
+  const ProgressBadge = ({ value }: { value: number | null }) => {
     if (value === null) return null;
     const isPositive = value >= 0;
     return (
       <div className="flex items-center justify-center gap-2 mt-2">
         <Badge 
-          variant={isPositive ? "default" : "secondary"}
-          className="text-xs"
+          className={`text-xs ${isPositive ? 'bg-green-500 hover:bg-green-600' : 'bg-red-500 hover:bg-red-600'} text-white`}
         >
-          {isPositive ? "+" : ""}{value.toFixed(1)}% {label}
+          {isPositive ? <TrendingUp className="w-3 h-3 mr-1" /> : <TrendingDown className="w-3 h-3 mr-1" />}
+          {isPositive ? "+" : ""}{value.toFixed(1)}%
         </Badge>
       </div>
     );
@@ -251,7 +251,7 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
-                <ProgressBadge value={heightProgress} label="growth" />
+                <ProgressBadge value={heightProgress} />
               </div>
 
               {/* Weight Chart */}
@@ -281,7 +281,7 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
-                <ProgressBadge value={weightProgress} label="change" />
+                <ProgressBadge value={weightProgress} />
               </div>
 
               {/* BMI Chart */}
@@ -311,7 +311,7 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
-                <ProgressBadge value={bmiProgress} label="change" />
+                <ProgressBadge value={bmiProgress} />
               </div>
             </div>
           </CardContent>
