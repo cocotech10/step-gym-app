@@ -1,9 +1,7 @@
 import { useState, useEffect } from "react";
-import { Star, Save, X } from "lucide-react";
+import { Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -70,11 +68,10 @@ interface EvaluationState {
   };
 }
 
-interface ViewEditProgressDialogProps {
+interface ViewProgressDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   period: ProgressPeriod | null;
-  onUpdate: () => void;
 }
 
 function StarRating({ 
@@ -121,10 +118,8 @@ export function ViewEditProgressDialog({
   open, 
   onOpenChange, 
   period,
-  onUpdate,
-}: ViewEditProgressDialogProps) {
+}: ViewProgressDialogProps) {
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [evaluations, setEvaluations] = useState<EvaluationState>({});
 
   useEffect(() => {
@@ -241,163 +236,6 @@ export function ViewEditProgressDialog({
     }
   };
 
-  const handleRatingChange = (tableName: string, subAspectKey: string, rating: number) => {
-    setEvaluations((prev) => ({
-      ...prev,
-      [tableName]: {
-        ...prev[tableName],
-        ratings: {
-          ...prev[tableName]?.ratings,
-          [subAspectKey]: rating,
-        },
-      },
-    }));
-  };
-
-  const handleNotesChange = (tableName: string, notes: string) => {
-    setEvaluations((prev) => ({
-      ...prev,
-      [tableName]: {
-        ...prev[tableName],
-        notes,
-      },
-    }));
-  };
-
-  const handleSave = async () => {
-    if (!period) return;
-
-    setSaving(true);
-    try {
-      // Body Management
-      const bodyEval = evaluations["student_progress_body_management"];
-      const bodyHasRatings = Object.values(bodyEval?.ratings || {}).some((r) => r > 0);
-      if (bodyEval?.id) {
-        const { error } = await supabase
-          .from("student_progress_body_management")
-          .update({
-            balance_static_rating: bodyEval.ratings?.balance_static_rating || 1,
-            balance_dynamic_rating: bodyEval.ratings?.balance_dynamic_rating || 1,
-            rolling_rating: bodyEval.ratings?.rolling_rating || 1,
-            hanging_rating: bodyEval.ratings?.hanging_rating || 1,
-            posture_rating: bodyEval.ratings?.posture_rating || 1,
-            notes: bodyEval.notes || null,
-          })
-          .eq("id", bodyEval.id);
-        if (error) throw error;
-      } else if (bodyHasRatings) {
-        const { error } = await supabase
-          .from("student_progress_body_management")
-          .insert({
-            progress_period_id: period.id,
-            balance_static_rating: bodyEval.ratings?.balance_static_rating || 1,
-            balance_dynamic_rating: bodyEval.ratings?.balance_dynamic_rating || 1,
-            rolling_rating: bodyEval.ratings?.rolling_rating || 1,
-            hanging_rating: bodyEval.ratings?.hanging_rating || 1,
-            posture_rating: bodyEval.ratings?.posture_rating || 1,
-            notes: bodyEval.notes || null,
-          });
-        if (error) throw error;
-      }
-
-      // Locomotor Skills
-      const locomotorEval = evaluations["student_progress_locomotor_skills"];
-      const locomotorHasRatings = Object.values(locomotorEval?.ratings || {}).some((r) => r > 0);
-      if (locomotorEval?.id) {
-        const { error } = await supabase
-          .from("student_progress_locomotor_skills")
-          .update({
-            running_rating: locomotorEval.ratings?.running_rating || 1,
-            jumping_rating: locomotorEval.ratings?.jumping_rating || 1,
-            hopping_rating: locomotorEval.ratings?.hopping_rating || 1,
-            skipping_rating: locomotorEval.ratings?.skipping_rating || 1,
-            notes: locomotorEval.notes || null,
-          })
-          .eq("id", locomotorEval.id);
-        if (error) throw error;
-      } else if (locomotorHasRatings) {
-        const { error } = await supabase
-          .from("student_progress_locomotor_skills")
-          .insert({
-            progress_period_id: period.id,
-            running_rating: locomotorEval.ratings?.running_rating || 1,
-            jumping_rating: locomotorEval.ratings?.jumping_rating || 1,
-            hopping_rating: locomotorEval.ratings?.hopping_rating || 1,
-            skipping_rating: locomotorEval.ratings?.skipping_rating || 1,
-            notes: locomotorEval.notes || null,
-          });
-        if (error) throw error;
-      }
-
-      // Object Control
-      const objectEval = evaluations["student_progress_object_control"];
-      const objectHasRatings = Object.values(objectEval?.ratings || {}).some((r) => r > 0);
-      if (objectEval?.id) {
-        const { error } = await supabase
-          .from("student_progress_object_control")
-          .update({
-            throwing_rating: objectEval.ratings?.throwing_rating || 1,
-            catching_rating: objectEval.ratings?.catching_rating || 1,
-            kicking_rating: objectEval.ratings?.kicking_rating || 1,
-            visual_motor_coordination_rating: objectEval.ratings?.visual_motor_coordination_rating || 1,
-            notes: objectEval.notes || null,
-          })
-          .eq("id", objectEval.id);
-        if (error) throw error;
-      } else if (objectHasRatings) {
-        const { error } = await supabase
-          .from("student_progress_object_control")
-          .insert({
-            progress_period_id: period.id,
-            throwing_rating: objectEval.ratings?.throwing_rating || 1,
-            catching_rating: objectEval.ratings?.catching_rating || 1,
-            kicking_rating: objectEval.ratings?.kicking_rating || 1,
-            visual_motor_coordination_rating: objectEval.ratings?.visual_motor_coordination_rating || 1,
-            notes: objectEval.notes || null,
-          });
-        if (error) throw error;
-      }
-
-      // Social & Emotional
-      const socialEval = evaluations["student_progress_social_emotional"];
-      const socialHasRatings = Object.values(socialEval?.ratings || {}).some((r) => r > 0);
-      if (socialEval?.id) {
-        const { error } = await supabase
-          .from("student_progress_social_emotional")
-          .update({
-            self_awareness_rating: socialEval.ratings?.self_awareness_rating || 1,
-            self_management_regulation_rating: socialEval.ratings?.self_management_regulation_rating || 1,
-            social_awareness_rating: socialEval.ratings?.social_awareness_rating || 1,
-            relationship_skills_rating: socialEval.ratings?.relationship_skills_rating || 1,
-            notes: socialEval.notes || null,
-          })
-          .eq("id", socialEval.id);
-        if (error) throw error;
-      } else if (socialHasRatings) {
-        const { error } = await supabase
-          .from("student_progress_social_emotional")
-          .insert({
-            progress_period_id: period.id,
-            self_awareness_rating: socialEval.ratings?.self_awareness_rating || 1,
-            self_management_regulation_rating: socialEval.ratings?.self_management_regulation_rating || 1,
-            social_awareness_rating: socialEval.ratings?.social_awareness_rating || 1,
-            relationship_skills_rating: socialEval.ratings?.relationship_skills_rating || 1,
-            notes: socialEval.notes || null,
-          });
-        if (error) throw error;
-      }
-
-      toast.success("Progress record updated successfully");
-      onUpdate();
-      onOpenChange(false);
-    } catch (error: any) {
-      console.error("Error updating progress:", error);
-      toast.error(error.message || "Failed to update progress record");
-    } finally {
-      setSaving(false);
-    }
-  };
-
   if (!period) return null;
 
   return (
@@ -450,37 +288,25 @@ export function ViewEditProgressDialog({
                           )}
                         </div>
                         <div className="flex-shrink-0">
-                          <StarRating
-                            rating={rating}
-                            onRatingChange={(newRating) => handleRatingChange(aspectGroup.tableName, subAspect.key, newRating)}
-                          />
+                          <StarRating rating={rating} readonly />
                         </div>
                       </div>
                     );
                   })}
 
-                  <div className="pt-2">
-                    <Label className="text-xs text-muted-foreground">Notes for {aspectGroup.aspect}</Label>
-                    <Textarea
-                      placeholder={`Add notes about ${aspectGroup.aspect.toLowerCase()}...`}
-                      value={evalData?.notes || ""}
-                      onChange={(e) => handleNotesChange(aspectGroup.tableName, e.target.value)}
-                      rows={2}
-                      className="mt-1 text-sm"
-                    />
-                  </div>
+                  {evalData?.notes && (
+                    <div className="pt-2">
+                      <p className="text-xs text-muted-foreground mb-1">Notes for {aspectGroup.aspect}</p>
+                      <p className="text-sm bg-muted/30 p-2 rounded">{evalData.notes}</p>
+                    </div>
+                  )}
                 </div>
               );
             })}
 
-            <div className="flex justify-end gap-2 pt-4 border-t">
+            <div className="flex justify-end pt-4 border-t">
               <Button variant="outline" onClick={() => onOpenChange(false)}>
-                <X className="h-4 w-4 mr-2" />
-                Cancel
-              </Button>
-              <Button onClick={handleSave} disabled={saving}>
-                <Save className="h-4 w-4 mr-2" />
-                {saving ? "Saving..." : "Save Changes"}
+                Close
               </Button>
             </div>
           </div>
