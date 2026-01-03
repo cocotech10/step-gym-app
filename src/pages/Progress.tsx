@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Users, Calendar, ChevronRight, Trash2 } from "lucide-react";
+import { Plus, Users, Calendar, ChevronRight, Trash2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -158,6 +158,13 @@ export default function Progress() {
                           <Users className="h-3 w-3" />
                           {students.length} student{students.length !== 1 ? "s" : ""}
                         </Badge>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={() => navigate(`/progress/${evaluation.id}/edit`)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
                         <Button
                           variant="destructive"
                           size="icon"

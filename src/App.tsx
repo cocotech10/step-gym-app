@@ -8,6 +8,7 @@ import StudentProfile from "./pages/StudentProfile";
 import CreateProgressReport from "./pages/CreateProgressReport";
 import Progress from "./pages/Progress";
 import CreateProgressEvaluation from "./pages/CreateProgressEvaluation";
+import EditProgressEvaluation from "./pages/EditProgressEvaluation";
 import Rooms from "./pages/Rooms";
 import RoomDetail from "./pages/RoomDetail";
 import Attendance from "./pages/Attendance";
@@ -37,6 +38,7 @@ const App = () => (
           <Route path="/students/:studentId/create-report" element={<CreateProgressReport />} />
           <Route path="/progress" element={<Progress />} />
           <Route path="/progress/create" element={<CreateProgressEvaluation />} />
+          <Route path="/progress/:id/edit" element={<EditProgressEvaluation />} />
           <Route path="/rooms" element={<Rooms />} />
           <Route path="/rooms/:id" element={<RoomDetail />} />
           <Route path="/attendance" element={<Attendance />} />
