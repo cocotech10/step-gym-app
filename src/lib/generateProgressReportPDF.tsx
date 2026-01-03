@@ -61,6 +61,7 @@ interface ReportData {
   student: Student;
   period: ProgressPeriod;
   measurement: BodyMeasurement | null;
+  allMeasurements: BodyMeasurement[];
   attendanceRate: number;
   bodyManagement: BodyManagement | null;
   locomotorSkills: LocomotorSkills | null;
@@ -168,6 +169,98 @@ export async function generateProgressReportPDF(data: ReportData) {
     pdf.setFont("helvetica", "normal");
     pdf.text(item.value, x + 40, itemY);
   });
+  
+  y += Math.ceil(infoItems.length / 2) * 12 + 15;
+
+  // ========== Growth Development Table ==========
+  if (data.allMeasurements.length >= 2) {
+    const sorted = [...data.allMeasurements].sort((a, b) => 
+      new Date(a.measurement_date).getTime() - new Date(b.measurement_date).getTime()
+    );
+    
+    const first = sorted[0];
+    const latest = sorted[sorted.length - 1];
+    
+    const calculateProgress = (firstVal: number | null, latestVal: number | null): string => {
+      if (!firstVal || !latestVal || firstVal === 0) return "N/A";
+      const percent = ((latestVal - firstVal) / firstVal) * 100;
+      const sign = percent >= 0 ? "+" : "";
+      return `${sign}${percent.toFixed(1)}%`;
+    };
+    
+    const calculateBMI = (height: number | null, weight: number | null): number | null => {
+      if (!height || !weight || height === 0) return null;
+      const heightM = height / 100;
+      return weight / (heightM * heightM);
+    };
+    
+    const firstBMI = calculateBMI(first.height_cm, first.weight_kg);
+    const latestBMI = calculateBMI(latest.height_cm, latest.weight_kg);
+    
+    const growthData = [
+      { 
+        metric: "Height", 
+        first: first.height_cm ? `${first.height_cm} cm` : "N/A",
+        latest: latest.height_cm ? `${latest.height_cm} cm` : "N/A",
+        progress: calculateProgress(first.height_cm, latest.height_cm)
+      },
+      { 
+        metric: "Weight", 
+        first: first.weight_kg ? `${first.weight_kg} kg` : "N/A",
+        latest: latest.weight_kg ? `${latest.weight_kg} kg` : "N/A",
+        progress: calculateProgress(first.weight_kg, latest.weight_kg)
+      },
+      { 
+        metric: "BMI", 
+        first: firstBMI ? firstBMI.toFixed(1) : "N/A",
+        latest: latestBMI ? latestBMI.toFixed(1) : "N/A",
+        progress: calculateProgress(firstBMI, latestBMI)
+      },
+    ];
+    
+    pdf.setFontSize(14);
+    pdf.setFont("helvetica", "bold");
+    pdf.text("Growth Development", margin, y);
+    y += 8;
+    
+    // Table header
+    pdf.setFillColor(240, 240, 240);
+    pdf.rect(margin, y, contentWidth, 8, "F");
+    pdf.setFontSize(10);
+    pdf.setFont("helvetica", "bold");
+    const colW = contentWidth / 4;
+    pdf.text("Metric", margin + 5, y + 5.5);
+    pdf.text("First", margin + colW + 5, y + 5.5);
+    pdf.text("Latest", margin + colW * 2 + 5, y + 5.5);
+    pdf.text("Progress", margin + colW * 3 + 5, y + 5.5);
+    y += 8;
+    
+    // Table rows
+    pdf.setFont("helvetica", "normal");
+    growthData.forEach((row, idx) => {
+      if (idx % 2 === 1) {
+        pdf.setFillColor(250, 250, 250);
+        pdf.rect(margin, y, contentWidth, 8, "F");
+      }
+      pdf.text(row.metric, margin + 5, y + 5.5);
+      pdf.text(row.first, margin + colW + 5, y + 5.5);
+      pdf.text(row.latest, margin + colW * 2 + 5, y + 5.5);
+      
+      // Color the progress based on positive/negative
+      const isPositive = row.progress.startsWith("+");
+      const isNegative = row.progress.startsWith("-");
+      if (isPositive) {
+        pdf.setTextColor(34, 139, 34); // Green
+      } else if (isNegative) {
+        pdf.setTextColor(220, 53, 69); // Red
+      }
+      pdf.text(row.progress, margin + colW * 3 + 5, y + 5.5);
+      pdf.setTextColor(0, 0, 0); // Reset to black
+      y += 8;
+    });
+    
+    y += 10;
+  }
 
   // ========== PAGE 2: Aspects Table ==========
   pdf.addPage();

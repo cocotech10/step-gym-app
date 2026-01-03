@@ -98,6 +98,7 @@ export default function CreateProgressReport() {
   
   // Preview data
   const [measurement, setMeasurement] = useState<BodyMeasurement | null>(null);
+  const [allMeasurements, setAllMeasurements] = useState<BodyMeasurement[]>([]);
   const [attendanceRate, setAttendanceRate] = useState(0);
   const [bodyManagement, setBodyManagement] = useState<BodyManagement | null>(null);
   const [locomotorSkills, setLocomotorSkills] = useState<LocomotorSkills | null>(null);
@@ -125,6 +126,7 @@ export default function CreateProgressReport() {
         periodRes,
         reportRes,
         measurementRes,
+        allMeasurementsRes,
         attendanceRes,
         bodyMgmtRes,
         locomotorRes,
@@ -153,6 +155,11 @@ export default function CreateProgressReport() {
           .order("measurement_date", { ascending: false })
           .limit(1)
           .maybeSingle(),
+        supabase
+          .from("student_body_measurements")
+          .select("*")
+          .eq("student_id", studentId)
+          .order("measurement_date", { ascending: true }),
         supabase
           .from("attendance_records")
           .select("status")
@@ -184,6 +191,7 @@ export default function CreateProgressReport() {
       
       // Set preview data
       if (measurementRes.data) setMeasurement(measurementRes.data);
+      setAllMeasurements(allMeasurementsRes.data || []);
       if (bodyMgmtRes.data) setBodyManagement(bodyMgmtRes.data);
       if (locomotorRes.data) setLocomotorSkills(locomotorRes.data);
       if (objectCtrlRes.data) setObjectControl(objectCtrlRes.data);
@@ -303,6 +311,7 @@ export default function CreateProgressReport() {
         student: student!,
         period: period!,
         measurement,
+        allMeasurements,
         attendanceRate,
         bodyManagement,
         locomotorSkills,

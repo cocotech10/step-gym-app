@@ -117,7 +117,7 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
       if (!student) throw new Error("Student not found");
 
       // Fetch all required data
-      const [measurementRes, attendanceRes, bodyMgmtRes, locomotorRes, objectCtrlRes, socialRes] = await Promise.all([
+      const [measurementRes, allMeasurementsRes, attendanceRes, bodyMgmtRes, locomotorRes, objectCtrlRes, socialRes] = await Promise.all([
         supabase
           .from("student_body_measurements")
           .select("*")
@@ -125,6 +125,11 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
           .order("measurement_date", { ascending: false })
           .limit(1)
           .maybeSingle(),
+        supabase
+          .from("student_body_measurements")
+          .select("*")
+          .eq("student_id", studentId)
+          .order("measurement_date", { ascending: true }),
         supabase
           .from("attendance_records")
           .select("status")
@@ -160,6 +165,7 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
         student,
         period,
         measurement: measurementRes.data,
+        allMeasurements: allMeasurementsRes.data || [],
         attendanceRate,
         bodyManagement: bodyMgmtRes.data,
         locomotorSkills: locomotorRes.data,
