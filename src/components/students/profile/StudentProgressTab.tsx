@@ -48,7 +48,7 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
       .order("period_end_date", { ascending: false });
 
     if (error) {
-      toast.error("Failed to load progress records");
+      toast.error("Failed to load records");
     } else {
       setPeriods(data || []);
     }
@@ -76,7 +76,7 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
   }, [studentId]);
 
   const handleDelete = async (periodId: string) => {
-    if (!confirm("Are you sure you want to delete this progress record?")) return;
+    if (!confirm("Are you sure you want to delete this record?")) return;
 
     const { error } = await supabase
       .from("student_progress_periods")
@@ -84,9 +84,9 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
       .eq("id", periodId);
 
     if (error) {
-      toast.error("Failed to delete progress record");
+      toast.error("Failed to delete record");
     } else {
-      toast.success("Progress record deleted");
+      toast.success("Record deleted");
       fetchPeriods();
       fetchReports();
     }
@@ -179,7 +179,7 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
   };
 
   if (loading) {
-    return <div className="text-center py-8">Loading progress records...</div>;
+    return <div className="text-center py-8">Loading records...</div>;
   }
 
   return (
@@ -187,18 +187,18 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
       <div className="flex flex-wrap gap-3">
         <Button onClick={() => navigate(`/students/${studentId}/add-progress`)}>
           <Plus className="h-4 w-4 mr-2" />
-          Add Progress Record
+          Add Record
         </Button>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Progress Records</CardTitle>
+          <CardTitle>Records</CardTitle>
         </CardHeader>
         <CardContent>
           {periods.length === 0 ? (
             <p className="text-muted-foreground text-center py-4">
-              No progress records yet. Add your first evaluation.
+              No records yet. Add your first evaluation.
             </p>
           ) : (
             <div className="space-y-3">
