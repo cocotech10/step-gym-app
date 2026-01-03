@@ -228,7 +228,7 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
                         onClick={() => handleViewEdit(period)}
                       >
                         <Eye className="h-4 w-4 mr-1" />
-                        View/Edit
+                        View
                       </Button>
                       <Button
                         variant="outline"
@@ -272,10 +272,6 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         period={selectedPeriod}
-        onUpdate={() => {
-          fetchPeriods();
-          fetchReports();
-        }}
       />
     </div>
   );
