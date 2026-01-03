@@ -17,6 +17,7 @@ interface ProgressPeriod {
   period_end_date: string;
   description: string | null;
   created_at: string;
+  evaluation_name?: string | null;
 }
 
 interface ProgressReport {
@@ -41,7 +42,8 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const fetchPeriods = async () => {
-    const { data, error } = await supabase
+    // Fetch periods with evaluation names
+    const { data: periodsData, error } = await supabase
       .from("student_progress_periods")
       .select("*")
       .eq("student_id", studentId)
@@ -49,9 +51,26 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
 
     if (error) {
       toast.error("Failed to load records");
-    } else {
-      setPeriods(data || []);
+      setLoading(false);
+      return;
     }
+
+    // Fetch evaluation names for each period
+    const periodsWithNames: ProgressPeriod[] = [];
+    for (const period of periodsData || []) {
+      const { data: evalData } = await supabase
+        .from("progress_evaluation_students")
+        .select("progress_evaluations(name)")
+        .eq("progress_period_id", period.id)
+        .maybeSingle();
+      
+      periodsWithNames.push({
+        ...period,
+        evaluation_name: (evalData?.progress_evaluations as { name: string } | null)?.name || null,
+      });
+    }
+
+    setPeriods(periodsWithNames);
     setLoading(false);
   };
 
@@ -211,15 +230,15 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
                     className="flex items-center justify-between p-4 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
                   >
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium">
+                      {period.evaluation_name && (
+                        <p className="text-sm font-semibold text-primary">
+                          {period.evaluation_name}
+                        </p>
+                      )}
+                      <p className="font-medium text-muted-foreground">
                         {format(new Date(period.period_start_date), "d MMMM yyyy", { locale: idLocale })} -{" "}
                         {format(new Date(period.period_end_date), "d MMMM yyyy", { locale: idLocale })}
                       </p>
-                      {period.description && (
-                        <p className="text-sm text-muted-foreground mt-1 line-clamp-1">
-                          {period.description}
-                        </p>
-                      )}
                       {hasReport && (
                         <span className="inline-flex items-center text-xs text-green-600 mt-1">
                           <FileText className="h-3 w-3 mr-1" />
