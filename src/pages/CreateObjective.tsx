@@ -173,44 +173,46 @@ const CreateObjective = () => {
           </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle>Domain Tags</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label>Select existing domain</Label>
-                <Select onValueChange={handleSelectDomain}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choose a domain..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {availableDomains.map((domain) => (
-                      <SelectItem key={domain.id} value={domain.id}>
-                        {domain.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label>Select existing domain</Label>
+                  <Select onValueChange={handleSelectDomain}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Choose a domain..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableDomains.map((domain) => (
+                        <SelectItem key={domain.id} value={domain.id}>
+                          {domain.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
 
-              <div className="space-y-2">
-                <Label>Or create new domain</Label>
-                <div className="flex gap-2">
-                  <Input
-                    placeholder="Enter new domain name..."
-                    value={newDomain}
-                    onChange={(e) => setNewDomain(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleCreateDomain()}
-                  />
-                  <Button
-                    variant="outline"
-                    onClick={handleCreateDomain}
-                    disabled={!newDomain.trim() || createDomainMutation.isPending}
-                  >
-                    <Plus className="h-4 w-4" />
-                  </Button>
+                <div className="space-y-2">
+                  <Label>Or create new domain</Label>
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder="Enter new domain name..."
+                      value={newDomain}
+                      onChange={(e) => setNewDomain(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && handleCreateDomain()}
+                    />
+                    <Button
+                      variant="outline"
+                      onClick={handleCreateDomain}
+                      disabled={!newDomain.trim() || createDomainMutation.isPending}
+                    >
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
               </div>
 
@@ -250,30 +252,27 @@ const CreateObjective = () => {
                   placeholder="Enter the exercise description... (e.g., Melompat ke samping untuk menghindari rintangan)"
                   value={exercise}
                   onChange={(e) => setExercise(e.target.value)}
-                  className="min-h-[300px] font-mono text-sm"
+                  className="min-h-[400px] font-mono text-sm"
                 />
               </div>
 
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  onClick={handleEnhance}
-                  disabled={isEnhancing || !exercise.trim()}
-                  className="flex-1"
-                >
-                  {isEnhancing ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Enhancing...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="mr-2 h-4 w-4" />
-                      Enhance with AI
-                    </>
-                  )}
-                </Button>
-              </div>
+              <Button
+                variant="outline"
+                onClick={handleEnhance}
+                disabled={isEnhancing || !exercise.trim()}
+              >
+                {isEnhancing ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Enhancing...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="mr-2 h-4 w-4" />
+                    Enhance with AI
+                  </>
+                )}
+              </Button>
             </CardContent>
           </Card>
         </div>
