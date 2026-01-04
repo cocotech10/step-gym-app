@@ -404,6 +404,7 @@ export type Database = {
           exercise_enhanced: string | null
           exercise_raw: string
           id: string
+          title: string | null
           updated_at: string
         }
         Insert: {
@@ -411,6 +412,7 @@ export type Database = {
           exercise_enhanced?: string | null
           exercise_raw: string
           id?: string
+          title?: string | null
           updated_at?: string
         }
         Update: {
@@ -418,6 +420,7 @@ export type Database = {
           exercise_enhanced?: string | null
           exercise_raw?: string
           id?: string
+          title?: string | null
           updated_at?: string
         }
         Relationships: []

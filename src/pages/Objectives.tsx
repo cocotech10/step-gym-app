@@ -31,6 +31,7 @@ interface Domain {
 
 interface Objective {
   id: string;
+  title: string | null;
   exercise_raw: string;
   exercise_enhanced: string | null;
   created_at: string;
@@ -86,6 +87,11 @@ const Objectives = () => {
   };
 
   const getExerciseTitle = (objective: Objective) => {
+    // Use stored title if available
+    if (objective.title) {
+      return objective.title;
+    }
+    // Fallback to extracting from exercise text
     const text = objective.exercise_enhanced || objective.exercise_raw;
     const lines = text.split("\n").filter((line) => line.trim());
     const deskripsiLine = lines.find((line) => line.toLowerCase().startsWith("deskripsi:"));
@@ -137,13 +143,24 @@ const Objectives = () => {
                 <Collapsible>
                   <CardHeader className="pb-2">
                     <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-2">
-                        <Target className="h-5 w-5 text-primary" />
-                        <CardTitle className="text-sm font-medium">
-                          Objective
-                        </CardTitle>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <Target className="h-5 w-5 text-primary shrink-0" />
+                          <CardTitle className="text-lg font-semibold truncate">
+                            {objective.title || "Untitled Objective"}
+                          </CardTitle>
+                        </div>
+                        {objective.domains.length > 0 && (
+                          <div className="flex flex-wrap gap-1 ml-7">
+                            {objective.domains.map((domain) => (
+                              <Badge key={domain.id} variant="secondary" className="text-xs">
+                                {domain.name}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                      <div className="flex gap-1">
+                      <div className="flex gap-1 shrink-0">
                         <Button
                           variant="ghost"
                           size="icon"
@@ -163,24 +180,14 @@ const Objectives = () => {
                       </div>
                     </div>
                   </CardHeader>
-                  <CardContent className="space-y-3">
-                    {objective.domains.length > 0 && (
-                      <div className="flex flex-wrap gap-1">
-                        {objective.domains.map((domain) => (
-                          <Badge key={domain.id} variant="secondary" className="text-xs">
-                            {domain.name}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-                    
+                  <CardContent className="pt-0">
                     <CollapsibleTrigger asChild>
                       <Button
                         variant="ghost"
                         className="w-full justify-between text-left h-auto py-2 px-3 font-normal text-sm text-muted-foreground hover:text-foreground"
                       >
-                        <span className="line-clamp-1">{getExerciseTitle(objective)}</span>
-                        <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200 [&[data-state=open]>svg]:rotate-180" />
+                        <span>View Exercise Description</span>
+                        <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200" />
                       </Button>
                     </CollapsibleTrigger>
                     
