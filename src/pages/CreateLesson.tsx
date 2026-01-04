@@ -1,11 +1,10 @@
-import { useState, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, Trash2, Upload, FileSpreadsheet } from "lucide-react";
+import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Table,
   TableBody,
@@ -15,15 +14,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import * as XLSX from "xlsx";
 
 interface ActivityRow {
   id: string;
@@ -33,9 +32,25 @@ interface ActivityRow {
   activity: string;
 }
 
+interface Domain {
+  id: string;
+  name: string;
+}
+
+interface Objective {
+  id: string;
+  title: string | null;
+  exercise_raw: string;
+}
+
+interface Activity {
+  id: string;
+  exercise_raw: string;
+  exercise_enhanced: string | null;
+}
+
 export default function CreateLesson() {
   const navigate = useNavigate();
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
@@ -44,7 +59,27 @@ export default function CreateLesson() {
     period_end_date: ""
   });
   const [activities, setActivities] = useState<ActivityRow[]>([]);
-  const [activityMode, setActivityMode] = useState<"manual" | "excel">("manual");
+  
+  // Library data
+  const [domains, setDomains] = useState<Domain[]>([]);
+  const [objectives, setObjectives] = useState<Objective[]>([]);
+  const [libraryActivities, setLibraryActivities] = useState<Activity[]>([]);
+
+  useEffect(() => {
+    fetchLibraryData();
+  }, []);
+
+  const fetchLibraryData = async () => {
+    const [domainsRes, objectivesRes, activitiesRes] = await Promise.all([
+      supabase.from("domains").select("id, name").order("name"),
+      supabase.from("objectives").select("id, title, exercise_raw").order("title"),
+      supabase.from("activities").select("id, exercise_raw, exercise_enhanced").order("exercise_raw")
+    ]);
+
+    if (domainsRes.data) setDomains(domainsRes.data);
+    if (objectivesRes.data) setObjectives(objectivesRes.data);
+    if (activitiesRes.data) setLibraryActivities(activitiesRes.data);
+  };
 
   const addActivity = () => {
     setActivities([
@@ -69,35 +104,16 @@ export default function CreateLesson() {
     setActivities(activities.filter(a => a.id !== id));
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const getObjectiveTitle = (obj: Objective) => {
+    if (obj.title) return obj.title;
+    const firstLine = obj.exercise_raw.split('\n')[0];
+    return firstLine.length > 50 ? firstLine.substring(0, 50) + '...' : firstLine;
+  };
 
-    try {
-      const data = await file.arrayBuffer();
-      const workbook = XLSX.read(data);
-      const sheetName = workbook.SheetNames[0];
-      const worksheet = workbook.Sheets[sheetName];
-      const jsonData = XLSX.utils.sheet_to_json<Record<string, string>>(worksheet);
-
-      const parsedActivities: ActivityRow[] = jsonData.map((row, index) => ({
-        id: crypto.randomUUID(),
-        duration: row.duration || row.Duration || row.DURATION || "",
-        domain: row.domain || row.Domain || row.DOMAIN || "",
-        objective: row.objective || row.Objective || row.OBJECTIVE || "",
-        activity: row.activity || row.Activity || row.ACTIVITY || ""
-      }));
-
-      setActivities(parsedActivities);
-      toast.success(`Imported ${parsedActivities.length} activities from Excel`);
-    } catch (error) {
-      toast.error("Failed to parse Excel file");
-    }
-
-    // Reset file input
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
+  const getActivityTitle = (act: Activity) => {
+    const text = act.exercise_enhanced || act.exercise_raw;
+    const firstLine = text.split('\n')[0];
+    return firstLine.length > 50 ? firstLine.substring(0, 50) + '...' : firstLine;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -219,46 +235,14 @@ export default function CreateLesson() {
 
           {/* Lesson Activities */}
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Lesson Activities</CardTitle>
+              <Button type="button" variant="outline" onClick={addActivity}>
+                <Plus className="h-4 w-4 mr-2" />
+                Add Activity
+              </Button>
             </CardHeader>
             <CardContent className="space-y-4">
-              <Tabs value={activityMode} onValueChange={(v) => setActivityMode(v as "manual" | "excel")}>
-                <TabsList>
-                  <TabsTrigger value="manual">Create Manually</TabsTrigger>
-                  <TabsTrigger value="excel">Import from Excel</TabsTrigger>
-                </TabsList>
-
-                <TabsContent value="excel" className="space-y-4">
-                  <div className="border-2 border-dashed rounded-lg p-8 text-center">
-                    <FileSpreadsheet className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                    <p className="text-muted-foreground mb-4">
-                      Upload an Excel file with columns: Duration, Domain, Objective, Activity
-                    </p>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".xlsx,.xls,.csv"
-                      onChange={handleFileUpload}
-                      className="hidden"
-                    />
-                    <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()}>
-                      <Upload className="h-4 w-4 mr-2" />
-                      Choose File
-                    </Button>
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="manual" className="space-y-4">
-                  <div className="flex justify-end">
-                    <Button type="button" variant="outline" onClick={addActivity}>
-                      <Plus className="h-4 w-4 mr-2" />
-                      Add Activity
-                    </Button>
-                  </div>
-                </TabsContent>
-              </Tabs>
-
               {/* Activities Table */}
               {activities.length > 0 && (
                 <div className="border rounded-lg overflow-hidden">
@@ -284,28 +268,55 @@ export default function CreateLesson() {
                             />
                           </TableCell>
                           <TableCell>
-                            <Input
-                              placeholder="e.g., Physical"
+                            <Select
                               value={activity.domain}
-                              onChange={(e) => updateActivity(activity.id, "domain", e.target.value)}
-                              className="h-8"
-                            />
+                              onValueChange={(value) => updateActivity(activity.id, "domain", value)}
+                            >
+                              <SelectTrigger className="h-8">
+                                <SelectValue placeholder="Select domain" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {domains.map((domain) => (
+                                  <SelectItem key={domain.id} value={domain.name}>
+                                    {domain.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
                           </TableCell>
                           <TableCell>
-                            <Input
-                              placeholder="Learning objective..."
+                            <Select
                               value={activity.objective}
-                              onChange={(e) => updateActivity(activity.id, "objective", e.target.value)}
-                              className="h-8"
-                            />
+                              onValueChange={(value) => updateActivity(activity.id, "objective", value)}
+                            >
+                              <SelectTrigger className="h-8">
+                                <SelectValue placeholder="Select objective" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {objectives.map((obj) => (
+                                  <SelectItem key={obj.id} value={obj.title || getObjectiveTitle(obj)}>
+                                    {getObjectiveTitle(obj)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
                           </TableCell>
                           <TableCell>
-                            <Input
-                              placeholder="Activity description..."
+                            <Select
                               value={activity.activity}
-                              onChange={(e) => updateActivity(activity.id, "activity", e.target.value)}
-                              className="h-8"
-                            />
+                              onValueChange={(value) => updateActivity(activity.id, "activity", value)}
+                            >
+                              <SelectTrigger className="h-8">
+                                <SelectValue placeholder="Select activity" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {libraryActivities.map((act) => (
+                                  <SelectItem key={act.id} value={getActivityTitle(act)}>
+                                    {getActivityTitle(act)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
                           </TableCell>
                           <TableCell>
                             <Button
@@ -326,7 +337,7 @@ export default function CreateLesson() {
 
               {activities.length === 0 && (
                 <p className="text-center text-muted-foreground py-8">
-                  No activities added yet. Add activities manually or import from Excel.
+                  No activities added yet. Click "Add Activity" to add activities from the library.
                 </p>
               )}
             </CardContent>
