@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { Plus, Target, Trash2, Edit } from "lucide-react";
+import { Plus, Target, Trash2, Edit, ChevronDown } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,6 +18,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 
 interface Domain {
   id: string;
@@ -80,11 +85,20 @@ const Objectives = () => {
     setDeleteId(null);
   };
 
-  const getExercisePreview = (objective: Objective) => {
+  const getExerciseTitle = (objective: Objective) => {
     const text = objective.exercise_enhanced || objective.exercise_raw;
     const lines = text.split("\n").filter((line) => line.trim());
+    const deskripsiLine = lines.find((line) => line.toLowerCase().startsWith("deskripsi:"));
+    if (deskripsiLine) {
+      const desc = deskripsiLine.substring(10).trim();
+      return desc.length > 80 ? desc.substring(0, 80) + "..." : desc;
+    }
     const firstLine = lines[0] || "";
-    return firstLine.length > 150 ? firstLine.substring(0, 150) + "..." : firstLine;
+    return firstLine.length > 80 ? firstLine.substring(0, 80) + "..." : firstLine;
+  };
+
+  const getFullExercise = (objective: Objective) => {
+    return objective.exercise_enhanced || objective.exercise_raw;
   };
 
   return (
@@ -119,49 +133,66 @@ const Objectives = () => {
         ) : objectives && objectives.length > 0 ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {objectives.map((objective) => (
-              <Card key={objective.id} className="relative group">
-                <CardHeader className="pb-2">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-2">
-                      <Target className="h-5 w-5 text-primary" />
-                      <CardTitle className="text-sm font-medium">
-                        Objective
-                      </CardTitle>
+              <Card key={objective.id} className="relative">
+                <Collapsible>
+                  <CardHeader className="pb-2">
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-center gap-2">
+                        <Target className="h-5 w-5 text-primary" />
+                        <CardTitle className="text-sm font-medium">
+                          Objective
+                        </CardTitle>
+                      </div>
+                      <div className="flex gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          onClick={() => navigate(`/objectives/${objective.id}/edit`)}
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-destructive"
+                          onClick={() => setDeleteId(objective.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </div>
-                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {objective.domains.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {objective.domains.map((domain) => (
+                          <Badge key={domain.id} variant="secondary" className="text-xs">
+                            {domain.name}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                    
+                    <CollapsibleTrigger asChild>
                       <Button
                         variant="ghost"
-                        size="icon"
-                        className="h-8 w-8"
-                        onClick={() => navigate(`/objectives/${objective.id}/edit`)}
+                        className="w-full justify-between text-left h-auto py-2 px-3 font-normal text-sm text-muted-foreground hover:text-foreground"
                       >
-                        <Edit className="h-4 w-4" />
+                        <span className="line-clamp-1">{getExerciseTitle(objective)}</span>
+                        <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200 [&[data-state=open]>svg]:rotate-180" />
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-destructive"
-                        onClick={() => setDeleteId(objective.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <p className="text-sm text-muted-foreground line-clamp-4">
-                    {getExercisePreview(objective)}
-                  </p>
-                  {objective.domains.length > 0 && (
-                    <div className="flex flex-wrap gap-1">
-                      {objective.domains.map((domain) => (
-                        <Badge key={domain.id} variant="secondary" className="text-xs">
-                          {domain.name}
-                        </Badge>
-                      ))}
-                    </div>
-                  )}
-                </CardContent>
+                    </CollapsibleTrigger>
+                    
+                    <CollapsibleContent>
+                      <div className="bg-muted/50 rounded-md p-3 mt-2">
+                        <pre className="text-sm whitespace-pre-wrap font-sans text-muted-foreground">
+                          {getFullExercise(objective)}
+                        </pre>
+                      </div>
+                    </CollapsibleContent>
+                  </CardContent>
+                </Collapsible>
               </Card>
             ))}
           </div>
