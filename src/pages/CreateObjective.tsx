@@ -243,18 +243,15 @@ const CreateObjective = () => {
 
           <Card>
             <CardHeader>
-              <CardTitle>Objective Exercise</CardTitle>
+              <CardTitle>Exercise Description</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label>Exercise description</Label>
-                <Textarea
-                  placeholder="Enter the exercise description... (e.g., Melompat ke samping untuk menghindari rintangan)"
-                  value={exercise}
-                  onChange={(e) => setExercise(e.target.value)}
-                  className="min-h-[400px] font-mono text-sm"
-                />
-              </div>
+              <Textarea
+                placeholder="Enter the exercise description... (e.g., Melompat ke samping untuk menghindari rintangan)"
+                value={exercise}
+                onChange={(e) => setExercise(e.target.value)}
+                className="min-h-[400px] font-mono text-sm"
+              />
 
               <Button
                 variant="outline"
