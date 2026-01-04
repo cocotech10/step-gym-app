@@ -24,6 +24,9 @@ import LessonDetail from "./pages/LessonDetail";
 import Objectives from "./pages/Objectives";
 import CreateObjective from "./pages/CreateObjective";
 import EditObjective from "./pages/EditObjective";
+import Activities from "./pages/Activities";
+import CreateActivity from "./pages/CreateActivity";
+import EditActivity from "./pages/EditActivity";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -57,6 +60,9 @@ const App = () => (
           <Route path="/objectives" element={<Objectives />} />
           <Route path="/objectives/create" element={<CreateObjective />} />
           <Route path="/objectives/:id/edit" element={<EditObjective />} />
+          <Route path="/activities" element={<Activities />} />
+          <Route path="/activities/create" element={<CreateActivity />} />
+          <Route path="/activities/:id/edit" element={<EditActivity />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
