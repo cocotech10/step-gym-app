@@ -14,6 +14,66 @@ export type Database = {
   }
   public: {
     Tables: {
+      activities: {
+        Row: {
+          created_at: string
+          exercise_enhanced: string | null
+          exercise_raw: string
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          exercise_enhanced?: string | null
+          exercise_raw: string
+          id?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          exercise_enhanced?: string | null
+          exercise_raw?: string
+          id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      activity_domains: {
+        Row: {
+          activity_id: string
+          created_at: string
+          domain_id: string
+          id: string
+        }
+        Insert: {
+          activity_id: string
+          created_at?: string
+          domain_id: string
+          id?: string
+        }
+        Update: {
+          activity_id?: string
+          created_at?: string
+          domain_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activity_domains_activity_id_fkey"
+            columns: ["activity_id"]
+            isOneToOne: false
+            referencedRelation: "activities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activity_domains_domain_id_fkey"
+            columns: ["domain_id"]
+            isOneToOne: false
+            referencedRelation: "domains"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       attendance_records: {
         Row: {
           created_at: string

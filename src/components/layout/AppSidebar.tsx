@@ -9,7 +9,8 @@ import {
   BookOpen,
   ClipboardList,
   Library,
-  Target
+  Target,
+  Dumbbell
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
@@ -48,6 +49,7 @@ const staffMenuItems = [
 
 const libraryMenuItems = [
   { title: "Objectives", url: "/objectives", icon: Target },
+  { title: "Activities", url: "/activities", icon: Dumbbell },
 ];
 
 export function AppSidebar() {
