@@ -7,7 +7,9 @@ import {
   ChevronDown,
   UserCog,
   BookOpen,
-  ClipboardList
+  ClipboardList,
+  Library,
+  Target
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
@@ -44,6 +46,10 @@ const staffMenuItems = [
   { title: "Staff", url: "/staff", icon: UserCog },
 ];
 
+const libraryMenuItems = [
+  { title: "Objectives", url: "/objectives", icon: Target },
+];
+
 export function AppSidebar() {
   const location = useLocation();
   const { state } = useSidebar();
@@ -53,6 +59,7 @@ export function AppSidebar() {
   const isStudentMenuActive = studentMenuItems.some(item => isActive(item.url));
   const isBillingMenuActive = billingMenuItems.some(item => isActive(item.url));
   const isStaffMenuActive = staffMenuItems.some(item => isActive(item.url));
+  const isLibraryMenuActive = libraryMenuItems.some(item => isActive(item.url));
 
   return (
     <Sidebar collapsible="icon">
@@ -129,6 +136,33 @@ export function AppSidebar() {
               <SidebarGroupContent>
                 <SidebarMenu>
                   {staffMenuItems.map((item) => (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton asChild isActive={isActive(item.url)}>
+                        <NavLink to={item.url}>
+                          <item.icon className="h-4 w-4" />
+                          <span>{item.title}</span>
+                        </NavLink>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </CollapsibleContent>
+          </Collapsible>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <Collapsible defaultOpen={isLibraryMenuActive}>
+            <CollapsibleTrigger asChild>
+              <SidebarGroupLabel className="cursor-pointer hover:bg-sidebar-accent rounded-md px-2 py-1.5 flex items-center justify-between">
+                <span>Library Menu</span>
+                <ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" />
+              </SidebarGroupLabel>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {libraryMenuItems.map((item) => (
                     <SidebarMenuItem key={item.title}>
                       <SidebarMenuButton asChild isActive={isActive(item.url)}>
                         <NavLink to={item.url}>

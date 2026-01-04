@@ -2,3 +2,6 @@ project_id = "ihxcufxidugamrnezlid"
 
 [functions.enhance-notes]
 verify_jwt = false
+
+[functions.enhance-objective]
+verify_jwt = false
