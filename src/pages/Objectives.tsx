@@ -118,7 +118,7 @@ const Objectives = () => {
         </div>
 
         {isLoading ? (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="space-y-4">
             {[1, 2, 3].map((i) => (
               <Card key={i} className="animate-pulse">
                 <CardHeader>
@@ -131,7 +131,7 @@ const Objectives = () => {
             ))}
           </div>
         ) : objectives && objectives.length > 0 ? (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="space-y-4">
             {objectives.map((objective) => (
               <Card key={objective.id} className="relative">
                 <Collapsible>
