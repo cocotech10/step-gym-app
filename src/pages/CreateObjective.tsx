@@ -27,6 +27,7 @@ interface Domain {
 const CreateObjective = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [title, setTitle] = useState("");
   const [exercise, setExercise] = useState("");
   const [selectedDomains, setSelectedDomains] = useState<Domain[]>([]);
   const [newDomain, setNewDomain] = useState("");
@@ -111,6 +112,10 @@ const CreateObjective = () => {
   };
 
   const handleSave = async () => {
+    if (!title.trim()) {
+      toast.error("Please enter a title");
+      return;
+    }
     if (!exercise.trim()) {
       toast.error("Please enter an exercise");
       return;
@@ -122,6 +127,7 @@ const CreateObjective = () => {
       const { data: objective, error: objectiveError } = await supabase
         .from("objectives")
         .insert({
+          title: title.trim(),
           exercise_raw: exercise,
           exercise_enhanced: exercise,
         })
@@ -174,6 +180,20 @@ const CreateObjective = () => {
         </div>
 
         <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Objective Title</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Input
+                placeholder="Enter objective title... (e.g., Side Jump: Noodle Obstacle Avoidance)"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="text-lg"
+              />
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
               <CardTitle>Domain Tags</CardTitle>
@@ -278,7 +298,7 @@ const CreateObjective = () => {
           <Button variant="outline" onClick={() => navigate("/objectives")}>
             Cancel
           </Button>
-          <Button onClick={handleSave} disabled={isSaving || !exercise.trim()}>
+          <Button onClick={handleSave} disabled={isSaving || !title.trim() || !exercise.trim()}>
             {isSaving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
