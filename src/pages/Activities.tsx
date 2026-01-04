@@ -100,6 +100,30 @@ const Activities = () => {
     return activity.exercise_enhanced || activity.exercise_raw;
   };
 
+  // Render text with clickable links
+  const renderTextWithLinks = (text: string) => {
+    const urlRegex = /(https?:\/\/[^\s]+)/g;
+    const parts = text.split(urlRegex);
+    
+    return parts.map((part, index) => {
+      if (urlRegex.test(part)) {
+        return (
+          <a
+            key={index}
+            href={part}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary underline hover:text-primary/80"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {part}
+          </a>
+        );
+      }
+      return part;
+    });
+  };
+
   if (isLoading) {
     return (
       <DashboardLayout>
@@ -195,9 +219,9 @@ const Activities = () => {
                     
                     <CollapsibleContent>
                       <div className="bg-muted/50 rounded-md p-3 mt-2">
-                        <pre className="text-sm whitespace-pre-wrap font-sans text-muted-foreground">
-                          {getFullExercise(activity)}
-                        </pre>
+                        <div className="text-sm whitespace-pre-wrap font-sans text-muted-foreground">
+                          {renderTextWithLinks(getFullExercise(activity))}
+                        </div>
                       </div>
                     </CollapsibleContent>
                   </CardContent>
