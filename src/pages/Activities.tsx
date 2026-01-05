@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Edit, Trash2, Loader2, Activity, ChevronDown } from "lucide-react";
+import { Plus, Edit, Trash2, Loader2, Activity, ChevronDown, Search } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
@@ -36,6 +37,7 @@ const Activities = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const { data: activities = [], isLoading } = useQuery({
     queryKey: ["activities"],
@@ -124,6 +126,20 @@ const Activities = () => {
     });
   };
 
+  const filteredActivities = useMemo(() => {
+    if (!searchQuery.trim()) return activities;
+    
+    const query = searchQuery.toLowerCase();
+    return activities.filter((activity) => {
+      const text = activity.exercise_enhanced || activity.exercise_raw;
+      const descMatch = text.toLowerCase().includes(query);
+      const domainMatch = activity.domains.some((domain) =>
+        domain.name.toLowerCase().includes(query)
+      );
+      return descMatch || domainMatch;
+    });
+  }, [activities, searchQuery]);
+
   if (isLoading) {
     return (
       <DashboardLayout>
@@ -150,7 +166,17 @@ const Activities = () => {
           </Button>
         </div>
 
-        {activities.length === 0 ? (
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by description or domain..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+
+        {filteredActivities.length === 0 ? (
           <Card className="flex flex-col items-center justify-center py-12">
             <Activity className="h-12 w-12 text-muted-foreground mb-4" />
             <h3 className="text-lg font-medium">No activities yet</h3>
@@ -164,7 +190,7 @@ const Activities = () => {
           </Card>
         ) : (
           <div className="space-y-4">
-            {activities.map((activity) => (
+            {filteredActivities.map((activity) => (
               <Card key={activity.id} className="relative">
                 <Collapsible>
                   <CardHeader className="pb-2">
