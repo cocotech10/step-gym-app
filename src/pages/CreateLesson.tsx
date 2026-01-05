@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Search, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -20,9 +20,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 interface ActivityRow {
   id: string;
@@ -47,6 +54,95 @@ interface Activity {
   id: string;
   exercise_raw: string;
   exercise_enhanced: string | null;
+}
+
+// Searchable Select Component
+interface SearchableSelectProps<T> {
+  items: T[];
+  value: string;
+  onSelect: (value: string) => void;
+  getItemLabel: (item: T) => string;
+  getItemValue: (item: T) => string;
+  placeholder: string;
+}
+
+function SearchableSelect<T extends { id: string }>({
+  items,
+  value,
+  onSelect,
+  getItemLabel,
+  getItemValue,
+  placeholder,
+}: SearchableSelectProps<T>) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+
+  const filteredItems = items.filter((item) =>
+    getItemLabel(item).toLowerCase().includes(search.toLowerCase())
+  );
+
+  const selectedLabel = items.find((item) => getItemValue(item) === value);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          className="h-8 w-full justify-between font-normal text-left"
+        >
+          <span className="truncate">
+            {selectedLabel ? getItemLabel(selectedLabel) : placeholder}
+          </span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[300px] p-0 bg-popover" align="start">
+        <div className="p-2 border-b">
+          <div className="relative">
+            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-8 h-8"
+            />
+          </div>
+        </div>
+        <ScrollArea className="h-[200px]">
+          {filteredItems.length === 0 ? (
+            <p className="p-4 text-sm text-muted-foreground text-center">No results found</p>
+          ) : (
+            <div className="p-1">
+              {filteredItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    onSelect(getItemValue(item));
+                    setOpen(false);
+                    setSearch("");
+                  }}
+                  className={cn(
+                    "w-full text-left px-2 py-1.5 text-sm rounded-sm hover:bg-accent hover:text-accent-foreground flex items-center gap-2",
+                    value === getItemValue(item) && "bg-accent"
+                  )}
+                >
+                  <Check
+                    className={cn(
+                      "h-4 w-4 shrink-0",
+                      value === getItemValue(item) ? "opacity-100" : "opacity-0"
+                    )}
+                  />
+                  <span className="truncate">{getItemLabel(item)}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </ScrollArea>
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 export default function CreateLesson() {
@@ -285,38 +381,24 @@ export default function CreateLesson() {
                             </Select>
                           </TableCell>
                           <TableCell>
-                            <Select
+                            <SearchableSelect
+                              items={objectives}
                               value={activity.objective}
-                              onValueChange={(value) => updateActivity(activity.id, "objective", value)}
-                            >
-                              <SelectTrigger className="h-8">
-                                <SelectValue placeholder="Select objective" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {objectives.map((obj) => (
-                                  <SelectItem key={obj.id} value={obj.title || getObjectiveTitle(obj)}>
-                                    {getObjectiveTitle(obj)}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                              onSelect={(value) => updateActivity(activity.id, "objective", value)}
+                              getItemLabel={getObjectiveTitle}
+                              getItemValue={(obj) => obj.title || getObjectiveTitle(obj)}
+                              placeholder="Select objective"
+                            />
                           </TableCell>
                           <TableCell>
-                            <Select
+                            <SearchableSelect
+                              items={libraryActivities}
                               value={activity.activity}
-                              onValueChange={(value) => updateActivity(activity.id, "activity", value)}
-                            >
-                              <SelectTrigger className="h-8">
-                                <SelectValue placeholder="Select activity" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {libraryActivities.map((act) => (
-                                  <SelectItem key={act.id} value={getActivityTitle(act)}>
-                                    {getActivityTitle(act)}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                              onSelect={(value) => updateActivity(activity.id, "activity", value)}
+                              getItemLabel={getActivityTitle}
+                              getItemValue={getActivityTitle}
+                              placeholder="Select activity"
+                            />
                           </TableCell>
                           <TableCell>
                             <Button
