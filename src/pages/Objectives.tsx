@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { Plus, Target, Trash2, Edit, ChevronDown } from "lucide-react";
+import { Plus, Target, Trash2, Edit, ChevronDown, Search } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
@@ -41,6 +42,7 @@ interface Objective {
 const Objectives = () => {
   const navigate = useNavigate();
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const { data: objectives, isLoading, refetch } = useQuery({
     queryKey: ["objectives"],
@@ -68,6 +70,19 @@ const Objectives = () => {
       return objectivesWithDomains;
     },
   });
+
+  const filteredObjectives = useMemo(() => {
+    if (!objectives || !searchQuery.trim()) return objectives;
+    
+    const query = searchQuery.toLowerCase();
+    return objectives.filter((objective) => {
+      const titleMatch = objective.title?.toLowerCase().includes(query);
+      const domainMatch = objective.domains.some((domain) =>
+        domain.name.toLowerCase().includes(query)
+      );
+      return titleMatch || domainMatch;
+    });
+  }, [objectives, searchQuery]);
 
   const handleDelete = async () => {
     if (!deleteId) return;
@@ -123,6 +138,16 @@ const Objectives = () => {
           </Button>
         </div>
 
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by title or domain..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+
         {isLoading ? (
           <div className="space-y-4">
             {[1, 2, 3].map((i) => (
@@ -136,9 +161,9 @@ const Objectives = () => {
               </Card>
             ))}
           </div>
-        ) : objectives && objectives.length > 0 ? (
+        ) : filteredObjectives && filteredObjectives.length > 0 ? (
           <div className="space-y-4">
-            {objectives.map((objective) => (
+            {filteredObjectives.map((objective) => (
               <Card key={objective.id} className="relative">
                 <Collapsible>
                   <CardHeader className="pb-2">
