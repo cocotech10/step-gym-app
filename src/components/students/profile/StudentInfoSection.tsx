@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { ImageCropDialog } from "@/components/ui/image-crop-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { Student, Room } from "@/types/database";
 import { useToast } from "@/hooks/use-toast";
@@ -46,6 +47,8 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [cropDialogOpen, setCropDialogOpen] = useState(false);
+  const [selectedImageSrc, setSelectedImageSrc] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -97,7 +100,7 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
     return date.toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
   };
 
-  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -111,9 +114,21 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
       return;
     }
 
+    // Create a URL for the image and open crop dialog
+    const imageUrl = URL.createObjectURL(file);
+    setSelectedImageSrc(imageUrl);
+    setCropDialogOpen(true);
+    
+    // Reset the file input
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const handleCropComplete = async (croppedBlob: Blob) => {
+    setCropDialogOpen(false);
     setUploading(true);
 
     try {
+      // Remove old photo if exists
       if (student.photo_url) {
         const oldPath = student.photo_url.split("/student-photos/")[1];
         if (oldPath) {
@@ -121,12 +136,13 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
         }
       }
 
-      const fileExt = file.name.split(".").pop();
-      const fileName = `${student.id}/${Date.now()}.${fileExt}`;
+      const fileName = `${student.id}/${Date.now()}.jpg`;
 
       const { error: uploadError } = await supabase.storage
         .from("student-photos")
-        .upload(fileName, file);
+        .upload(fileName, croppedBlob, {
+          contentType: "image/jpeg",
+        });
 
       if (uploadError) throw uploadError;
 
@@ -147,7 +163,11 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
       toast({ title: "Error", description: error.message, variant: "destructive" });
     } finally {
       setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      // Clean up the object URL
+      if (selectedImageSrc) {
+        URL.revokeObjectURL(selectedImageSrc);
+        setSelectedImageSrc("");
+      }
     }
   };
 
@@ -591,6 +611,15 @@ export function StudentInfoSection({ student, rooms, onUpdate }: StudentInfoSect
           )}
         </CardContent>
       </Card>
+
+      {/* Image Crop Dialog */}
+      <ImageCropDialog
+        open={cropDialogOpen}
+        onOpenChange={setCropDialogOpen}
+        imageSrc={selectedImageSrc}
+        onCropComplete={handleCropComplete}
+        aspectRatio={1}
+      />
     </div>
   );
 }
