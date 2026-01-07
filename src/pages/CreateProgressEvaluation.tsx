@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Save, Star, Search, X, Check, Building2 } from "lucide-react";
+import { ArrowLeft, Save, Star, Search, X, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,11 +14,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
-
-interface Room {
-  id: string;
-  name: string;
-}
 
 interface Student {
   id: string;
@@ -129,16 +124,11 @@ export default function CreateProgressEvaluation() {
   const [periodEndDate, setPeriodEndDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [description, setDescription] = useState("");
   
-  // Room selection
-  const [rooms, setRooms] = useState<Room[]>([]);
-  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
-  const [loadingRooms, setLoadingRooms] = useState(true);
-  
   // Student selection
   const [students, setStudents] = useState<Student[]>([]);
   const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
   const [studentSearch, setStudentSearch] = useState("");
-  const [loadingStudents, setLoadingStudents] = useState(false);
+  const [loadingStudents, setLoadingStudents] = useState(true);
   
   const [evaluations, setEvaluations] = useState<EvaluationState>(() => {
     const initial: EvaluationState = {};
@@ -159,42 +149,13 @@ export default function CreateProgressEvaluation() {
     return initial;
   });
 
-  // Fetch rooms on mount
-  useEffect(() => {
-    const fetchRooms = async () => {
-      setLoadingRooms(true);
-      const { data, error } = await supabase
-        .from("rooms")
-        .select("id, name")
-        .order("name");
-
-      if (error) {
-        toast.error("Failed to load rooms");
-        console.error(error);
-      } else {
-        setRooms(data || []);
-      }
-      setLoadingRooms(false);
-    };
-
-    fetchRooms();
-  }, []);
-
-  // Fetch students when room is selected
   useEffect(() => {
     const fetchStudents = async () => {
-      if (!selectedRoomId) {
-        setStudents([]);
-        setSelectedStudentIds(new Set());
-        return;
-      }
-
       setLoadingStudents(true);
       const { data, error } = await supabase
         .from("students")
         .select("id, student_name, preferred_name, photo_url, room_id, room:rooms(name)")
         .eq("status", "active")
-        .eq("room_id", selectedRoomId)
         .order("student_name");
 
       if (error) {
@@ -207,16 +168,7 @@ export default function CreateProgressEvaluation() {
     };
 
     fetchStudents();
-  }, [selectedRoomId]);
-
-  const handleRoomSelect = (roomId: string) => {
-    if (selectedRoomId === roomId) {
-      setSelectedRoomId(null);
-    } else {
-      setSelectedRoomId(roomId);
-      setSelectedStudentIds(new Set());
-    }
-  };
+  }, []);
 
   const handleRatingChange = (tableName: string, subAspectKey: string, rating: number) => {
     setEvaluations((prev) => ({
@@ -259,7 +211,8 @@ export default function CreateProgressEvaluation() {
     const searchLower = studentSearch.toLowerCase();
     return (
       student.student_name.toLowerCase().includes(searchLower) ||
-      student.preferred_name?.toLowerCase().includes(searchLower)
+      student.preferred_name?.toLowerCase().includes(searchLower) ||
+      student.room?.name?.toLowerCase().includes(searchLower)
     );
   });
 
@@ -277,11 +230,6 @@ export default function CreateProgressEvaluation() {
 
     if (new Date(periodEndDate) < new Date(periodStartDate)) {
       toast.error("End date must be after start date");
-      return;
-    }
-
-    if (!selectedRoomId) {
-      toast.error("Please select a room");
       return;
     }
 
@@ -490,146 +438,106 @@ export default function CreateProgressEvaluation() {
           </CardContent>
         </Card>
 
-        {/* Room Selection Section */}
+        {/* Student Selection Section */}
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base md:text-lg">Select Room *</CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base md:text-lg">Select Students *</CardTitle>
+              <Badge variant="outline">
+                {selectedStudentIds.size} selected
+              </Badge>
+            </div>
           </CardHeader>
-          <CardContent>
-            {loadingRooms ? (
-              <div className="text-center py-4 text-muted-foreground">Loading rooms...</div>
-            ) : rooms.length === 0 ? (
-              <div className="text-center py-4 text-muted-foreground">No rooms found</div>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {rooms.map((room) => {
-                  const isSelected = selectedRoomId === room.id;
-                  return (
-                    <div
-                      key={room.id}
-                      className={cn(
-                        "flex items-center gap-3 p-4 rounded-lg cursor-pointer transition-all border-2",
-                        isSelected 
-                          ? "bg-primary/10 border-primary shadow-sm" 
-                          : "border-transparent bg-muted/50 hover:bg-muted hover:border-muted-foreground/20"
-                      )}
-                      onClick={() => handleRoomSelect(room.id)}
-                    >
-                      <Building2 className={cn("h-5 w-5", isSelected ? "text-primary" : "text-muted-foreground")} />
-                      <span className={cn("font-medium text-sm", isSelected && "text-primary")}>
-                        {room.name}
-                      </span>
-                    </div>
-                  );
-                })}
+          <CardContent className="space-y-4">
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search students by name or room..."
+                  value={studentSearch}
+                  onChange={(e) => setStudentSearch(e.target.value)}
+                  className="pl-9"
+                />
+                {studentSearch && (
+                  <button
+                    onClick={() => setStudentSearch("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2"
+                  >
+                    <X className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+                  </button>
+                )}
               </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={selectAllStudents}
+                disabled={filteredStudents.length === 0}
+              >
+                Select All
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={deselectAllStudents}
+                disabled={selectedStudentIds.size === 0}
+              >
+                Clear
+              </Button>
+            </div>
+
+            {loadingStudents ? (
+              <div className="text-center py-4 text-muted-foreground">Loading students...</div>
+            ) : filteredStudents.length === 0 ? (
+              <div className="text-center py-4 text-muted-foreground">No students found</div>
+            ) : (
+              <ScrollArea className="h-[300px] border rounded-lg">
+                <div className="p-2 space-y-1">
+                  {filteredStudents.map((student) => {
+                    const isSelected = selectedStudentIds.has(student.id);
+                    return (
+                      <div
+                        key={student.id}
+                        className={cn(
+                          "flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors",
+                          isSelected ? "bg-primary/10 border border-primary/20" : "hover:bg-muted/50"
+                        )}
+                        onClick={() => toggleStudent(student.id)}
+                      >
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={() => toggleStudent(student.id)}
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                        {student.photo_url ? (
+                          <img
+                            src={student.photo_url}
+                            alt={student.student_name}
+                            className="h-8 w-8 rounded-full object-cover"
+                          />
+                        ) : (
+                          <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-sm font-medium">
+                            {student.student_name.charAt(0)}
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-sm">
+                            {student.preferred_name || student.student_name}
+                          </p>
+                          {student.room?.name && (
+                            <p className="text-xs text-muted-foreground">{student.room.name}</p>
+                          )}
+                        </div>
+                        {isSelected && (
+                          <Check className="h-4 w-4 text-primary" />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </ScrollArea>
             )}
           </CardContent>
         </Card>
-
-        {/* Student Selection Section - Only show when room is selected */}
-        {selectedRoomId && (
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-base md:text-lg">
-                  Select Students from {rooms.find(r => r.id === selectedRoomId)?.name} *
-                </CardTitle>
-                <Badge variant="outline">
-                  {selectedStudentIds.size} selected
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Search students by name..."
-                    value={studentSearch}
-                    onChange={(e) => setStudentSearch(e.target.value)}
-                    className="pl-9"
-                  />
-                  {studentSearch && (
-                    <button
-                      onClick={() => setStudentSearch("")}
-                      className="absolute right-3 top-1/2 -translate-y-1/2"
-                    >
-                      <X className="h-4 w-4 text-muted-foreground hover:text-foreground" />
-                    </button>
-                  )}
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={selectAllStudents}
-                  disabled={filteredStudents.length === 0}
-                >
-                  Select All
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={deselectAllStudents}
-                  disabled={selectedStudentIds.size === 0}
-                >
-                  Clear
-                </Button>
-              </div>
-
-              {loadingStudents ? (
-                <div className="text-center py-4 text-muted-foreground">Loading students...</div>
-              ) : filteredStudents.length === 0 ? (
-                <div className="text-center py-4 text-muted-foreground">
-                  No students registered in this room
-                </div>
-              ) : (
-                <ScrollArea className="h-[300px] border rounded-lg">
-                  <div className="p-2 space-y-1">
-                    {filteredStudents.map((student) => {
-                      const isSelected = selectedStudentIds.has(student.id);
-                      return (
-                        <div
-                          key={student.id}
-                          className={cn(
-                            "flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors",
-                            isSelected ? "bg-primary/10 border border-primary/20" : "hover:bg-muted/50"
-                          )}
-                          onClick={() => toggleStudent(student.id)}
-                        >
-                          <Checkbox
-                            checked={isSelected}
-                            onCheckedChange={() => toggleStudent(student.id)}
-                            onClick={(e) => e.stopPropagation()}
-                          />
-                          {student.photo_url ? (
-                            <img
-                              src={student.photo_url}
-                              alt={student.student_name}
-                              className="h-8 w-8 rounded-full object-cover"
-                            />
-                          ) : (
-                            <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-sm font-medium">
-                              {student.student_name.charAt(0)}
-                            </div>
-                          )}
-                          <div className="flex-1 min-w-0">
-                            <p className="font-medium text-sm">
-                              {student.preferred_name || student.student_name}
-                            </p>
-                          </div>
-                          {isSelected && (
-                            <Check className="h-4 w-4 text-primary" />
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </ScrollArea>
-              )}
-            </CardContent>
-          </Card>
-        )}
 
         {/* Rating Legend */}
         <Card className="bg-muted/30">
