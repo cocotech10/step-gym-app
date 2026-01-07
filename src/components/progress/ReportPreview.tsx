@@ -309,7 +309,7 @@ export function ReportPreview({
                       <TableHead>Metric</TableHead>
                       <TableHead>First</TableHead>
                       <TableHead>Latest</TableHead>
-                      <TableHead>Progress</TableHead>
+                      <TableHead>Result</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
