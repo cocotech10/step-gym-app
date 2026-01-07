@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, BookOpen, Search } from "lucide-react";
+import { Plus, BookOpen, Search, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -13,9 +13,20 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
+import { toast } from "sonner";
 
 interface Lesson {
   id: string;
@@ -31,6 +42,8 @@ export default function Lessons() {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [lessonToDelete, setLessonToDelete] = useState<Lesson | null>(null);
 
   const fetchLessons = async () => {
     setLoading(true);
@@ -51,6 +64,23 @@ export default function Lessons() {
     lesson.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     lesson.code.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const handleDelete = async () => {
+    if (!lessonToDelete) return;
+    
+    // First delete related lesson_activities
+    await supabase.from("lesson_activities").delete().eq("lesson_id", lessonToDelete.id);
+    
+    const { error } = await supabase.from("lessons").delete().eq("id", lessonToDelete.id);
+    if (error) {
+      toast.error("Failed to delete lesson");
+    } else {
+      toast.success("Lesson deleted");
+      setDeleteDialogOpen(false);
+      setLessonToDelete(null);
+      fetchLessons();
+    }
+  };
 
   return (
     <DashboardLayout>
@@ -96,6 +126,7 @@ export default function Lessons() {
                     <TableHead>Code</TableHead>
                     <TableHead>Period</TableHead>
                     <TableHead>Created</TableHead>
+                    <TableHead className="w-[100px]">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -115,6 +146,31 @@ export default function Lessons() {
                       <TableCell className="text-muted-foreground">
                         {format(new Date(lesson.created_at), "dd MMM yyyy")}
                       </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/lessons/${lesson.id}`);
+                            }}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setLessonToDelete(lesson);
+                              setDeleteDialogOpen(true);
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -122,6 +178,24 @@ export default function Lessons() {
             </CardContent>
           </Card>
         )}
+
+        {/* Delete Confirmation Dialog */}
+        <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete Lesson</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to delete "{lessonToDelete?.name}"? This will also remove all associated activities. This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </DashboardLayout>
   );
