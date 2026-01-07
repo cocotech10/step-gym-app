@@ -194,27 +194,39 @@ export async function generateProgressReportPDF(data: ReportData) {
       return weight / (heightM * heightM);
     };
     
+    const getBMICategory = (bmi: number | null): string => {
+      if (bmi === null) return "N/A";
+      if (bmi < 18.5) return "Underweight";
+      if (bmi < 25) return "Normal weight";
+      if (bmi < 30) return "Overweight";
+      return "Obese";
+    };
+    
     const firstBMI = calculateBMI(first.height_cm, first.weight_kg);
     const latestBMI = calculateBMI(latest.height_cm, latest.weight_kg);
+    const latestBMICategory = getBMICategory(latestBMI);
     
     const growthData = [
       { 
         metric: "Height", 
         first: first.height_cm ? `${first.height_cm} cm` : "N/A",
         latest: latest.height_cm ? `${latest.height_cm} cm` : "N/A",
-        progress: calculateProgress(first.height_cm, latest.height_cm)
+        progress: calculateProgress(first.height_cm, latest.height_cm),
+        isBMI: false
       },
       { 
         metric: "Weight", 
         first: first.weight_kg ? `${first.weight_kg} kg` : "N/A",
         latest: latest.weight_kg ? `${latest.weight_kg} kg` : "N/A",
-        progress: calculateProgress(first.weight_kg, latest.weight_kg)
+        progress: calculateProgress(first.weight_kg, latest.weight_kg),
+        isBMI: false
       },
       { 
         metric: "BMI", 
         first: firstBMI ? firstBMI.toFixed(1) : "N/A",
         latest: latestBMI ? latestBMI.toFixed(1) : "N/A",
-        progress: calculateProgress(firstBMI, latestBMI)
+        progress: latestBMICategory,
+        isBMI: true
       },
     ];
     
@@ -246,13 +258,24 @@ export async function generateProgressReportPDF(data: ReportData) {
       pdf.text(row.first, margin + colW + 5, y + 5.5);
       pdf.text(row.latest, margin + colW * 2 + 5, y + 5.5);
       
-      // Color the progress based on positive/negative
-      const isPositive = row.progress.startsWith("+");
-      const isNegative = row.progress.startsWith("-");
-      if (isPositive) {
-        pdf.setTextColor(34, 139, 34); // Green
-      } else if (isNegative) {
-        pdf.setTextColor(220, 53, 69); // Red
+      // Color the progress based on positive/negative or BMI category
+      if (row.isBMI) {
+        // For BMI, color based on category
+        if (row.progress === "Normal weight") {
+          pdf.setTextColor(34, 139, 34); // Green
+        } else if (row.progress === "Underweight") {
+          pdf.setTextColor(100, 100, 100); // Gray
+        } else {
+          pdf.setTextColor(220, 53, 69); // Red for Overweight/Obese
+        }
+      } else {
+        const isPositive = row.progress.startsWith("+");
+        const isNegative = row.progress.startsWith("-");
+        if (isPositive) {
+          pdf.setTextColor(34, 139, 34); // Green
+        } else if (isNegative) {
+          pdf.setTextColor(220, 53, 69); // Red
+        }
       }
       pdf.text(row.progress, margin + colW * 3 + 5, y + 5.5);
       pdf.setTextColor(0, 0, 0); // Reset to black
