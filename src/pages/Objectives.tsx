@@ -5,7 +5,6 @@ import { Plus, Target, Trash2, Edit, ChevronDown, Search } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -25,18 +24,12 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 
-interface Domain {
-  id: string;
-  name: string;
-}
-
 interface Objective {
   id: string;
   title: string | null;
   exercise_raw: string;
   exercise_enhanced: string | null;
   created_at: string;
-  domains: Domain[];
 }
 
 const Objectives = () => {
@@ -47,27 +40,13 @@ const Objectives = () => {
   const { data: objectives, isLoading, refetch } = useQuery({
     queryKey: ["objectives"],
     queryFn: async () => {
-      const { data: objectivesData, error: objectivesError } = await supabase
+      const { data, error } = await supabase
         .from("objectives")
         .select("*")
         .order("created_at", { ascending: false });
 
-      if (objectivesError) throw objectivesError;
-
-      // Fetch domains for each objective
-      const objectivesWithDomains: Objective[] = await Promise.all(
-        (objectivesData || []).map(async (obj) => {
-          const { data: domainsData } = await supabase
-            .from("objective_domains")
-            .select("domain_id, domains(id, name)")
-            .eq("objective_id", obj.id);
-
-          const domains = (domainsData || []).map((d: any) => d.domains).filter(Boolean);
-          return { ...obj, domains };
-        })
-      );
-
-      return objectivesWithDomains;
+      if (error) throw error;
+      return data as Objective[];
     },
   });
 
@@ -76,11 +55,7 @@ const Objectives = () => {
     
     const query = searchQuery.toLowerCase();
     return objectives.filter((objective) => {
-      const titleMatch = objective.title?.toLowerCase().includes(query);
-      const domainMatch = objective.domains.some((domain) =>
-        domain.name.toLowerCase().includes(query)
-      );
-      return titleMatch || domainMatch;
+      return objective.title?.toLowerCase().includes(query);
     });
   }, [objectives, searchQuery]);
 
@@ -141,7 +116,7 @@ const Objectives = () => {
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search by title or domain..."
+            placeholder="Search by title..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-9"
@@ -175,15 +150,6 @@ const Objectives = () => {
                             {objective.title || "Untitled Objective"}
                           </CardTitle>
                         </div>
-                        {objective.domains.length > 0 && (
-                          <div className="flex flex-wrap gap-1 ml-7">
-                            {objective.domains.map((domain) => (
-                              <Badge key={domain.id} variant="secondary" className="text-xs">
-                                {domain.name}
-                              </Badge>
-                            ))}
-                          </div>
-                        )}
                       </div>
                       <div className="flex gap-1 shrink-0">
                         <Button

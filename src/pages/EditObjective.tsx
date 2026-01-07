@@ -1,37 +1,20 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Sparkles, X, Plus, Loader2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, Sparkles, Loader2 } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-
-interface Domain {
-  id: string;
-  name: string;
-}
 
 const EditObjective = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
   const [exercise, setExercise] = useState("");
-  const [selectedDomains, setSelectedDomains] = useState<Domain[]>([]);
-  const [newDomain, setNewDomain] = useState("");
   const [isEnhancing, setIsEnhancing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -49,82 +32,12 @@ const EditObjective = () => {
     enabled: !!id,
   });
 
-  const { data: objectiveDomains } = useQuery({
-    queryKey: ["objective-domains", id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("objective_domains")
-        .select("domain_id, domains(id, name)")
-        .eq("objective_id", id);
-      if (error) throw error;
-      return (data || []).map((d: any) => d.domains).filter(Boolean) as Domain[];
-    },
-    enabled: !!id,
-  });
-
-  const { data: domains = [] } = useQuery({
-    queryKey: ["domains"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("domains")
-        .select("*")
-        .order("name");
-      if (error) throw error;
-      return data as Domain[];
-    },
-  });
-
   useEffect(() => {
     if (objective) {
       setTitle(objective.title || "");
       setExercise(objective.exercise_enhanced || objective.exercise_raw);
     }
   }, [objective]);
-
-  useEffect(() => {
-    if (objectiveDomains) {
-      setSelectedDomains(objectiveDomains);
-    }
-  }, [objectiveDomains]);
-
-  const createDomainMutation = useMutation({
-    mutationFn: async (name: string) => {
-      const { data, error } = await supabase
-        .from("domains")
-        .insert({ name })
-        .select()
-        .single();
-      if (error) throw error;
-      return data as Domain;
-    },
-    onSuccess: (newDomain) => {
-      queryClient.invalidateQueries({ queryKey: ["domains"] });
-      setSelectedDomains((prev) => [...prev, newDomain]);
-      setNewDomain("");
-      toast.success("Domain created");
-    },
-    onError: () => {
-      toast.error("Failed to create domain");
-    },
-  });
-
-  const handleSelectDomain = (domainId: string) => {
-    if (domainId === "new") return;
-    const domain = domains.find((d) => d.id === domainId);
-    if (domain && !selectedDomains.find((d) => d.id === domain.id)) {
-      setSelectedDomains((prev) => [...prev, domain]);
-    }
-  };
-
-  const handleRemoveDomain = (domainId: string) => {
-    setSelectedDomains((prev) => prev.filter((d) => d.id !== domainId));
-  };
-
-  const handleCreateDomain = () => {
-    if (newDomain.trim()) {
-      createDomainMutation.mutate(newDomain.trim());
-    }
-  };
 
   const handleEnhance = async () => {
     if (!exercise.trim()) {
@@ -164,7 +77,6 @@ const EditObjective = () => {
 
     setIsSaving(true);
     try {
-      // Update the objective
       const { error: objectiveError } = await supabase
         .from("objectives")
         .update({
@@ -175,23 +87,6 @@ const EditObjective = () => {
 
       if (objectiveError) throw objectiveError;
 
-      // Delete existing domain links
-      await supabase.from("objective_domains").delete().eq("objective_id", id);
-
-      // Create new domain links
-      if (selectedDomains.length > 0) {
-        const domainLinks = selectedDomains.map((domain) => ({
-          objective_id: id,
-          domain_id: domain.id,
-        }));
-
-        const { error: linkError } = await supabase
-          .from("objective_domains")
-          .insert(domainLinks);
-
-        if (linkError) throw linkError;
-      }
-
       toast.success("Objective updated successfully");
       navigate("/objectives");
     } catch (error) {
@@ -201,10 +96,6 @@ const EditObjective = () => {
       setIsSaving(false);
     }
   };
-
-  const availableDomains = domains.filter(
-    (d) => !selectedDomains.find((sd) => sd.id === d.id)
-  );
 
   if (loadingObjective) {
     return (
@@ -243,73 +134,6 @@ const EditObjective = () => {
                 onChange={(e) => setTitle(e.target.value)}
                 className="text-lg"
               />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Domain Tags</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label>Select existing domain</Label>
-                  <Select onValueChange={handleSelectDomain}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Choose a domain..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {availableDomains.map((domain) => (
-                        <SelectItem key={domain.id} value={domain.id}>
-                          {domain.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Or create new domain</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      placeholder="Enter new domain name..."
-                      value={newDomain}
-                      onChange={(e) => setNewDomain(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && handleCreateDomain()}
-                    />
-                    <Button
-                      variant="outline"
-                      onClick={handleCreateDomain}
-                      disabled={!newDomain.trim() || createDomainMutation.isPending}
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-
-              {selectedDomains.length > 0 && (
-                <div className="space-y-2">
-                  <Label>Selected domains</Label>
-                  <div className="flex flex-wrap gap-2">
-                    {selectedDomains.map((domain) => (
-                      <Badge
-                        key={domain.id}
-                        variant="secondary"
-                        className="flex items-center gap-1"
-                      >
-                        {domain.name}
-                        <button
-                          onClick={() => handleRemoveDomain(domain.id)}
-                          className="ml-1 hover:text-destructive"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              )}
             </CardContent>
           </Card>
 
