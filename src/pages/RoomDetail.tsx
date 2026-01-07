@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, ChevronLeft, ChevronRight, Users, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Plus, ChevronLeft, ChevronRight, Users, Pencil, Trash2, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -29,6 +29,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { Room } from "@/types/database";
@@ -361,36 +366,70 @@ export default function RoomDetail() {
                     </div>
                     <div className="space-y-1">
                       {dayLessons.slice(0, 3).map((roomLesson) => (
-                        <div
-                          key={roomLesson.id}
-                          className="text-xs bg-primary/10 text-primary rounded px-1 py-0.5 truncate flex items-center justify-between group"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <span className="truncate">
-                            <span className="font-medium">{roomLesson.start_time.slice(0, 5)}</span>{" "}
-                            {roomLesson.lesson?.code || roomLesson.title}
-                          </span>
-                          <div className="hidden group-hover:flex items-center gap-0.5 ml-1">
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openEditDialog(roomLesson);
-                              }}
-                              className="p-0.5 hover:bg-primary/20 rounded"
+                        <Popover key={roomLesson.id}>
+                          <PopoverTrigger asChild>
+                            <div
+                              className="text-xs bg-primary/10 text-primary rounded px-1 py-0.5 truncate cursor-pointer hover:bg-primary/20 transition-colors"
+                              onClick={(e) => e.stopPropagation()}
                             >
-                              <Pencil className="h-3 w-3" />
-                            </button>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openDeleteDialog(roomLesson);
-                              }}
-                              className="p-0.5 hover:bg-destructive/20 text-destructive rounded"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </button>
-                          </div>
-                        </div>
+                              <span className="font-medium">{roomLesson.start_time.slice(0, 5)}</span>{" "}
+                              {roomLesson.lesson?.code || roomLesson.title}
+                            </div>
+                          </PopoverTrigger>
+                          <PopoverContent 
+                            className="w-64 p-3" 
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="space-y-3">
+                              <div>
+                                <h4 className="font-semibold text-sm">
+                                  {roomLesson.lesson?.name || roomLesson.title}
+                                </h4>
+                                {roomLesson.lesson?.code && (
+                                  <p className="text-xs text-muted-foreground">
+                                    Code: {roomLesson.lesson.code}
+                                  </p>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                <Clock className="h-3 w-3" />
+                                <span>
+                                  {roomLesson.start_time.slice(0, 5)} - {roomLesson.end_time.slice(0, 5)}
+                                </span>
+                              </div>
+                              {roomLesson.staff && (
+                                <div className="text-xs">
+                                  <span className="text-muted-foreground">Teacher: </span>
+                                  <span>{roomLesson.staff.name}</span>
+                                </div>
+                              )}
+                              <div className="flex items-center gap-2 pt-2 border-t">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="flex-1"
+                                  onClick={() => {
+                                    openEditDialog(roomLesson);
+                                  }}
+                                >
+                                  <Pencil className="h-3 w-3 mr-1" />
+                                  Edit
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="flex-1 text-destructive hover:text-destructive"
+                                  onClick={() => {
+                                    openDeleteDialog(roomLesson);
+                                  }}
+                                >
+                                  <Trash2 className="h-3 w-3 mr-1" />
+                                  Remove
+                                </Button>
+                              </div>
+                            </div>
+                          </PopoverContent>
+                        </Popover>
                       ))}
                       {dayLessons.length > 3 && (
                         <div className="text-xs text-muted-foreground">
