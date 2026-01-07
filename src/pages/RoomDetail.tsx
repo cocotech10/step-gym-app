@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, ChevronLeft, ChevronRight, Users } from "lucide-react";
+import { ArrowLeft, Plus, ChevronLeft, ChevronRight, Users, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -9,6 +9,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Select,
   SelectContent,
@@ -62,6 +72,9 @@ export default function RoomDetail() {
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedStaffFilter, setSelectedStaffFilter] = useState<string>("all");
+  const [editingLesson, setEditingLesson] = useState<RoomLesson | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [lessonToDelete, setLessonToDelete] = useState<RoomLesson | null>(null);
   const [formData, setFormData] = useState({
     lesson_id: "",
     lesson_date: "",
@@ -118,6 +131,7 @@ export default function RoomDetail() {
 
   const openAddDialog = (date: Date) => {
     setSelectedDate(date);
+    setEditingLesson(null);
     setFormData({
       lesson_id: "",
       lesson_date: format(date, "yyyy-MM-dd"),
@@ -126,6 +140,24 @@ export default function RoomDetail() {
       staff_id: ""
     });
     setDialogOpen(true);
+  };
+
+  const openEditDialog = (roomLesson: RoomLesson) => {
+    setEditingLesson(roomLesson);
+    setSelectedDate(new Date(roomLesson.lesson_date));
+    setFormData({
+      lesson_id: roomLesson.lesson_id || "",
+      lesson_date: roomLesson.lesson_date,
+      start_time: roomLesson.start_time.slice(0, 5),
+      end_time: roomLesson.end_time.slice(0, 5),
+      staff_id: roomLesson.staff_id || ""
+    });
+    setDialogOpen(true);
+  };
+
+  const openDeleteDialog = (roomLesson: RoomLesson) => {
+    setLessonToDelete(roomLesson);
+    setDeleteDialogOpen(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -138,32 +170,59 @@ export default function RoomDetail() {
 
     const selectedLesson = availableLessons.find(l => l.id === formData.lesson_id);
     
-    const { error } = await supabase.from("room_lessons").insert({
-      room_id: id,
-      lesson_id: formData.lesson_id,
-      staff_id: formData.staff_id || null,
-      title: selectedLesson?.name || null,
-      lesson_date: formData.lesson_date,
-      start_time: formData.start_time,
-      end_time: formData.end_time
-    });
+    if (editingLesson) {
+      // Update existing lesson
+      const { error } = await supabase.from("room_lessons").update({
+        lesson_id: formData.lesson_id,
+        staff_id: formData.staff_id || null,
+        title: selectedLesson?.name || null,
+        lesson_date: formData.lesson_date,
+        start_time: formData.start_time,
+        end_time: formData.end_time
+      }).eq("id", editingLesson.id);
 
-    if (error) {
-      toast.error("Failed to add lesson to schedule");
+      if (error) {
+        toast.error("Failed to update lesson");
+      } else {
+        toast.success("Lesson updated");
+        setDialogOpen(false);
+        setEditingLesson(null);
+        resetForm();
+        fetchData();
+      }
     } else {
-      toast.success("Lesson added to schedule");
-      setDialogOpen(false);
-      resetForm();
-      fetchData();
+      // Add new lesson
+      const { error } = await supabase.from("room_lessons").insert({
+        room_id: id,
+        lesson_id: formData.lesson_id,
+        staff_id: formData.staff_id || null,
+        title: selectedLesson?.name || null,
+        lesson_date: formData.lesson_date,
+        start_time: formData.start_time,
+        end_time: formData.end_time
+      });
+
+      if (error) {
+        toast.error("Failed to add lesson to schedule");
+      } else {
+        toast.success("Lesson added to schedule");
+        setDialogOpen(false);
+        resetForm();
+        fetchData();
+      }
     }
   };
 
-  const handleDeleteLesson = async (lessonId: string) => {
-    const { error } = await supabase.from("room_lessons").delete().eq("id", lessonId);
+  const handleDeleteLesson = async () => {
+    if (!lessonToDelete) return;
+    
+    const { error } = await supabase.from("room_lessons").delete().eq("id", lessonToDelete.id);
     if (error) {
       toast.error("Failed to delete lesson");
     } else {
       toast.success("Lesson deleted");
+      setDeleteDialogOpen(false);
+      setLessonToDelete(null);
       fetchData();
     }
   };
@@ -304,13 +363,33 @@ export default function RoomDetail() {
                       {dayLessons.slice(0, 3).map((roomLesson) => (
                         <div
                           key={roomLesson.id}
-                          className="text-xs bg-primary/10 text-primary rounded px-1 py-0.5 truncate"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                          }}
+                          className="text-xs bg-primary/10 text-primary rounded px-1 py-0.5 truncate flex items-center justify-between group"
+                          onClick={(e) => e.stopPropagation()}
                         >
-                          <span className="font-medium">{roomLesson.start_time.slice(0, 5)}</span>{" "}
-                          {roomLesson.lesson?.code || roomLesson.title}
+                          <span className="truncate">
+                            <span className="font-medium">{roomLesson.start_time.slice(0, 5)}</span>{" "}
+                            {roomLesson.lesson?.code || roomLesson.title}
+                          </span>
+                          <div className="hidden group-hover:flex items-center gap-0.5 ml-1">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openEditDialog(roomLesson);
+                              }}
+                              className="p-0.5 hover:bg-primary/20 rounded"
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openDeleteDialog(roomLesson);
+                              }}
+                              className="p-0.5 hover:bg-destructive/20 text-destructive rounded"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
                         </div>
                       ))}
                       {dayLessons.length > 3 && (
@@ -326,12 +405,15 @@ export default function RoomDetail() {
           </CardContent>
         </Card>
 
-        {/* Add Lesson Dialog */}
-        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        {/* Add/Edit Lesson Dialog */}
+        <Dialog open={dialogOpen} onOpenChange={(open) => {
+          setDialogOpen(open);
+          if (!open) setEditingLesson(null);
+        }}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>
-                Schedule Lesson - {selectedDate && format(selectedDate, "dd MMMM yyyy")}
+                {editingLesson ? "Edit Lesson" : "Schedule Lesson"} - {selectedDate && format(selectedDate, "dd MMMM yyyy")}
               </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -421,13 +503,40 @@ export default function RoomDetail() {
                   Cancel
                 </Button>
                 <Button type="submit" disabled={!formData.lesson_id}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add to Schedule
+                  {editingLesson ? (
+                    <>
+                      <Pencil className="h-4 w-4 mr-2" />
+                      Update
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add to Schedule
+                    </>
+                  )}
                 </Button>
               </div>
             </form>
           </DialogContent>
         </Dialog>
+
+        {/* Delete Confirmation Dialog */}
+        <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete Scheduled Lesson</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to remove "{lessonToDelete?.lesson?.name || lessonToDelete?.title}" from the schedule? This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDeleteLesson} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </DashboardLayout>
   );
