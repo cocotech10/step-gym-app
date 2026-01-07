@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { SubAspectsSelector } from "@/components/objectives/SubAspectsSelector";
@@ -295,71 +296,58 @@ const EditObjective = () => {
 
           <Card>
             <CardHeader>
-              <CardTitle>Deskripsi</CardTitle>
+              <CardTitle>Exercise Description</CardTitle>
             </CardHeader>
-            <CardContent>
-              <Textarea
-                placeholder="Deskripsi ringkas aktivitas latihan..."
-                value={sections.deskripsi}
-                onChange={(e) => updateSection("deskripsi", e.target.value)}
-                className="min-h-[100px]"
-              />
-            </CardContent>
-          </Card>
+            <CardContent className="space-y-6">
+              <div className="space-y-2">
+                <Label>Deskripsi</Label>
+                <Textarea
+                  placeholder="Deskripsi ringkas aktivitas latihan..."
+                  value={sections.deskripsi}
+                  onChange={(e) => updateSection("deskripsi", e.target.value)}
+                  className="min-h-[80px]"
+                />
+              </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>FMS Focus</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Textarea
-                placeholder="Fundamental Movement Skills focus (e.g., * Locomotor: Lateral Jumping.&#10;Stability: Dynamic Balance.)"
-                value={sections.fmsFocus}
-                onChange={(e) => updateSection("fmsFocus", e.target.value)}
-                className="min-h-[100px]"
-              />
-            </CardContent>
-          </Card>
+              <div className="space-y-2">
+                <Label>FMS Focus</Label>
+                <Textarea
+                  placeholder="Fundamental Movement Skills focus (e.g., * Locomotor: Lateral Jumping. Stability: Dynamic Balance.)"
+                  value={sections.fmsFocus}
+                  onChange={(e) => updateSection("fmsFocus", e.target.value)}
+                  className="min-h-[80px]"
+                />
+              </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>The "Why"</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Textarea
-                placeholder="Penjelasan manfaat fisik secara konkret..."
-                value={sections.theWhy}
-                onChange={(e) => updateSection("theWhy", e.target.value)}
-                className="min-h-[100px]"
-              />
-            </CardContent>
-          </Card>
+              <div className="space-y-2">
+                <Label>The "Why"</Label>
+                <Textarea
+                  placeholder="Penjelasan manfaat fisik secara konkret..."
+                  value={sections.theWhy}
+                  onChange={(e) => updateSection("theWhy", e.target.value)}
+                  className="min-h-[80px]"
+                />
+              </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Aspek Psikologis & Karakter (SEL Integration)</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Textarea
-                placeholder="Self-Awareness: ...&#10;Self-Management: ...&#10;Social Awareness: ...&#10;Relationship Skills: ..."
-                value={sections.selIntegration}
-                onChange={(e) => updateSection("selIntegration", e.target.value)}
-                className="min-h-[150px]"
-              />
-            </CardContent>
-          </Card>
+              <div className="space-y-2">
+                <Label>Aspek Psikologis & Karakter (SEL Integration)</Label>
+                <Textarea
+                  placeholder="Self-Awareness: ... Self-Management: ... Social Awareness: ... Relationship Skills: ..."
+                  value={sections.selIntegration}
+                  onChange={(e) => updateSection("selIntegration", e.target.value)}
+                  className="min-h-[100px]"
+                />
+              </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Aplikasi Kehidupan Nyata & Masa Depan</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Textarea
-                placeholder="Aplikasi praktis dan relevan dalam kehidupan sehari-hari..."
-                value={sections.realLifeApplication}
-                onChange={(e) => updateSection("realLifeApplication", e.target.value)}
-                className="min-h-[100px]"
-              />
+              <div className="space-y-2">
+                <Label>Aplikasi Kehidupan Nyata & Masa Depan</Label>
+                <Textarea
+                  placeholder="Aplikasi praktis dan relevan dalam kehidupan sehari-hari..."
+                  value={sections.realLifeApplication}
+                  onChange={(e) => updateSection("realLifeApplication", e.target.value)}
+                  className="min-h-[80px]"
+                />
+              </div>
             </CardContent>
           </Card>
         </div>
