@@ -244,7 +244,7 @@ export async function generateProgressReportPDF(data: ReportData) {
     pdf.text("Metric", margin + 5, y + 5.5);
     pdf.text("First", margin + colW + 5, y + 5.5);
     pdf.text("Latest", margin + colW * 2 + 5, y + 5.5);
-    pdf.text("Progress", margin + colW * 3 + 5, y + 5.5);
+    pdf.text("Result", margin + colW * 3 + 5, y + 5.5);
     y += 8;
     
     // Table rows
