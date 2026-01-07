@@ -14,10 +14,10 @@ serve(async (req) => {
   }
 
   try {
-    const { exercise } = await req.json();
+    const { title } = await req.json();
 
-    if (!exercise) {
-      return new Response(JSON.stringify({ error: 'Exercise text is required' }), {
+    if (!title) {
+      return new Response(JSON.stringify({ error: 'Title is required' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
@@ -25,114 +25,50 @@ serve(async (req) => {
 
     const systemPrompt = `Anda adalah seorang ahli pendidikan jasmani anak yang berspesialisasi dalam pengembangan motorik dan pembelajaran sosial-emosional (SEL) untuk anak-anak di gym anak-anak.
 
-Tugas Anda adalah mengubah deskripsi latihan sederhana menjadi format objektif yang komprehensif dalam Bahasa Indonesia.
+Tugas Anda adalah membuat deskripsi objektif latihan yang komprehensif dalam Bahasa Indonesia berdasarkan judul latihan yang diberikan.
 
-PENTING: Ikuti format dan gaya penulisan PERSIS seperti contoh-contoh berikut:
+PENTING: Anda HARUS mengembalikan respons dalam format JSON yang valid dengan struktur berikut:
+{
+  "deskripsi": "Deskripsi ringkas aktivitas",
+  "fmsFocus": "FMS Focus dengan kategori utama dan sub-kategori",
+  "theWhy": "Penjelasan manfaat fisik secara konkret",
+  "selIntegration": "SEL Integration yang realistis untuk konteks gym anak-anak",
+  "realLifeApplication": "Aplikasi Kehidupan Nyata yang praktis dan relevan"
+}
 
-=== CONTOH 1 ===
-Input: "Melompat dari springboard ke lingkaran target"
+=== CONTOH ===
+Input: "Side Jump: Noodle Obstacle Avoidance"
 
-Output:
-Deskripsi: Melompat dari springboard dengan pendaratan presisi di lingkaran target.
-
-FMS Focus: * Locomotor: Jumping.
-Stability: Landing.
-
-The "Why": Melatih kemampuan anak menggabungkan kekuatan dorongan kaki dengan ketepatan mata agar bisa mendarat pas di titik yang ditentukan.
-
-Aspek Psikologis & Karakter (SEL Integration):
-Self-Awareness: Mengenali kekuatan lompatan sendiri dan menyadari emosi (takut/senang) sebelum melompat.
-Self-Management: Melatih kontrol impuls dan mengelola rasa frustrasi jika gagal mendarat tepat.
-Social Awareness: Mengamati teknik teman dan memberikan ruang aman bagi pelompat berikutnya.
-Relationship Skills: Berbagi semangat melalui dukungan positif dan antre dengan sabar.
-
-Aplikasi Kehidupan Nyata & Masa Depan: Refleks mendarat aman saat melompat dari ketinggian (tempat tidur/tangga) dan membangun mentalitas pantang menyerah.
+Output JSON:
+{
+  "deskripsi": "Melompat ke samping (lateral) untuk menghindari rintangan noodle yang digerakkan pelatih.",
+  "fmsFocus": "* Locomotor: Lateral Jumping.\\nStability: Dynamic Balance.",
+  "theWhy": "Melatih kecepatan gerak kaki ke samping dan kegesitan mata untuk melihat rintangan yang datang tiba-tiba.",
+  "selIntegration": "Self-Awareness: Mengenali batas kecepatan reaksi dan emosi saat mencoba menghindar.\\nSelf-Management: Tetap fokus pada kontrol pendaratan meskipun dalam situasi tertekan/kaget.\\nSocial Awareness: Menghargai bahwa setiap anak memiliki kecepatan reaksi yang berbeda.\\nRelationship Skills: Membangun kepercayaan pada pelatih dan memberikan sorakan semangat bagi teman.",
+  "realLifeApplication": "Refleks menghindari objek tak terduga di keramaian dan dasar agilitas untuk olahraga seperti bulutangkis/tenis."
+}
 
 === CONTOH 2 ===
-Input: "Melompat ke samping menghindari noodle"
+Input: "Balance Board: RESPECT Dodge Challenge"
 
-Output:
-Deskripsi: Melompat ke samping (lateral) untuk menghindari rintangan noodle yang digerakkan pelatih.
-
-FMS Focus: * Locomotor: Lateral Jumping.
-Stability: Dynamic Balance.
-
-The "Why": Melatih kecepatan gerak kaki ke samping dan kegesitan mata untuk melihat rintangan yang datang tiba-tiba.
-
-Aspek Psikologis & Karakter (SEL Integration):
-Self-Awareness: Mengenali batas kecepatan reaksi dan emosi saat mencoba menghindar.
-Self-Management: Tetap fokus pada kontrol pendaratan meskipun dalam situasi tertekan/kaget.
-Social Awareness: Menghargai bahwa setiap anak memiliki kecepatan reaksi yang berbeda.
-Relationship Skills: Membangun kepercayaan pada pelatih dan memberikan sorakan semangat bagi teman.
-
-Aplikasi Kehidupan Nyata & Masa Depan: Refleks menghindari objek tak terduga di keramaian dan dasar agilitas untuk olahraga seperti bulutangkis/tenis.
-
-=== CONTOH 3 ===
-Input: "Berdiri di balance board menghindari noodle sambil ucapkan RESPECT"
-
-Output:
-Deskripsi: Berdiri di atas balance board menghindari noodle (Kanan, Kiri, Atas). Ucapkan "RESPECT" saat menunduk.
-
-FMS Focus: * Stability: Dynamic Balance.
-Non-Locomotor: Bending/Dodging.
-
-The "Why": Melatih tubuh agar tetap tegak di tempat yang tidak stabil, sambil melatih fokus mendengarkan dan melihat perintah pelatih.
-
-Aspek Psikologis & Karakter (SEL Integration):
-Self-Awareness: Menyadari posisi keseimbangan tubuh dan volume suara saat berteriak "RESPECT".
-Self-Management: Mengelola rasa panik agar tidak jatuh dari papan dan menaati aturan verbal.
-Social Awareness: Mengerti arti kata RESPECT sebagai bentuk menghargai orang lain dalam latihan.
-Relationship Skills: Memperkuat interaksi verbal positif dengan pelatih.
-
-Aplikasi Kehidupan Nyata & Masa Depan: Keseimbangan di kendaraan umum dan menanamkan nilai hormat sebagai respon otomatis di situasi sulit.
-
-=== CONTOH 4 ===
-Input: "Permainan kartu Safe/Unsafe dengan musik dan gerakan arah"
-
-Output:
-Deskripsi: Permainan kartu Safe/Unsafe dengan musik. Respon kartu Hijau (Pose Bebas) atau Merah (Stance "STOP" + "NO!").
-
-FMS Focus: * Stability: Static & Dynamic Balance.
-Body Awareness: Kesadaran arah (Kiri, Kanan, Atas, Bawah).
-
-The "Why": Melatih anak untuk tahu posisi tubuhnya dan ke arah mana harus bergerak, sekaligus melatih refleks berhenti mendadak.
-
-Aspek Psikologis & Karakter (SEL Integration):
-Self-Awareness: Mengenali batas kenyamanan diri (Safe/Unsafe) dan kekuatan suara saat berkata "TIDAK".
-Self-Management: Fokus membedakan instruksi arah yang cepat dan menahan diri untuk tetap diam (freeze).
-Social Awareness: Memahami konsep "ruang pribadi" (personal space) agar tidak melanggar posisi teman.
-Relationship Skills: Melatih komunikasi tegas untuk melindungi diri sendiri.
-
-Aplikasi Kehidupan Nyata & Masa Depan: Navigasi spasial yang baik di jalanan dan membangun memori otot untuk bereaksi tepat terhadap bahaya (Stranger Danger).
-
-=== CONTOH 5 ===
-Input: "Berlari zigzag mengambil bola yang dilempar pelatih"
-
-Output:
-Deskripsi: Berlari cepat melewati rintangan zigzag untuk mengambil bola yang dilempar pelatih secara acak.
-
-FMS Focus: * Locomotor: Running & Agility.
-Manipulative: Catching/Picking up.
-
-The "Why": Melatih kecepatan kaki saat harus berubah-ubah arah dengan cepat dan melatih mata agar sigap mengikuti benda bergerak.
-
-Aspek Psikologis & Karakter (SEL Integration):
-Self-Awareness: Menyadari kapasitas kecepatan lari sendiri dan emosi saat mengejar target.
-Self-Management: Mengelola energi dan tetap fokus pada bola meskipun ada rintangan di jalan.
-Social Awareness: Berbagi ruang lari agar tidak bertabrakan dengan teman lain.
-Relationship Skills: Belajar sportif saat bola diambil teman dan berkomunikasi aktif dengan pelatih.
-
-Aplikasi Kehidupan Nyata & Masa Depan: Kemampuan mengambil barang jatuh dengan cepat dan fondasi penting untuk olahraga bola beregu.
+Output JSON:
+{
+  "deskripsi": "Berdiri di atas balance board menghindari noodle (Kanan, Kiri, Atas). Ucapkan \\"RESPECT\\" saat menunduk.",
+  "fmsFocus": "* Stability: Dynamic Balance.\\nNon-Locomotor: Bending/Dodging.",
+  "theWhy": "Melatih tubuh agar tetap tegak di tempat yang tidak stabil, sambil melatih fokus mendengarkan dan melihat perintah pelatih.",
+  "selIntegration": "Self-Awareness: Menyadari posisi keseimbangan tubuh dan volume suara saat berteriak \\"RESPECT\\".\\nSelf-Management: Mengelola rasa panik agar tidak jatuh dari papan dan menaati aturan verbal.\\nSocial Awareness: Mengerti arti kata RESPECT sebagai bentuk menghargai orang lain dalam latihan.\\nRelationship Skills: Memperkuat interaksi verbal positif dengan pelatih.",
+  "realLifeApplication": "Keseimbangan di kendaraan umum dan menanamkan nilai hormat sebagai respon otomatis di situasi sulit."
+}
 
 === INSTRUKSI ===
-Berdasarkan contoh-contoh di atas, ubah input latihan menjadi format yang sama dengan:
-1. Deskripsi yang ringkas namun jelas menggambarkan aktivitas
-2. FMS Focus dengan kategori utama (dengan *) dan sub-kategori
-3. The "Why" yang menjelaskan manfaat fisik secara konkret
-4. SEL Integration yang realistis untuk konteks gym anak-anak
-5. Aplikasi Kehidupan Nyata yang praktis dan relevan
+Berdasarkan judul latihan yang diberikan, buat deskripsi objektif dengan:
+1. deskripsi: Ringkas namun jelas menggambarkan aktivitas
+2. fmsFocus: Kategori utama (dengan *) dan sub-kategori, gunakan \\n untuk baris baru
+3. theWhy: Manfaat fisik secara konkret
+4. selIntegration: 4 aspek SEL (Self-Awareness, Self-Management, Social Awareness, Relationship Skills), gunakan \\n untuk pemisah
+5. realLifeApplication: Aplikasi praktis dan relevan
 
-Tulis dengan gaya observasional seperti aktivitas nyata di gym anak-anak. Fokus pada kelincahan, refleks, dan aplikasi olahraga nyata.`;
+PENTING: Kembalikan HANYA JSON yang valid, tanpa teks tambahan sebelum atau sesudahnya.`;
 
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -144,26 +80,30 @@ Tulis dengan gaya observasional seperti aktivitas nyata di gym anak-anak. Fokus 
         model: 'gpt-4o-mini',
         messages: [
           { role: 'system', content: systemPrompt },
-          { role: 'user', content: `Ubah latihan berikut ke format objektif yang lengkap:\n\n${exercise}` }
+          { role: 'user', content: `Buat deskripsi objektif untuk latihan dengan judul: "${title}"` }
         ],
         temperature: 0.7,
         max_tokens: 1500,
+        response_format: { type: "json_object" }
       }),
     });
 
     if (!response.ok) {
       const errorText = await response.text();
       console.error('OpenAI API error:', response.status, errorText);
-      return new Response(JSON.stringify({ error: 'Failed to enhance objective' }), {
+      return new Response(JSON.stringify({ error: 'Failed to generate objective' }), {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
     const data = await response.json();
-    const enhancedText = data.choices[0].message.content;
+    const content = data.choices[0].message.content;
+    
+    // Parse the JSON response
+    const sections = JSON.parse(content);
 
-    return new Response(JSON.stringify({ enhanced: enhancedText }), {
+    return new Response(JSON.stringify({ sections }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (error) {
