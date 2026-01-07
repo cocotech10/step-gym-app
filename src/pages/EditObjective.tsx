@@ -252,6 +252,18 @@ const EditObjective = () => {
         <div className="space-y-6">
           <Card>
             <CardHeader>
+              <CardTitle>Sub-Aspects</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <SubAspectsSelector
+                selectedSubAspects={selectedSubAspects}
+                onSelectionChange={setSelectedSubAspects}
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
               <CardTitle>Objective Title</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -278,18 +290,6 @@ const EditObjective = () => {
                   </>
                 )}
               </Button>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Sub-Aspects</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <SubAspectsSelector
-                selectedSubAspects={selectedSubAspects}
-                onSelectionChange={setSelectedSubAspects}
-              />
             </CardContent>
           </Card>
 
