@@ -6,10 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-
+import { SubAspectsSelector } from "@/components/objectives/SubAspectsSelector";
+import { getCategoryForSubAspect } from "@/data/subAspects";
 interface ObjectiveSections {
   deskripsi: string;
   fmsFocus: string;
@@ -30,6 +30,7 @@ const CreateObjective = () => {
   });
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [selectedSubAspects, setSelectedSubAspects] = useState<string[]>([]);
 
   const handleGenerate = async () => {
     if (!title.trim()) {
@@ -101,15 +102,34 @@ const CreateObjective = () => {
     try {
       const exerciseText = combineExercise();
       
-      const { error: objectiveError } = await supabase
+      const { data: newObjective, error: objectiveError } = await supabase
         .from("objectives")
         .insert({
           title: title.trim(),
           exercise_raw: exerciseText,
           exercise_enhanced: exerciseText,
-        });
+        })
+        .select("id")
+        .single();
 
       if (objectiveError) throw objectiveError;
+
+      // Save sub-aspects if any selected
+      if (selectedSubAspects.length > 0 && newObjective) {
+        const subAspectsData = selectedSubAspects.map((subAspectKey) => ({
+          objective_id: newObjective.id,
+          category: getCategoryForSubAspect(subAspectKey) || "unknown",
+          sub_aspect_key: subAspectKey,
+        }));
+
+        const { error: subAspectsError } = await supabase
+          .from("objective_sub_aspects")
+          .insert(subAspectsData);
+
+        if (subAspectsError) {
+          console.error("Error saving sub-aspects:", subAspectsError);
+        }
+      }
 
       toast.success("Objective created successfully");
       navigate("/objectives");
@@ -169,6 +189,18 @@ const CreateObjective = () => {
                   </>
                 )}
               </Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Sub-Aspects</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <SubAspectsSelector
+                selectedSubAspects={selectedSubAspects}
+                onSelectionChange={setSelectedSubAspects}
+              />
             </CardContent>
           </Card>
 

@@ -398,6 +398,38 @@ export type Database = {
           },
         ]
       }
+      objective_sub_aspects: {
+        Row: {
+          category: string
+          created_at: string | null
+          id: string
+          objective_id: string
+          sub_aspect_key: string
+        }
+        Insert: {
+          category: string
+          created_at?: string | null
+          id?: string
+          objective_id: string
+          sub_aspect_key: string
+        }
+        Update: {
+          category?: string
+          created_at?: string | null
+          id?: string
+          objective_id?: string
+          sub_aspect_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "objective_sub_aspects_objective_id_fkey"
+            columns: ["objective_id"]
+            isOneToOne: false
+            referencedRelation: "objectives"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       objectives: {
         Row: {
           created_at: string

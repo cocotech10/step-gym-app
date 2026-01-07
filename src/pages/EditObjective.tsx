@@ -9,6 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { SubAspectsSelector } from "@/components/objectives/SubAspectsSelector";
+import { getCategoryForSubAspect } from "@/data/subAspects";
 
 interface ObjectiveSections {
   deskripsi: string;
@@ -63,6 +65,7 @@ const EditObjective = () => {
   });
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [selectedSubAspects, setSelectedSubAspects] = useState<string[]>([]);
 
   const { data: objective, isLoading: loadingObjective } = useQuery({
     queryKey: ["objective", id],
@@ -78,6 +81,19 @@ const EditObjective = () => {
     enabled: !!id,
   });
 
+  const { data: existingSubAspects } = useQuery({
+    queryKey: ["objective-sub-aspects", id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("objective_sub_aspects")
+        .select("sub_aspect_key")
+        .eq("objective_id", id);
+      if (error) throw error;
+      return data.map((item) => item.sub_aspect_key);
+    },
+    enabled: !!id,
+  });
+
   useEffect(() => {
     if (objective) {
       setTitle(objective.title || "");
@@ -85,6 +101,12 @@ const EditObjective = () => {
       setSections(parseExerciseToSections(exerciseText));
     }
   }, [objective]);
+
+  useEffect(() => {
+    if (existingSubAspects) {
+      setSelectedSubAspects(existingSubAspects);
+    }
+  }, [existingSubAspects]);
 
   const handleGenerate = async () => {
     if (!title.trim()) {
@@ -166,6 +188,28 @@ const EditObjective = () => {
 
       if (objectiveError) throw objectiveError;
 
+      // Delete existing sub-aspects and insert new ones
+      await supabase
+        .from("objective_sub_aspects")
+        .delete()
+        .eq("objective_id", id);
+
+      if (selectedSubAspects.length > 0) {
+        const subAspectsData = selectedSubAspects.map((subAspectKey) => ({
+          objective_id: id,
+          category: getCategoryForSubAspect(subAspectKey) || "unknown",
+          sub_aspect_key: subAspectKey,
+        }));
+
+        const { error: subAspectsError } = await supabase
+          .from("objective_sub_aspects")
+          .insert(subAspectsData);
+
+        if (subAspectsError) {
+          console.error("Error saving sub-aspects:", subAspectsError);
+        }
+      }
+
       toast.success("Objective updated successfully");
       navigate("/objectives");
     } catch (error) {
@@ -234,6 +278,18 @@ const EditObjective = () => {
                   </>
                 )}
               </Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Sub-Aspects</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <SubAspectsSelector
+                selectedSubAspects={selectedSubAspects}
+                onSelectionChange={setSelectedSubAspects}
+              />
             </CardContent>
           </Card>
 
