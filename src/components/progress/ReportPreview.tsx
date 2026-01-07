@@ -161,6 +161,14 @@ export function ReportPreview({
     return weight / (heightM * heightM);
   };
 
+  const getBMICategory = (bmi: number | null): string => {
+    if (bmi === null) return "N/A";
+    if (bmi < 18.5) return "Underweight";
+    if (bmi < 25) return "Normal weight";
+    if (bmi < 30) return "Overweight";
+    return "Obese";
+  };
+
   const getGrowthData = () => {
     if (allMeasurements.length < 2) return null;
     
@@ -182,25 +190,30 @@ export function ReportPreview({
     
     const firstBMI = calculateBMI(first.height_cm, first.weight_kg);
     const latestBMI = calculateBMI(latest.height_cm, latest.weight_kg);
+    const latestBMICategory = getBMICategory(latestBMI);
     
     return [
       { 
         metric: "Height", 
         first: first.height_cm ? `${first.height_cm} cm` : "N/A",
         latest: latest.height_cm ? `${latest.height_cm} cm` : "N/A",
-        progress: calculateProgress(first.height_cm, latest.height_cm)
+        progress: calculateProgress(first.height_cm, latest.height_cm),
+        isBMI: false
       },
       { 
         metric: "Weight", 
         first: first.weight_kg ? `${first.weight_kg} kg` : "N/A",
         latest: latest.weight_kg ? `${latest.weight_kg} kg` : "N/A",
-        progress: calculateProgress(first.weight_kg, latest.weight_kg)
+        progress: calculateProgress(first.weight_kg, latest.weight_kg),
+        isBMI: false
       },
       { 
         metric: "BMI", 
         first: firstBMI ? firstBMI.toFixed(1) : "N/A",
         latest: latestBMI ? latestBMI.toFixed(1) : "N/A",
-        progress: calculateProgress(firstBMI, latestBMI)
+        progress: null,
+        isBMI: true,
+        bmiCategory: latestBMICategory
       },
     ];
   };
@@ -306,7 +319,11 @@ export function ReportPreview({
                         <TableCell>{row.first}</TableCell>
                         <TableCell>{row.latest}</TableCell>
                         <TableCell>
-                          {row.progress ? (
+                          {row.isBMI ? (
+                            <Badge variant={row.bmiCategory === "Normal weight" ? "default" : row.bmiCategory === "Underweight" ? "secondary" : "destructive"}>
+                              {row.bmiCategory}
+                            </Badge>
+                          ) : row.progress ? (
                             <Badge className={row.progress.isPositive ? "bg-green-500" : "bg-red-500"}>
                               {row.progress.value}
                             </Badge>

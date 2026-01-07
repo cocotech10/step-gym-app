@@ -185,19 +185,17 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
     return ((latest - first) / first) * 100;
   };
 
-  const calculateBMIProgress = () => {
+  const getLatestBMICategory = () => {
     const sorted = [...measurements].sort((a, b) => 
       new Date(a.measurement_date).getTime() - new Date(b.measurement_date).getTime()
     );
-    const firstBMI = calculateBMI(sorted[0]?.height_cm, sorted[0]?.weight_kg);
     const latestBMI = calculateBMI(sorted[sorted.length - 1]?.height_cm, sorted[sorted.length - 1]?.weight_kg);
-    if (!firstBMI || !latestBMI || firstBMI === 0) return null;
-    return ((latestBMI - firstBMI) / firstBMI) * 100;
+    return getBMICategory(latestBMI);
   };
 
   const heightProgress = calculateProgress('height_cm');
   const weightProgress = calculateProgress('weight_kg');
-  const bmiProgress = calculateBMIProgress();
+  const latestBMICategory = getLatestBMICategory();
 
   const ProgressBadge = ({ value }: { value: number | null }) => {
     if (value === null) return null;
@@ -209,6 +207,17 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
         >
           {isPositive ? <TrendingUp className="w-3 h-3 mr-1" /> : <TrendingDown className="w-3 h-3 mr-1" />}
           {isPositive ? "+" : ""}{value.toFixed(1)}%
+        </Badge>
+      </div>
+    );
+  };
+
+  const BMICategoryBadge = ({ category }: { category: { label: string; variant: "default" | "secondary" | "destructive" | "outline" } }) => {
+    if (category.label === "-") return null;
+    return (
+      <div className="flex items-center justify-center gap-2 mt-2">
+        <Badge variant={category.variant} className="text-xs">
+          {category.label}
         </Badge>
       </div>
     );
@@ -311,7 +320,7 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
-                <ProgressBadge value={bmiProgress} />
+                <BMICategoryBadge category={latestBMICategory} />
               </div>
             </div>
           </CardContent>
