@@ -6,5 +6,8 @@ verify_jwt = false
 [functions.enhance-activity]
 verify_jwt = false
 
+[functions.generate-objective]
+verify_jwt = false
+
 [functions.create-staff-user]
 verify_jwt = false

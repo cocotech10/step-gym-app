@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, Sparkles } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,6 +22,7 @@ interface ObjectiveSections {
 
 const CreateObjective = () => {
   const navigate = useNavigate();
+  const [objectiveDescription, setObjectiveDescription] = useState("");
   const [title, setTitle] = useState("");
   const [sections, setSections] = useState<ObjectiveSections>({
     deskripsi: "",
@@ -31,6 +32,7 @@ const CreateObjective = () => {
     realLifeApplication: "",
   });
   const [isSaving, setIsSaving] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
   const [selectedSubAspects, setSelectedSubAspects] = useState<string[]>([]);
 
   const combineExercise = (): string => {
@@ -56,6 +58,40 @@ const CreateObjective = () => {
   };
 
   const hasContent = Object.values(sections).some(v => v.trim());
+
+  const handleGenerateWithAI = async () => {
+    if (!objectiveDescription.trim()) {
+      toast.error("Please enter an objective description first");
+      return;
+    }
+
+    setIsGenerating(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-objective", {
+        body: { description: objectiveDescription.trim() },
+      });
+
+      if (error) throw error;
+
+      if (data) {
+        setTitle(data.title || "");
+        setSelectedSubAspects(data.subAspects || []);
+        setSections({
+          deskripsi: data.deskripsi || "",
+          fmsFocus: data.fmsFocus || "",
+          theWhy: data.theWhy || "",
+          selIntegration: data.selIntegration || "",
+          realLifeApplication: data.realLifeApplication || "",
+        });
+        toast.success("Generated successfully! You can edit the results below.");
+      }
+    } catch (error) {
+      console.error("Error generating:", error);
+      toast.error("Failed to generate objective. Please try again.");
+    } finally {
+      setIsGenerating(false);
+    }
+  };
 
   const handleSave = async () => {
     if (!title.trim()) {
@@ -83,7 +119,6 @@ const CreateObjective = () => {
 
       if (objectiveError) throw objectiveError;
 
-      // Save sub-aspects if any selected
       if (selectedSubAspects.length > 0 && newObjective) {
         const subAspectsData = selectedSubAspects.map((subAspectKey) => ({
           objective_id: newObjective.id,
@@ -130,6 +165,37 @@ const CreateObjective = () => {
         </div>
 
         <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Objective Description</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Textarea
+                placeholder="Describe the exercise objective you want to create... (e.g., 'An exercise where children jump sideways over noodle obstacles to improve balance and coordination')"
+                value={objectiveDescription}
+                onChange={(e) => setObjectiveDescription(e.target.value)}
+                className="min-h-[100px]"
+              />
+              <Button
+                onClick={handleGenerateWithAI}
+                disabled={isGenerating || !objectiveDescription.trim()}
+                className="w-full sm:w-auto"
+              >
+                {isGenerating ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Generating...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="mr-2 h-4 w-4" />
+                    Generate with AI
+                  </>
+                )}
+              </Button>
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
               <CardTitle>Objective Title</CardTitle>
