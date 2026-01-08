@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Sparkles, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { SubAspectsSelector } from "@/components/objectives/SubAspectsSelector";
 import { getCategoryForSubAspect } from "@/data/subAspects";
+
 interface ObjectiveSections {
   deskripsi: string;
   fmsFocus: string;
@@ -29,41 +30,8 @@ const CreateObjective = () => {
     selIntegration: "",
     realLifeApplication: "",
   });
-  const [isGenerating, setIsGenerating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [selectedSubAspects, setSelectedSubAspects] = useState<string[]>([]);
-
-  const handleGenerate = async () => {
-    if (!title.trim()) {
-      toast.error("Please enter a title first");
-      return;
-    }
-
-    setIsGenerating(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("enhance-objective", {
-        body: { title: title.trim() },
-      });
-
-      if (error) throw error;
-
-      if (data.sections) {
-        setSections({
-          deskripsi: data.sections.deskripsi || "",
-          fmsFocus: data.sections.fmsFocus || "",
-          theWhy: data.sections.theWhy || "",
-          selIntegration: data.sections.selIntegration || "",
-          realLifeApplication: data.sections.realLifeApplication || "",
-        });
-        toast.success("Sections generated with AI");
-      }
-    } catch (error) {
-      console.error("Error generating:", error);
-      toast.error("Failed to generate sections");
-    } finally {
-      setIsGenerating(false);
-    }
-  };
 
   const combineExercise = (): string => {
     const parts: string[] = [];
@@ -166,30 +134,13 @@ const CreateObjective = () => {
             <CardHeader>
               <CardTitle>Objective Title</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent>
               <Input
                 placeholder="Enter objective title... (e.g., Side Jump: Noodle Obstacle Avoidance)"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 className="text-lg"
               />
-              <Button
-                variant="outline"
-                onClick={handleGenerate}
-                disabled={isGenerating || !title.trim()}
-              >
-                {isGenerating ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Generating...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="mr-2 h-4 w-4" />
-                    Generate with AI
-                  </>
-                )}
-              </Button>
             </CardContent>
           </Card>
 
