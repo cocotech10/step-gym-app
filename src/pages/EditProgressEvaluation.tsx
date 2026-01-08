@@ -13,7 +13,6 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { useAuth } from "@/contexts/AuthContext";
 
 interface Student {
   id: string;
@@ -125,15 +124,12 @@ function StarRating({
 export default function EditProgressEvaluation() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { staffInfo } = useAuth();
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");
   const [periodStartDate, setPeriodStartDate] = useState("");
   const [periodEndDate, setPeriodEndDate] = useState("");
   const [description, setDescription] = useState("");
-  
-  const isSuperAdmin = staffInfo?.role === "superadmin";
   
   // Student selection
   const [students, setStudents] = useState<Student[]>([]);
@@ -142,14 +138,6 @@ export default function EditProgressEvaluation() {
   const [evaluationStudents, setEvaluationStudents] = useState<EvaluationStudent[]>([]);
   const [studentSearch, setStudentSearch] = useState("");
   const [loadingStudents, setLoadingStudents] = useState(true);
-  
-  // Redirect non-superadmin users
-  useEffect(() => {
-    if (!loading && !isSuperAdmin) {
-      toast.error("Access denied. Only superadmin can edit evaluations.");
-      navigate("/progress");
-    }
-  }, [loading, isSuperAdmin, navigate]);
 
   // Evaluation ratings
   const [evaluations, setEvaluations] = useState<EvaluationState>(() => {
