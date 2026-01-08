@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
+import { useRoomSubAspects } from "@/hooks/useRoomSubAspects";
 
 // Define aspects matching the 4 database tables
 const ASPECTS_DATA = [
@@ -58,6 +59,7 @@ interface ProgressPeriod {
   period_start_date: string;
   period_end_date: string;
   description: string | null;
+  student_id?: string;
 }
 
 interface EvaluationState {
@@ -121,6 +123,14 @@ export function ViewEditProgressDialog({
 }: ViewProgressDialogProps) {
   const [loading, setLoading] = useState(true);
   const [evaluations, setEvaluations] = useState<EvaluationState>({});
+  const [studentRoomId, setStudentRoomId] = useState<string | null>(null);
+
+  // Fetch enabled sub-aspects based on room's lesson schedule
+  const { isSubAspectEnabled, hasAnySubAspects } = useRoomSubAspects({
+    roomId: studentRoomId,
+    periodStartDate: period?.period_start_date,
+    periodEndDate: period?.period_end_date,
+  });
 
   useEffect(() => {
     if (open && period) {
@@ -134,6 +144,24 @@ export function ViewEditProgressDialog({
     setLoading(true);
     
     try {
+      // Fetch student's room ID from the progress period
+      const { data: periodData } = await supabase
+        .from("student_progress_periods")
+        .select("student_id")
+        .eq("id", period.id)
+        .single();
+
+      if (periodData?.student_id) {
+        const { data: studentData } = await supabase
+          .from("students")
+          .select("room_id")
+          .eq("id", periodData.student_id)
+          .single();
+
+        if (studentData?.room_id) {
+          setStudentRoomId(studentData.room_id);
+        }
+      }
       // Initialize state
       const evalState: EvaluationState = {};
       ASPECTS_DATA.forEach((aspect) => {
@@ -269,12 +297,38 @@ export function ViewEditProgressDialog({
             {ASPECTS_DATA.map((aspectGroup) => {
               const evalData = evaluations[aspectGroup.tableName];
               
+              // Check if any sub-aspect in this group is enabled
+              const hasEnabledSubAspects = aspectGroup.subAspects.some((subAspect) =>
+                isSubAspectEnabled(aspectGroup.tableName, subAspect.key)
+              );
+              
               return (
                 <div key={aspectGroup.tableName} className="space-y-3">
                   <h3 className="font-semibold text-base border-b pb-2">{aspectGroup.aspect}</h3>
                   
                   {aspectGroup.subAspects.map((subAspect) => {
                     const rating = evalData?.ratings?.[subAspect.key] || 0;
+                    const isEnabled = isSubAspectEnabled(aspectGroup.tableName, subAspect.key);
+
+                    // Show empty/disabled state for non-enabled sub-aspects
+                    if (!isEnabled && studentRoomId && hasAnySubAspects) {
+                      return (
+                        <div
+                          key={subAspect.key}
+                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-muted/20 opacity-50"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium text-sm text-muted-foreground">{subAspect.name}</p>
+                            {subAspect.description && (
+                              <p className="text-xs text-muted-foreground/70 line-clamp-2">{subAspect.description}</p>
+                            )}
+                          </div>
+                          <div className="flex-shrink-0">
+                            <span className="text-xs text-muted-foreground italic">Not in lesson schedule</span>
+                          </div>
+                        </div>
+                      );
+                    }
 
                     return (
                       <div

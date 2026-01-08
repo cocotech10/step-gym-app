@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
+import { useRoomSubAspects, SUB_ASPECT_TO_RATING_KEY, CATEGORY_TO_TABLE } from "@/hooks/useRoomSubAspects";
 
 interface Room {
   id: string;
@@ -157,6 +158,13 @@ export default function CreateProgressEvaluation() {
       initial[aspect.tableName] = "";
     });
     return initial;
+  });
+
+  // Fetch enabled sub-aspects based on room's lesson schedule
+  const { isSubAspectEnabled, loading: loadingSubAspects, hasAnySubAspects } = useRoomSubAspects({
+    roomId: selectedRoomId,
+    periodStartDate,
+    periodEndDate,
   });
 
   // Fetch rooms on mount
@@ -643,53 +651,87 @@ export default function CreateProgressEvaluation() {
         </Card>
 
         {/* Aspects Evaluation */}
-        {ASPECTS_DATA.map((aspectGroup) => (
-          <Card key={aspectGroup.tableName}>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base md:text-lg">{aspectGroup.aspect}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {/* Sub-aspects */}
-              <div className="space-y-3">
-                {aspectGroup.subAspects.map((subAspect) => {
-                  const rating = evaluations[aspectGroup.tableName]?.[subAspect.key] || 0;
+        {loadingSubAspects && selectedRoomId ? (
+          <div className="text-center py-4 text-muted-foreground">Loading sub-aspects from lesson schedule...</div>
+        ) : (
+          ASPECTS_DATA.map((aspectGroup) => {
+            // Check if any sub-aspect in this group is enabled
+            const hasEnabledSubAspects = aspectGroup.subAspects.some((subAspect) =>
+              isSubAspectEnabled(aspectGroup.tableName, subAspect.key)
+            );
 
-                  return (
-                    <div
-                      key={subAspect.key}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-muted/50"
-                    >
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-sm md:text-base">{subAspect.name}</p>
-                        {subAspect.description && (
-                          <p className="text-xs md:text-sm text-muted-foreground line-clamp-2">{subAspect.description}</p>
-                        )}
-                      </div>
-                      <div className="flex-shrink-0">
-                        <StarRating
-                          rating={rating}
-                          onRatingChange={(newRating) => handleRatingChange(aspectGroup.tableName, subAspect.key, newRating)}
-                        />
-                      </div>
+            return (
+              <Card key={aspectGroup.tableName}>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base md:text-lg">{aspectGroup.aspect}</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {/* Sub-aspects */}
+                  <div className="space-y-3">
+                    {aspectGroup.subAspects.map((subAspect) => {
+                      const rating = evaluations[aspectGroup.tableName]?.[subAspect.key] || 0;
+                      const isEnabled = isSubAspectEnabled(aspectGroup.tableName, subAspect.key);
+
+                      // Show empty/disabled state for non-enabled sub-aspects
+                      if (!isEnabled && selectedRoomId && hasAnySubAspects) {
+                        return (
+                          <div
+                            key={subAspect.key}
+                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-muted/20 opacity-50"
+                          >
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium text-sm md:text-base text-muted-foreground">{subAspect.name}</p>
+                              {subAspect.description && (
+                                <p className="text-xs md:text-sm text-muted-foreground/70 line-clamp-2">{subAspect.description}</p>
+                              )}
+                            </div>
+                            <div className="flex-shrink-0">
+                              <span className="text-xs text-muted-foreground italic">Not in lesson schedule</span>
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div
+                          key={subAspect.key}
+                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-muted/50"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium text-sm md:text-base">{subAspect.name}</p>
+                            {subAspect.description && (
+                              <p className="text-xs md:text-sm text-muted-foreground line-clamp-2">{subAspect.description}</p>
+                            )}
+                          </div>
+                          <div className="flex-shrink-0">
+                            <StarRating
+                              rating={rating}
+                              onRatingChange={(newRating) => handleRatingChange(aspectGroup.tableName, subAspect.key, newRating)}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Aspect Note - only show if there are enabled sub-aspects */}
+                  {(!selectedRoomId || !hasAnySubAspects || hasEnabledSubAspects) && (
+                    <div className="pt-2 border-t">
+                      <Label className="text-sm text-muted-foreground">Notes for {aspectGroup.aspect}</Label>
+                      <Textarea
+                        placeholder={`Add notes about ${aspectGroup.aspect.toLowerCase()}...`}
+                        value={aspectNotes[aspectGroup.tableName]}
+                        onChange={(e) => handleAspectNoteChange(aspectGroup.tableName, e.target.value)}
+                        rows={2}
+                        className="mt-2 text-sm"
+                      />
                     </div>
-                  );
-                })}
-              </div>
-
-              {/* Aspect Note */}
-              <div className="pt-2 border-t">
-                <Label className="text-sm text-muted-foreground">Notes for {aspectGroup.aspect}</Label>
-                <Textarea
-                  placeholder={`Add notes about ${aspectGroup.aspect.toLowerCase()}...`}
-                  value={aspectNotes[aspectGroup.tableName]}
-                  onChange={(e) => handleAspectNoteChange(aspectGroup.tableName, e.target.value)}
-                  rows={2}
-                  className="mt-2 text-sm"
-                />
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })
+        )}
 
         {/* Save Button */}
         <div className="flex justify-end pb-4">
