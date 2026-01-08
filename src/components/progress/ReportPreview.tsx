@@ -109,6 +109,14 @@ function AspectTable({
   items: { label: string; rating: number }[];
   notes: string | null;
 }) {
+  // Filter out items with rating 0 (not evaluated)
+  const ratedItems = items.filter((item) => item.rating > 0);
+  
+  // Don't render the table if no items have ratings
+  if (ratedItems.length === 0) {
+    return null;
+  }
+
   return (
     <div className="space-y-3">
       <h4 className="font-semibold text-sm">{title}</h4>
@@ -120,7 +128,7 @@ function AspectTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {items.map((item) => (
+          {ratedItems.map((item) => (
             <TableRow key={item.label}>
               <TableCell className="text-sm">{item.label}</TableCell>
               <TableCell>

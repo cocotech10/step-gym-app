@@ -157,6 +157,7 @@ export default function CreateProgressEvaluation() {
     const initial: EvaluationState = {};
     ASPECTS_DATA.forEach((aspect) => {
       initial[aspect.tableName] = {};
+      // Initialize all ratings to 0 (empty/unrated)
       aspect.subAspects.forEach((sub) => {
         initial[aspect.tableName][sub.key] = 0;
       });
