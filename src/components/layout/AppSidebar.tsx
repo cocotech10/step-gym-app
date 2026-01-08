@@ -8,10 +8,11 @@ import {
   UserCog,
   BookOpen,
   ClipboardList,
-  Library,
   Target,
-  Dumbbell
+  Dumbbell,
+  LogOut
 } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   Sidebar,
@@ -56,6 +57,7 @@ export function AppSidebar() {
   const location = useLocation();
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
+  const { signOut, staffInfo } = useAuth();
 
   const isActive = (url: string) => location.pathname.startsWith(url);
   const isStudentMenuActive = studentMenuItems.some(item => isActive(item.url));
@@ -179,6 +181,24 @@ export function AppSidebar() {
             </CollapsibleContent>
           </Collapsible>
         </SidebarGroup>
+
+        {/* User section at bottom */}
+        <div className="mt-auto border-t pt-4 px-2">
+          {!collapsed && staffInfo && (
+            <div className="px-2 py-2 mb-2">
+              <p className="text-sm font-medium truncate">{staffInfo.name}</p>
+              <p className="text-xs text-muted-foreground capitalize">{staffInfo.role}</p>
+            </div>
+          )}
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton onClick={signOut} className="text-destructive hover:text-destructive hover:bg-destructive/10">
+                <LogOut className="h-4 w-4" />
+                <span>Sign Out</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </div>
       </SidebarContent>
     </Sidebar>
   );
