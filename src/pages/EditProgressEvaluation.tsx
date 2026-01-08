@@ -512,11 +512,11 @@ export default function EditProgressEvaluation() {
     if (bodyRatings && Object.values(bodyRatings).some((r) => r > 0)) {
       await supabase.from("student_progress_body_management").insert({
         progress_period_id: periodId,
-        balance_static_rating: bodyRatings.balance_static_rating || 1,
-        balance_dynamic_rating: bodyRatings.balance_dynamic_rating || 1,
-        rolling_rating: bodyRatings.rolling_rating || 1,
-        hanging_rating: bodyRatings.hanging_rating || 1,
-        posture_rating: bodyRatings.posture_rating || 1,
+        balance_static_rating: bodyRatings.balance_static_rating,
+        balance_dynamic_rating: bodyRatings.balance_dynamic_rating,
+        rolling_rating: bodyRatings.rolling_rating,
+        hanging_rating: bodyRatings.hanging_rating,
+        posture_rating: bodyRatings.posture_rating,
         notes: notes["student_progress_body_management"] || null,
       });
     }
@@ -526,10 +526,10 @@ export default function EditProgressEvaluation() {
     if (locomotorRatings && Object.values(locomotorRatings).some((r) => r > 0)) {
       await supabase.from("student_progress_locomotor_skills").insert({
         progress_period_id: periodId,
-        running_rating: locomotorRatings.running_rating || 1,
-        jumping_rating: locomotorRatings.jumping_rating || 1,
-        hopping_rating: locomotorRatings.hopping_rating || 1,
-        skipping_rating: locomotorRatings.skipping_rating || 1,
+        running_rating: locomotorRatings.running_rating,
+        jumping_rating: locomotorRatings.jumping_rating,
+        hopping_rating: locomotorRatings.hopping_rating,
+        skipping_rating: locomotorRatings.skipping_rating,
         notes: notes["student_progress_locomotor_skills"] || null,
       });
     }
@@ -539,10 +539,10 @@ export default function EditProgressEvaluation() {
     if (objectRatings && Object.values(objectRatings).some((r) => r > 0)) {
       await supabase.from("student_progress_object_control").insert({
         progress_period_id: periodId,
-        throwing_rating: objectRatings.throwing_rating || 1,
-        catching_rating: objectRatings.catching_rating || 1,
-        kicking_rating: objectRatings.kicking_rating || 1,
-        visual_motor_coordination_rating: objectRatings.visual_motor_coordination_rating || 1,
+        throwing_rating: objectRatings.throwing_rating,
+        catching_rating: objectRatings.catching_rating,
+        kicking_rating: objectRatings.kicking_rating,
+        visual_motor_coordination_rating: objectRatings.visual_motor_coordination_rating,
         notes: notes["student_progress_object_control"] || null,
       });
     }
@@ -552,10 +552,10 @@ export default function EditProgressEvaluation() {
     if (socialRatings && Object.values(socialRatings).some((r) => r > 0)) {
       await supabase.from("student_progress_social_emotional").insert({
         progress_period_id: periodId,
-        self_awareness_rating: socialRatings.self_awareness_rating || 1,
-        self_management_regulation_rating: socialRatings.self_management_regulation_rating || 1,
-        social_awareness_rating: socialRatings.social_awareness_rating || 1,
-        relationship_skills_rating: socialRatings.relationship_skills_rating || 1,
+        self_awareness_rating: socialRatings.self_awareness_rating,
+        self_management_regulation_rating: socialRatings.self_management_regulation_rating,
+        social_awareness_rating: socialRatings.social_awareness_rating,
+        relationship_skills_rating: socialRatings.relationship_skills_rating,
         notes: notes["student_progress_social_emotional"] || null,
       });
     }
@@ -573,21 +573,21 @@ export default function EditProgressEvaluation() {
 
       if (existing) {
         await supabase.from("student_progress_body_management").update({
-          balance_static_rating: bodyRatings.balance_static_rating || 1,
-          balance_dynamic_rating: bodyRatings.balance_dynamic_rating || 1,
-          rolling_rating: bodyRatings.rolling_rating || 1,
-          hanging_rating: bodyRatings.hanging_rating || 1,
-          posture_rating: bodyRatings.posture_rating || 1,
+          balance_static_rating: bodyRatings.balance_static_rating,
+          balance_dynamic_rating: bodyRatings.balance_dynamic_rating,
+          rolling_rating: bodyRatings.rolling_rating,
+          hanging_rating: bodyRatings.hanging_rating,
+          posture_rating: bodyRatings.posture_rating,
           notes: notes["student_progress_body_management"] || null,
         }).eq("id", existing.id);
       } else {
         await supabase.from("student_progress_body_management").insert({
           progress_period_id: periodId,
-          balance_static_rating: bodyRatings.balance_static_rating || 1,
-          balance_dynamic_rating: bodyRatings.balance_dynamic_rating || 1,
-          rolling_rating: bodyRatings.rolling_rating || 1,
-          hanging_rating: bodyRatings.hanging_rating || 1,
-          posture_rating: bodyRatings.posture_rating || 1,
+          balance_static_rating: bodyRatings.balance_static_rating,
+          balance_dynamic_rating: bodyRatings.balance_dynamic_rating,
+          rolling_rating: bodyRatings.rolling_rating,
+          hanging_rating: bodyRatings.hanging_rating,
+          posture_rating: bodyRatings.posture_rating,
           notes: notes["student_progress_body_management"] || null,
         });
       }
@@ -604,19 +604,19 @@ export default function EditProgressEvaluation() {
 
       if (existing) {
         await supabase.from("student_progress_locomotor_skills").update({
-          running_rating: locomotorRatings.running_rating || 1,
-          jumping_rating: locomotorRatings.jumping_rating || 1,
-          hopping_rating: locomotorRatings.hopping_rating || 1,
-          skipping_rating: locomotorRatings.skipping_rating || 1,
+          running_rating: locomotorRatings.running_rating,
+          jumping_rating: locomotorRatings.jumping_rating,
+          hopping_rating: locomotorRatings.hopping_rating,
+          skipping_rating: locomotorRatings.skipping_rating,
           notes: notes["student_progress_locomotor_skills"] || null,
         }).eq("id", existing.id);
       } else {
         await supabase.from("student_progress_locomotor_skills").insert({
           progress_period_id: periodId,
-          running_rating: locomotorRatings.running_rating || 1,
-          jumping_rating: locomotorRatings.jumping_rating || 1,
-          hopping_rating: locomotorRatings.hopping_rating || 1,
-          skipping_rating: locomotorRatings.skipping_rating || 1,
+          running_rating: locomotorRatings.running_rating,
+          jumping_rating: locomotorRatings.jumping_rating,
+          hopping_rating: locomotorRatings.hopping_rating,
+          skipping_rating: locomotorRatings.skipping_rating,
           notes: notes["student_progress_locomotor_skills"] || null,
         });
       }
@@ -633,19 +633,19 @@ export default function EditProgressEvaluation() {
 
       if (existing) {
         await supabase.from("student_progress_object_control").update({
-          throwing_rating: objectRatings.throwing_rating || 1,
-          catching_rating: objectRatings.catching_rating || 1,
-          kicking_rating: objectRatings.kicking_rating || 1,
-          visual_motor_coordination_rating: objectRatings.visual_motor_coordination_rating || 1,
+          throwing_rating: objectRatings.throwing_rating,
+          catching_rating: objectRatings.catching_rating,
+          kicking_rating: objectRatings.kicking_rating,
+          visual_motor_coordination_rating: objectRatings.visual_motor_coordination_rating,
           notes: notes["student_progress_object_control"] || null,
         }).eq("id", existing.id);
       } else {
         await supabase.from("student_progress_object_control").insert({
           progress_period_id: periodId,
-          throwing_rating: objectRatings.throwing_rating || 1,
-          catching_rating: objectRatings.catching_rating || 1,
-          kicking_rating: objectRatings.kicking_rating || 1,
-          visual_motor_coordination_rating: objectRatings.visual_motor_coordination_rating || 1,
+          throwing_rating: objectRatings.throwing_rating,
+          catching_rating: objectRatings.catching_rating,
+          kicking_rating: objectRatings.kicking_rating,
+          visual_motor_coordination_rating: objectRatings.visual_motor_coordination_rating,
           notes: notes["student_progress_object_control"] || null,
         });
       }
@@ -662,19 +662,19 @@ export default function EditProgressEvaluation() {
 
       if (existing) {
         await supabase.from("student_progress_social_emotional").update({
-          self_awareness_rating: socialRatings.self_awareness_rating || 1,
-          self_management_regulation_rating: socialRatings.self_management_regulation_rating || 1,
-          social_awareness_rating: socialRatings.social_awareness_rating || 1,
-          relationship_skills_rating: socialRatings.relationship_skills_rating || 1,
+          self_awareness_rating: socialRatings.self_awareness_rating,
+          self_management_regulation_rating: socialRatings.self_management_regulation_rating,
+          social_awareness_rating: socialRatings.social_awareness_rating,
+          relationship_skills_rating: socialRatings.relationship_skills_rating,
           notes: notes["student_progress_social_emotional"] || null,
         }).eq("id", existing.id);
       } else {
         await supabase.from("student_progress_social_emotional").insert({
           progress_period_id: periodId,
-          self_awareness_rating: socialRatings.self_awareness_rating || 1,
-          self_management_regulation_rating: socialRatings.self_management_regulation_rating || 1,
-          social_awareness_rating: socialRatings.social_awareness_rating || 1,
-          relationship_skills_rating: socialRatings.relationship_skills_rating || 1,
+          self_awareness_rating: socialRatings.self_awareness_rating,
+          self_management_regulation_rating: socialRatings.self_management_regulation_rating,
+          social_awareness_rating: socialRatings.social_awareness_rating,
+          relationship_skills_rating: socialRatings.relationship_skills_rating,
           notes: notes["student_progress_social_emotional"] || null,
         });
       }
