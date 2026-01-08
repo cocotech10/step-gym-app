@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Users, Calendar, ChevronRight, Trash2, Pencil } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -32,10 +33,13 @@ interface EvaluationStudent {
 
 export default function Progress() {
   const navigate = useNavigate();
+  const { staffInfo } = useAuth();
   const [evaluations, setEvaluations] = useState<ProgressEvaluation[]>([]);
   const [evaluationStudents, setEvaluationStudents] = useState<Record<string, EvaluationStudent[]>>({});
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  
+  const isSuperAdmin = staffInfo?.role === "superadmin";
 
   const fetchEvaluations = async () => {
     setLoading(true);
@@ -158,20 +162,24 @@ export default function Progress() {
                           <Users className="h-3 w-3" />
                           {students.length} student{students.length !== 1 ? "s" : ""}
                         </Badge>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          onClick={() => navigate(`/progress/${evaluation.id}/edit`)}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="destructive"
-                          size="icon"
-                          onClick={() => handleDelete(evaluation.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        {isSuperAdmin && (
+                          <>
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              onClick={() => navigate(`/progress/${evaluation.id}/edit`)}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="destructive"
+                              size="icon"
+                              onClick={() => handleDelete(evaluation.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </>
+                        )}
                       </div>
                     </div>
                   </CardHeader>
