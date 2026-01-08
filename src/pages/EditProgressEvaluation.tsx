@@ -1,14 +1,14 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Save, Search, X, Check, Star } from "lucide-react";
+import { ArrowLeft, Save, Search, X, Star, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -76,14 +76,25 @@ const ASPECTS_DATA = [
   },
 ];
 
-interface EvaluationState {
-  [aspectTable: string]: {
-    [subAspectKey: string]: number;
-  };
+interface SubAspectRatings {
+  [subAspectKey: string]: number;
 }
 
-interface AspectNotesState {
+interface AspectEvaluation {
+  [aspectTable: string]: SubAspectRatings;
+}
+
+interface AspectNotes {
   [aspectTable: string]: string;
+}
+
+// Per-student evaluation state
+interface StudentEvaluationState {
+  [studentId: string]: {
+    evaluations: AspectEvaluation;
+    aspectNotes: AspectNotes;
+    progressPeriodId: string | null;
+  };
 }
 
 // Star Rating Component
@@ -131,33 +142,48 @@ export default function EditProgressEvaluation() {
   const [periodEndDate, setPeriodEndDate] = useState("");
   const [description, setDescription] = useState("");
   
-  // Student selection
-  const [students, setStudents] = useState<Student[]>([]);
-  const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
-  const [originalStudentIds, setOriginalStudentIds] = useState<Set<string>>(new Set());
-  const [evaluationStudents, setEvaluationStudents] = useState<EvaluationStudent[]>([]);
+  // Students assigned to this evaluation
+  const [assignedStudents, setAssignedStudents] = useState<Student[]>([]);
   const [studentSearch, setStudentSearch] = useState("");
-  const [loadingStudents, setLoadingStudents] = useState(true);
+  
+  // Per-student evaluations - keyed by student ID
+  const [studentEvaluations, setStudentEvaluations] = useState<StudentEvaluationState>({});
+  
+  // Expanded student (accordion state)
+  const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
 
-  // Evaluation ratings
-  const [evaluations, setEvaluations] = useState<EvaluationState>(() => {
-    const initial: EvaluationState = {};
+  // Initialize empty evaluation for a student
+  const createEmptyEvaluation = (progressPeriodId: string | null): StudentEvaluationState[string] => {
+    const evaluations: AspectEvaluation = {};
+    const aspectNotes: AspectNotes = {};
     ASPECTS_DATA.forEach((aspect) => {
-      initial[aspect.tableName] = {};
+      evaluations[aspect.tableName] = {};
       aspect.subAspects.forEach((sub) => {
-        initial[aspect.tableName][sub.key] = 0;
+        evaluations[aspect.tableName][sub.key] = 0;
+      });
+      aspectNotes[aspect.tableName] = "";
+    });
+    return { evaluations, aspectNotes, progressPeriodId };
+  };
+
+  // Calculate student progress (rated count / total)
+  const getStudentProgress = (studentId: string) => {
+    const studentEval = studentEvaluations[studentId];
+    if (!studentEval) return { rated: 0, total: 0 };
+    
+    let ratedCount = 0;
+    let totalCount = 0;
+    
+    ASPECTS_DATA.forEach((aspect) => {
+      const ratings = studentEval.evaluations[aspect.tableName];
+      aspect.subAspects.forEach((sub) => {
+        totalCount++;
+        if (ratings && ratings[sub.key] > 0) ratedCount++;
       });
     });
-    return initial;
-  });
-  
-  const [aspectNotes, setAspectNotes] = useState<AspectNotesState>(() => {
-    const initial: AspectNotesState = {};
-    ASPECTS_DATA.forEach((aspect) => {
-      initial[aspect.tableName] = "";
-    });
-    return initial;
-  });
+    
+    return { rated: ratedCount, total: totalCount };
+  };
 
   useEffect(() => {
     const fetchEvaluation = async () => {
@@ -183,23 +209,42 @@ export default function EditProgressEvaluation() {
       setPeriodEndDate(evalData.period_end_date);
       setDescription(evalData.description || "");
 
-      // Fetch assigned students
-      const { data: assignedStudents } = await supabase
+      // Fetch assigned students with their details
+      const { data: evalStudents } = await supabase
         .from("progress_evaluation_students")
         .select("id, student_id, progress_period_id")
         .eq("progress_evaluation_id", id);
 
-      if (assignedStudents) {
-        setEvaluationStudents(assignedStudents);
-        const studentIds = new Set(assignedStudents.map(s => s.student_id));
-        setSelectedStudentIds(studentIds);
-        setOriginalStudentIds(new Set(studentIds));
+      if (evalStudents && evalStudents.length > 0) {
+        const studentIds = evalStudents.map(es => es.student_id);
+        
+        // Fetch student details
+        const { data: studentsData } = await supabase
+          .from("students")
+          .select("id, student_name, preferred_name, photo_url, room_id, room:rooms(name)")
+          .in("id", studentIds)
+          .order("student_name");
 
-        // Fetch ratings from the first assigned student's progress period
-        const firstWithPeriod = assignedStudents.find(s => s.progress_period_id);
-        if (firstWithPeriod?.progress_period_id) {
-          await fetchRatings(firstWithPeriod.progress_period_id);
+        if (studentsData) {
+          setAssignedStudents(studentsData);
         }
+
+        // Fetch ratings for each student
+        const newEvaluations: StudentEvaluationState = {};
+        
+        for (const evalStudent of evalStudents) {
+          newEvaluations[evalStudent.student_id] = createEmptyEvaluation(evalStudent.progress_period_id);
+          
+          if (evalStudent.progress_period_id) {
+            const ratings = await fetchRatingsForPeriod(evalStudent.progress_period_id);
+            newEvaluations[evalStudent.student_id] = {
+              ...ratings,
+              progressPeriodId: evalStudent.progress_period_id,
+            };
+          }
+        }
+        
+        setStudentEvaluations(newEvaluations);
       }
 
       setLoading(false);
@@ -208,7 +253,7 @@ export default function EditProgressEvaluation() {
     fetchEvaluation();
   }, [id, navigate]);
 
-  const fetchRatings = async (progressPeriodId: string) => {
+  const fetchRatingsForPeriod = async (progressPeriodId: string): Promise<{ evaluations: AspectEvaluation; aspectNotes: AspectNotes }> => {
     const [bodyRes, locomotorRes, objectRes, socialRes] = await Promise.all([
       supabase
         .from("student_progress_body_management")
@@ -232,137 +277,111 @@ export default function EditProgressEvaluation() {
         .maybeSingle(),
     ]);
 
-    const newEvaluations: EvaluationState = {};
-    const newNotes: AspectNotesState = {};
+    const evaluations: AspectEvaluation = {};
+    const aspectNotes: AspectNotes = {};
 
     // Body Management
     if (bodyRes.data) {
-      newEvaluations["student_progress_body_management"] = {
+      evaluations["student_progress_body_management"] = {
         balance_static_rating: bodyRes.data.balance_static_rating || 0,
         balance_dynamic_rating: bodyRes.data.balance_dynamic_rating || 0,
         rolling_rating: bodyRes.data.rolling_rating || 0,
         hanging_rating: bodyRes.data.hanging_rating || 0,
         posture_rating: bodyRes.data.posture_rating || 0,
       };
-      newNotes["student_progress_body_management"] = bodyRes.data.notes || "";
+      aspectNotes["student_progress_body_management"] = bodyRes.data.notes || "";
     } else {
-      newEvaluations["student_progress_body_management"] = {
+      evaluations["student_progress_body_management"] = {
         balance_static_rating: 0, balance_dynamic_rating: 0, rolling_rating: 0, hanging_rating: 0, posture_rating: 0,
       };
-      newNotes["student_progress_body_management"] = "";
+      aspectNotes["student_progress_body_management"] = "";
     }
 
     // Locomotor Skills
     if (locomotorRes.data) {
-      newEvaluations["student_progress_locomotor_skills"] = {
+      evaluations["student_progress_locomotor_skills"] = {
         running_rating: locomotorRes.data.running_rating || 0,
         jumping_rating: locomotorRes.data.jumping_rating || 0,
         hopping_rating: locomotorRes.data.hopping_rating || 0,
         skipping_rating: locomotorRes.data.skipping_rating || 0,
       };
-      newNotes["student_progress_locomotor_skills"] = locomotorRes.data.notes || "";
+      aspectNotes["student_progress_locomotor_skills"] = locomotorRes.data.notes || "";
     } else {
-      newEvaluations["student_progress_locomotor_skills"] = {
+      evaluations["student_progress_locomotor_skills"] = {
         running_rating: 0, jumping_rating: 0, hopping_rating: 0, skipping_rating: 0,
       };
-      newNotes["student_progress_locomotor_skills"] = "";
+      aspectNotes["student_progress_locomotor_skills"] = "";
     }
 
     // Object Control
     if (objectRes.data) {
-      newEvaluations["student_progress_object_control"] = {
+      evaluations["student_progress_object_control"] = {
         throwing_rating: objectRes.data.throwing_rating || 0,
         catching_rating: objectRes.data.catching_rating || 0,
         kicking_rating: objectRes.data.kicking_rating || 0,
         visual_motor_coordination_rating: objectRes.data.visual_motor_coordination_rating || 0,
       };
-      newNotes["student_progress_object_control"] = objectRes.data.notes || "";
+      aspectNotes["student_progress_object_control"] = objectRes.data.notes || "";
     } else {
-      newEvaluations["student_progress_object_control"] = {
+      evaluations["student_progress_object_control"] = {
         throwing_rating: 0, catching_rating: 0, kicking_rating: 0, visual_motor_coordination_rating: 0,
       };
-      newNotes["student_progress_object_control"] = "";
+      aspectNotes["student_progress_object_control"] = "";
     }
 
     // Social & Emotional
     if (socialRes.data) {
-      newEvaluations["student_progress_social_emotional"] = {
+      evaluations["student_progress_social_emotional"] = {
         self_awareness_rating: socialRes.data.self_awareness_rating || 0,
         self_management_regulation_rating: socialRes.data.self_management_regulation_rating || 0,
         social_awareness_rating: socialRes.data.social_awareness_rating || 0,
         relationship_skills_rating: socialRes.data.relationship_skills_rating || 0,
       };
-      newNotes["student_progress_social_emotional"] = socialRes.data.notes || "";
+      aspectNotes["student_progress_social_emotional"] = socialRes.data.notes || "";
     } else {
-      newEvaluations["student_progress_social_emotional"] = {
+      evaluations["student_progress_social_emotional"] = {
         self_awareness_rating: 0, self_management_regulation_rating: 0, social_awareness_rating: 0, relationship_skills_rating: 0,
       };
-      newNotes["student_progress_social_emotional"] = "";
+      aspectNotes["student_progress_social_emotional"] = "";
     }
 
-    setEvaluations(newEvaluations);
-    setAspectNotes(newNotes);
+    return { evaluations, aspectNotes };
   };
 
-  useEffect(() => {
-    const fetchStudents = async () => {
-      setLoadingStudents(true);
-      const { data, error } = await supabase
-        .from("students")
-        .select("id, student_name, preferred_name, photo_url, room_id, room:rooms(name)")
-        .eq("status", "active")
-        .order("student_name");
-
-      if (error) {
-        toast.error("Failed to load students");
-        console.error(error);
-      } else {
-        setStudents(data || []);
-      }
-      setLoadingStudents(false);
-    };
-
-    fetchStudents();
-  }, []);
-
-  const handleRatingChange = (tableName: string, subAspectKey: string, rating: number) => {
-    setEvaluations((prev) => ({
+  const handleRatingChange = (studentId: string, tableName: string, subAspectKey: string, rating: number) => {
+    setStudentEvaluations((prev) => ({
       ...prev,
-      [tableName]: {
-        ...prev[tableName],
-        [subAspectKey]: rating,
+      [studentId]: {
+        ...prev[studentId],
+        evaluations: {
+          ...prev[studentId]?.evaluations,
+          [tableName]: {
+            ...prev[studentId]?.evaluations?.[tableName],
+            [subAspectKey]: rating,
+          },
+        },
       },
     }));
   };
 
-  const handleAspectNoteChange = (tableName: string, note: string) => {
-    setAspectNotes((prev) => ({
+  const handleAspectNoteChange = (studentId: string, tableName: string, note: string) => {
+    setStudentEvaluations((prev) => ({
       ...prev,
-      [tableName]: note,
+      [studentId]: {
+        ...prev[studentId],
+        aspectNotes: {
+          ...prev[studentId]?.aspectNotes,
+          [tableName]: note,
+        },
+      },
     }));
   };
 
-  const toggleStudent = (studentId: string) => {
-    setSelectedStudentIds((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(studentId)) {
-        newSet.delete(studentId);
-      } else {
-        newSet.add(studentId);
-      }
-      return newSet;
-    });
+  const toggleStudentExpand = (studentId: string) => {
+    setExpandedStudentId((prev) => (prev === studentId ? null : studentId));
   };
 
-  const selectAllStudents = () => {
-    setSelectedStudentIds(new Set(filteredStudents.map(s => s.id)));
-  };
-
-  const deselectAllStudents = () => {
-    setSelectedStudentIds(new Set());
-  };
-
-  const filteredStudents = students.filter((student) => {
+  const filteredStudents = assignedStudents.filter((student) => {
     const searchLower = studentSearch.toLowerCase();
     return (
       student.student_name.toLowerCase().includes(searchLower) ||
@@ -370,6 +389,22 @@ export default function EditProgressEvaluation() {
       student.room?.name?.toLowerCase().includes(searchLower)
     );
   });
+
+  // Get students that have at least one rating
+  const getEvaluatedStudentCount = () => {
+    let count = 0;
+    for (const studentId of Object.keys(studentEvaluations)) {
+      const studentEval = studentEvaluations[studentId];
+      if (studentEval) {
+        const hasRating = ASPECTS_DATA.some((aspect) => {
+          const aspectRatings = studentEval.evaluations[aspect.tableName];
+          return aspectRatings && aspect.subAspects.some((sub) => aspectRatings[sub.key] > 0);
+        });
+        if (hasRating) count++;
+      }
+    }
+    return count;
+  };
 
   const handleSave = async () => {
     if (!id) return;
@@ -390,20 +425,6 @@ export default function EditProgressEvaluation() {
       return;
     }
 
-    if (selectedStudentIds.size === 0) {
-      toast.error("Please select at least one student");
-      return;
-    }
-
-    // Check if at least one evaluation has a rating
-    const hasEvaluations = Object.values(evaluations).some((aspectRatings) =>
-      Object.values(aspectRatings).some((rating) => rating > 0)
-    );
-    if (!hasEvaluations) {
-      toast.error("Please rate at least one sub-aspect");
-      return;
-    }
-
     setSaving(true);
     try {
       // 1. Update the progress evaluation
@@ -419,81 +440,33 @@ export default function EditProgressEvaluation() {
 
       if (updateError) throw updateError;
 
-      // 2. Handle student changes
-      const addedStudentIds = [...selectedStudentIds].filter(sid => !originalStudentIds.has(sid));
-      const removedStudentIds = [...originalStudentIds].filter(sid => !selectedStudentIds.has(sid));
+      // 2. Update each student's ratings
+      for (const studentId of Object.keys(studentEvaluations)) {
+        const studentEval = studentEvaluations[studentId];
+        if (!studentEval || !studentEval.progressPeriodId) continue;
 
-      // Remove students that were deselected
-      for (const studentId of removedStudentIds) {
-        const evalStudent = evaluationStudents.find(es => es.student_id === studentId);
-        if (evalStudent) {
-          await supabase
-            .from("progress_evaluation_students")
-            .delete()
-            .eq("id", evalStudent.id);
+        const { evaluations: ratings, aspectNotes } = studentEval;
 
-          if (evalStudent.progress_period_id) {
-            await supabase
-              .from("student_progress_periods")
-              .delete()
-              .eq("id", evalStudent.progress_period_id);
-          }
-        }
-      }
+        // Combine aspect notes into description
+        const aspectNotesText = ASPECTS_DATA
+          .filter((aspect) => aspectNotes[aspect.tableName]?.trim())
+          .map((aspect) => `[${aspect.aspect}]\n${aspectNotes[aspect.tableName]}`)
+          .join("\n\n");
+        
+        const fullDescription = [description.trim(), aspectNotesText].filter(Boolean).join("\n\n---\n\n");
 
-      // Combine aspect notes into description
-      const aspectNotesText = ASPECTS_DATA
-        .filter((aspect) => aspectNotes[aspect.tableName]?.trim())
-        .map((aspect) => `[${aspect.aspect}]\n${aspectNotes[aspect.tableName]}`)
-        .join("\n\n");
-      
-      const fullDescription = [description.trim(), aspectNotesText].filter(Boolean).join("\n\n---\n\n");
-      const ratings = evaluations;
-
-      // Add newly selected students with ratings
-      for (const studentId of addedStudentIds) {
-        const { data: periodData, error: periodError } = await supabase
+        // Update progress period
+        await supabase
           .from("student_progress_periods")
-          .insert({
-            student_id: studentId,
+          .update({
             period_start_date: periodStartDate,
             period_end_date: periodEndDate,
             description: fullDescription || null,
           })
-          .select()
-          .single();
+          .eq("id", studentEval.progressPeriodId);
 
-        if (periodError) throw periodError;
-
-        const { error: linkError } = await supabase
-          .from("progress_evaluation_students")
-          .insert({
-            progress_evaluation_id: id,
-            student_id: studentId,
-            progress_period_id: periodData.id,
-          });
-
-        if (linkError) throw linkError;
-
-        // Insert ratings for new student
-        await insertRatingsForPeriod(periodData.id, ratings, aspectNotes);
-      }
-
-      // Update existing students' progress periods with new dates and ratings
-      for (const evalStudent of evaluationStudents) {
-        if (selectedStudentIds.has(evalStudent.student_id) && evalStudent.progress_period_id) {
-          await supabase
-            .from("student_progress_periods")
-            .update({
-              period_start_date: periodStartDate,
-              period_end_date: periodEndDate,
-              description: fullDescription || null,
-            })
-            .eq("id", evalStudent.progress_period_id);
-
-          // Update ratings for existing students
-          await updateRatingsForPeriod(evalStudent.progress_period_id, ratings, aspectNotes);
-        }
+        // Update ratings for this student
+        await updateRatingsForPeriod(studentEval.progressPeriodId, ratings, aspectNotes);
       }
 
       toast.success("Evaluation updated successfully");
@@ -506,65 +479,10 @@ export default function EditProgressEvaluation() {
     }
   };
 
-  const insertRatingsForPeriod = async (periodId: string, ratings: EvaluationState, notes: AspectNotesState) => {
-    // Body Management
-    const bodyRatings = ratings["student_progress_body_management"];
-    if (bodyRatings && Object.values(bodyRatings).some((r) => r > 0)) {
-      await supabase.from("student_progress_body_management").insert({
-        progress_period_id: periodId,
-        balance_static_rating: bodyRatings.balance_static_rating,
-        balance_dynamic_rating: bodyRatings.balance_dynamic_rating,
-        rolling_rating: bodyRatings.rolling_rating,
-        hanging_rating: bodyRatings.hanging_rating,
-        posture_rating: bodyRatings.posture_rating,
-        notes: notes["student_progress_body_management"] || null,
-      });
-    }
-
-    // Locomotor Skills
-    const locomotorRatings = ratings["student_progress_locomotor_skills"];
-    if (locomotorRatings && Object.values(locomotorRatings).some((r) => r > 0)) {
-      await supabase.from("student_progress_locomotor_skills").insert({
-        progress_period_id: periodId,
-        running_rating: locomotorRatings.running_rating,
-        jumping_rating: locomotorRatings.jumping_rating,
-        hopping_rating: locomotorRatings.hopping_rating,
-        skipping_rating: locomotorRatings.skipping_rating,
-        notes: notes["student_progress_locomotor_skills"] || null,
-      });
-    }
-
-    // Object Control
-    const objectRatings = ratings["student_progress_object_control"];
-    if (objectRatings && Object.values(objectRatings).some((r) => r > 0)) {
-      await supabase.from("student_progress_object_control").insert({
-        progress_period_id: periodId,
-        throwing_rating: objectRatings.throwing_rating,
-        catching_rating: objectRatings.catching_rating,
-        kicking_rating: objectRatings.kicking_rating,
-        visual_motor_coordination_rating: objectRatings.visual_motor_coordination_rating,
-        notes: notes["student_progress_object_control"] || null,
-      });
-    }
-
-    // Social & Emotional
-    const socialRatings = ratings["student_progress_social_emotional"];
-    if (socialRatings && Object.values(socialRatings).some((r) => r > 0)) {
-      await supabase.from("student_progress_social_emotional").insert({
-        progress_period_id: periodId,
-        self_awareness_rating: socialRatings.self_awareness_rating,
-        self_management_regulation_rating: socialRatings.self_management_regulation_rating,
-        social_awareness_rating: socialRatings.social_awareness_rating,
-        relationship_skills_rating: socialRatings.relationship_skills_rating,
-        notes: notes["student_progress_social_emotional"] || null,
-      });
-    }
-  };
-
-  const updateRatingsForPeriod = async (periodId: string, ratings: EvaluationState, notes: AspectNotesState) => {
+  const updateRatingsForPeriod = async (periodId: string, ratings: AspectEvaluation, notes: AspectNotes) => {
     // Body Management - upsert
     const bodyRatings = ratings["student_progress_body_management"];
-    if (bodyRatings && Object.values(bodyRatings).some((r) => r > 0)) {
+    if (bodyRatings) {
       const { data: existing } = await supabase
         .from("student_progress_body_management")
         .select("id")
@@ -573,21 +491,21 @@ export default function EditProgressEvaluation() {
 
       if (existing) {
         await supabase.from("student_progress_body_management").update({
-          balance_static_rating: bodyRatings.balance_static_rating,
-          balance_dynamic_rating: bodyRatings.balance_dynamic_rating,
-          rolling_rating: bodyRatings.rolling_rating,
-          hanging_rating: bodyRatings.hanging_rating,
-          posture_rating: bodyRatings.posture_rating,
+          balance_static_rating: bodyRatings.balance_static_rating || 0,
+          balance_dynamic_rating: bodyRatings.balance_dynamic_rating || 0,
+          rolling_rating: bodyRatings.rolling_rating || 0,
+          hanging_rating: bodyRatings.hanging_rating || 0,
+          posture_rating: bodyRatings.posture_rating || 0,
           notes: notes["student_progress_body_management"] || null,
         }).eq("id", existing.id);
-      } else {
+      } else if (Object.values(bodyRatings).some((r) => r > 0)) {
         await supabase.from("student_progress_body_management").insert({
           progress_period_id: periodId,
-          balance_static_rating: bodyRatings.balance_static_rating,
-          balance_dynamic_rating: bodyRatings.balance_dynamic_rating,
-          rolling_rating: bodyRatings.rolling_rating,
-          hanging_rating: bodyRatings.hanging_rating,
-          posture_rating: bodyRatings.posture_rating,
+          balance_static_rating: bodyRatings.balance_static_rating || 0,
+          balance_dynamic_rating: bodyRatings.balance_dynamic_rating || 0,
+          rolling_rating: bodyRatings.rolling_rating || 0,
+          hanging_rating: bodyRatings.hanging_rating || 0,
+          posture_rating: bodyRatings.posture_rating || 0,
           notes: notes["student_progress_body_management"] || null,
         });
       }
@@ -595,7 +513,7 @@ export default function EditProgressEvaluation() {
 
     // Locomotor Skills - upsert
     const locomotorRatings = ratings["student_progress_locomotor_skills"];
-    if (locomotorRatings && Object.values(locomotorRatings).some((r) => r > 0)) {
+    if (locomotorRatings) {
       const { data: existing } = await supabase
         .from("student_progress_locomotor_skills")
         .select("id")
@@ -604,19 +522,19 @@ export default function EditProgressEvaluation() {
 
       if (existing) {
         await supabase.from("student_progress_locomotor_skills").update({
-          running_rating: locomotorRatings.running_rating,
-          jumping_rating: locomotorRatings.jumping_rating,
-          hopping_rating: locomotorRatings.hopping_rating,
-          skipping_rating: locomotorRatings.skipping_rating,
+          running_rating: locomotorRatings.running_rating || 0,
+          jumping_rating: locomotorRatings.jumping_rating || 0,
+          hopping_rating: locomotorRatings.hopping_rating || 0,
+          skipping_rating: locomotorRatings.skipping_rating || 0,
           notes: notes["student_progress_locomotor_skills"] || null,
         }).eq("id", existing.id);
-      } else {
+      } else if (Object.values(locomotorRatings).some((r) => r > 0)) {
         await supabase.from("student_progress_locomotor_skills").insert({
           progress_period_id: periodId,
-          running_rating: locomotorRatings.running_rating,
-          jumping_rating: locomotorRatings.jumping_rating,
-          hopping_rating: locomotorRatings.hopping_rating,
-          skipping_rating: locomotorRatings.skipping_rating,
+          running_rating: locomotorRatings.running_rating || 0,
+          jumping_rating: locomotorRatings.jumping_rating || 0,
+          hopping_rating: locomotorRatings.hopping_rating || 0,
+          skipping_rating: locomotorRatings.skipping_rating || 0,
           notes: notes["student_progress_locomotor_skills"] || null,
         });
       }
@@ -624,7 +542,7 @@ export default function EditProgressEvaluation() {
 
     // Object Control - upsert
     const objectRatings = ratings["student_progress_object_control"];
-    if (objectRatings && Object.values(objectRatings).some((r) => r > 0)) {
+    if (objectRatings) {
       const { data: existing } = await supabase
         .from("student_progress_object_control")
         .select("id")
@@ -633,19 +551,19 @@ export default function EditProgressEvaluation() {
 
       if (existing) {
         await supabase.from("student_progress_object_control").update({
-          throwing_rating: objectRatings.throwing_rating,
-          catching_rating: objectRatings.catching_rating,
-          kicking_rating: objectRatings.kicking_rating,
-          visual_motor_coordination_rating: objectRatings.visual_motor_coordination_rating,
+          throwing_rating: objectRatings.throwing_rating || 0,
+          catching_rating: objectRatings.catching_rating || 0,
+          kicking_rating: objectRatings.kicking_rating || 0,
+          visual_motor_coordination_rating: objectRatings.visual_motor_coordination_rating || 0,
           notes: notes["student_progress_object_control"] || null,
         }).eq("id", existing.id);
-      } else {
+      } else if (Object.values(objectRatings).some((r) => r > 0)) {
         await supabase.from("student_progress_object_control").insert({
           progress_period_id: periodId,
-          throwing_rating: objectRatings.throwing_rating,
-          catching_rating: objectRatings.catching_rating,
-          kicking_rating: objectRatings.kicking_rating,
-          visual_motor_coordination_rating: objectRatings.visual_motor_coordination_rating,
+          throwing_rating: objectRatings.throwing_rating || 0,
+          catching_rating: objectRatings.catching_rating || 0,
+          kicking_rating: objectRatings.kicking_rating || 0,
+          visual_motor_coordination_rating: objectRatings.visual_motor_coordination_rating || 0,
           notes: notes["student_progress_object_control"] || null,
         });
       }
@@ -653,7 +571,7 @@ export default function EditProgressEvaluation() {
 
     // Social & Emotional - upsert
     const socialRatings = ratings["student_progress_social_emotional"];
-    if (socialRatings && Object.values(socialRatings).some((r) => r > 0)) {
+    if (socialRatings) {
       const { data: existing } = await supabase
         .from("student_progress_social_emotional")
         .select("id")
@@ -662,19 +580,19 @@ export default function EditProgressEvaluation() {
 
       if (existing) {
         await supabase.from("student_progress_social_emotional").update({
-          self_awareness_rating: socialRatings.self_awareness_rating,
-          self_management_regulation_rating: socialRatings.self_management_regulation_rating,
-          social_awareness_rating: socialRatings.social_awareness_rating,
-          relationship_skills_rating: socialRatings.relationship_skills_rating,
+          self_awareness_rating: socialRatings.self_awareness_rating || 0,
+          self_management_regulation_rating: socialRatings.self_management_regulation_rating || 0,
+          social_awareness_rating: socialRatings.social_awareness_rating || 0,
+          relationship_skills_rating: socialRatings.relationship_skills_rating || 0,
           notes: notes["student_progress_social_emotional"] || null,
         }).eq("id", existing.id);
-      } else {
+      } else if (Object.values(socialRatings).some((r) => r > 0)) {
         await supabase.from("student_progress_social_emotional").insert({
           progress_period_id: periodId,
-          self_awareness_rating: socialRatings.self_awareness_rating,
-          self_management_regulation_rating: socialRatings.self_management_regulation_rating,
-          social_awareness_rating: socialRatings.social_awareness_rating,
-          relationship_skills_rating: socialRatings.relationship_skills_rating,
+          self_awareness_rating: socialRatings.self_awareness_rating || 0,
+          self_management_regulation_rating: socialRatings.self_management_regulation_rating || 0,
+          social_awareness_rating: socialRatings.social_awareness_rating || 0,
+          relationship_skills_rating: socialRatings.relationship_skills_rating || 0,
           notes: notes["student_progress_social_emotional"] || null,
         });
       }
@@ -698,7 +616,7 @@ export default function EditProgressEvaluation() {
           </Button>
           <div>
             <h1 className="text-xl md:text-2xl font-bold">Edit Progress Evaluation</h1>
-            <p className="text-sm text-muted-foreground">Update evaluation details, ratings, and assigned students</p>
+            <p className="text-sm text-muted-foreground">Update evaluation details and student ratings</p>
           </div>
         </div>
 
@@ -750,115 +668,6 @@ export default function EditProgressEvaluation() {
           </CardContent>
         </Card>
 
-        {/* Student Selection Section */}
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-base md:text-lg">Assigned Students *</CardTitle>
-              <Badge variant="outline">
-                {selectedStudentIds.size} selected
-              </Badge>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search students by name or room..."
-                  value={studentSearch}
-                  onChange={(e) => setStudentSearch(e.target.value)}
-                  className="pl-9"
-                />
-                {studentSearch && (
-                  <button
-                    onClick={() => setStudentSearch("")}
-                    className="absolute right-3 top-1/2 -translate-y-1/2"
-                  >
-                    <X className="h-4 w-4 text-muted-foreground hover:text-foreground" />
-                  </button>
-                )}
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={selectAllStudents}
-                disabled={filteredStudents.length === 0}
-              >
-                Select All
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={deselectAllStudents}
-                disabled={selectedStudentIds.size === 0}
-              >
-                Clear
-              </Button>
-            </div>
-
-            {loadingStudents ? (
-              <div className="text-center py-4 text-muted-foreground">Loading students...</div>
-            ) : filteredStudents.length === 0 ? (
-              <div className="text-center py-4 text-muted-foreground">No students found</div>
-            ) : (
-              <ScrollArea className="h-[250px] border rounded-lg">
-                <div className="p-2 space-y-1">
-                  {filteredStudents.map((student) => {
-                    const isSelected = selectedStudentIds.has(student.id);
-                    const isOriginal = originalStudentIds.has(student.id);
-                    return (
-                      <div
-                        key={student.id}
-                        className={cn(
-                          "flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors",
-                          isSelected ? "bg-primary/10 border border-primary/20" : "hover:bg-muted/50"
-                        )}
-                        onClick={() => toggleStudent(student.id)}
-                      >
-                        <Checkbox
-                          checked={isSelected}
-                          onCheckedChange={() => toggleStudent(student.id)}
-                          onClick={(e) => e.stopPropagation()}
-                        />
-                        {student.photo_url ? (
-                          <img
-                            src={student.photo_url}
-                            alt={student.student_name}
-                            className="h-8 w-8 rounded-full object-cover"
-                          />
-                        ) : (
-                          <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-sm font-medium">
-                            {student.student_name.charAt(0)}
-                          </div>
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-sm">
-                            {student.preferred_name || student.student_name}
-                          </p>
-                          {student.room?.name && (
-                            <p className="text-xs text-muted-foreground">{student.room.name}</p>
-                          )}
-                        </div>
-                        {isSelected && (
-                          <Check className="h-4 w-4 text-primary" />
-                        )}
-                        {isOriginal && isSelected && (
-                          <Badge variant="secondary" className="text-xs">Already assigned</Badge>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </ScrollArea>
-            )}
-
-            <p className="text-xs text-muted-foreground">
-              Note: Removing a student will delete their associated progress period and ratings for this evaluation.
-            </p>
-          </CardContent>
-        </Card>
-
         {/* Rating Legend */}
         <Card className="bg-muted/30">
           <CardContent className="py-3 px-4">
@@ -870,57 +679,156 @@ export default function EditProgressEvaluation() {
           </CardContent>
         </Card>
 
-        {/* Aspects Evaluation */}
-        {ASPECTS_DATA.map((aspectGroup) => (
-          <Card key={aspectGroup.tableName}>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base md:text-lg">{aspectGroup.aspect}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {/* Sub-aspects */}
-              <div className="space-y-3">
-                {aspectGroup.subAspects.map((subAspect) => {
-                  const rating = evaluations[aspectGroup.tableName]?.[subAspect.key] || 0;
+        {/* Student Evaluations with Accordion */}
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base md:text-lg">Student Evaluations</CardTitle>
+              <Badge variant="outline">
+                {getEvaluatedStudentCount()} / {assignedStudents.length} evaluated
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Search */}
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search students by name..."
+                value={studentSearch}
+                onChange={(e) => setStudentSearch(e.target.value)}
+                className="pl-9"
+              />
+              {studentSearch && (
+                <button
+                  onClick={() => setStudentSearch("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2"
+                >
+                  <X className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+                </button>
+              )}
+            </div>
 
-                  return (
-                    <div
-                      key={subAspect.key}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-muted/50"
-                    >
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-sm md:text-base">{subAspect.name}</p>
-                        {subAspect.description && (
-                          <p className="text-xs md:text-sm text-muted-foreground line-clamp-2">{subAspect.description}</p>
-                        )}
-                      </div>
-                      <div className="flex-shrink-0">
-                        <StarRating
-                          rating={rating}
-                          onRatingChange={(newRating) => handleRatingChange(aspectGroup.tableName, subAspect.key, newRating)}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
+            {filteredStudents.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                No students found
               </div>
+            ) : (
+              <ScrollArea className="h-[500px]">
+                <div className="space-y-2 pr-4">
+                  {filteredStudents.map((student) => {
+                    const isExpanded = expandedStudentId === student.id;
+                    const progress = getStudentProgress(student.id);
+                    const studentEval = studentEvaluations[student.id];
 
-              {/* Aspect Note */}
-              <div className="pt-2 border-t">
-                <Label className="text-sm text-muted-foreground">Notes for {aspectGroup.aspect}</Label>
-                <Textarea
-                  placeholder={`Add notes about ${aspectGroup.aspect.toLowerCase()}...`}
-                  value={aspectNotes[aspectGroup.tableName]}
-                  onChange={(e) => handleAspectNoteChange(aspectGroup.tableName, e.target.value)}
-                  rows={2}
-                  className="mt-2 text-sm"
-                />
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+                    return (
+                      <Collapsible
+                        key={student.id}
+                        open={isExpanded}
+                        onOpenChange={() => toggleStudentExpand(student.id)}
+                      >
+                        <CollapsibleTrigger asChild>
+                          <div
+                            className={cn(
+                              "flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors border",
+                              isExpanded 
+                                ? "bg-primary/5 border-primary/30" 
+                                : "hover:bg-muted/50 border-transparent"
+                            )}
+                          >
+                            {student.photo_url ? (
+                              <img
+                                src={student.photo_url}
+                                alt={student.student_name}
+                                className="h-10 w-10 rounded-full object-cover"
+                              />
+                            ) : (
+                              <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-medium">
+                                {student.student_name.charAt(0)}
+                              </div>
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium">
+                                {student.preferred_name || student.student_name}
+                              </p>
+                              {student.room?.name && (
+                                <p className="text-xs text-muted-foreground">
+                                  {student.room.name}
+                                </p>
+                              )}
+                            </div>
+                            <Badge 
+                              variant={progress.rated > 0 ? "default" : "secondary"}
+                              className="mr-2"
+                            >
+                              {progress.rated}/{progress.total}
+                            </Badge>
+                            <ChevronDown 
+                              className={cn(
+                                "h-5 w-5 text-muted-foreground transition-transform",
+                                isExpanded && "rotate-180"
+                              )} 
+                            />
+                          </div>
+                        </CollapsibleTrigger>
+                        
+                        <CollapsibleContent>
+                          <div className="mt-2 p-4 bg-muted/30 rounded-lg border space-y-6">
+                            {/* Evaluation Form for this student */}
+                            {ASPECTS_DATA.map((aspectData) => {
+                              const aspectEval = studentEval?.evaluations[aspectData.tableName] || {};
+                              const aspectNote = studentEval?.aspectNotes[aspectData.tableName] || "";
+
+                              return (
+                                <div key={aspectData.tableName} className="space-y-3">
+                                  <h4 className="font-semibold text-sm text-primary">
+                                    {aspectData.aspect}
+                                  </h4>
+                                  <div className="space-y-3">
+                                    {aspectData.subAspects.map((sub) => (
+                                      <div key={sub.key} className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                                        <div className="flex-1 min-w-0">
+                                          <p className="text-sm font-medium">{sub.name}</p>
+                                          {sub.description && (
+                                            <p className="text-xs text-muted-foreground line-clamp-1">
+                                              {sub.description}
+                                            </p>
+                                          )}
+                                        </div>
+                                        <StarRating
+                                          rating={aspectEval[sub.key] || 0}
+                                          onRatingChange={(rating) =>
+                                            handleRatingChange(student.id, aspectData.tableName, sub.key, rating)
+                                          }
+                                        />
+                                      </div>
+                                    ))}
+                                  </div>
+                                  <Textarea
+                                    placeholder={`Notes for ${aspectData.aspect}...`}
+                                    value={aspectNote}
+                                    onChange={(e) =>
+                                      handleAspectNoteChange(student.id, aspectData.tableName, e.target.value)
+                                    }
+                                    rows={2}
+                                    className="text-sm"
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </CollapsibleContent>
+                      </Collapsible>
+                    );
+                  })}
+                </div>
+              </ScrollArea>
+            )}
+          </CardContent>
+        </Card>
 
         {/* Save Button */}
-        <div className="flex justify-end gap-3 pb-4">
+        <div className="flex justify-end gap-3 pt-2">
           <Button variant="outline" onClick={() => navigate("/progress")}>
             Cancel
           </Button>
