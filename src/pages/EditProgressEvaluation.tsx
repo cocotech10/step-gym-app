@@ -138,8 +138,6 @@ export default function EditProgressEvaluation() {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");
-  const [periodStartDate, setPeriodStartDate] = useState("");
-  const [periodEndDate, setPeriodEndDate] = useState("");
   const [description, setDescription] = useState("");
   
   // Students assigned to this evaluation
@@ -205,8 +203,6 @@ export default function EditProgressEvaluation() {
       }
 
       setName(evalData.name);
-      setPeriodStartDate(evalData.period_start_date);
-      setPeriodEndDate(evalData.period_end_date);
       setDescription(evalData.description || "");
 
       // Fetch assigned students with their details
@@ -415,15 +411,6 @@ export default function EditProgressEvaluation() {
       return;
     }
 
-    if (!periodStartDate || !periodEndDate) {
-      toast.error("Please fill in the evaluation period dates");
-      return;
-    }
-
-    if (new Date(periodEndDate) < new Date(periodStartDate)) {
-      toast.error("End date must be after start date");
-      return;
-    }
 
     setSaving(true);
     try {
@@ -432,8 +419,6 @@ export default function EditProgressEvaluation() {
         .from("progress_evaluations")
         .update({
           name: name.trim(),
-          period_start_date: periodStartDate,
-          period_end_date: periodEndDate,
           description: description.trim() || null,
         })
         .eq("id", id);
@@ -459,8 +444,6 @@ export default function EditProgressEvaluation() {
         await supabase
           .from("student_progress_periods")
           .update({
-            period_start_date: periodStartDate,
-            period_end_date: periodEndDate,
             description: fullDescription || null,
           })
           .eq("id", studentEval.progressPeriodId);
@@ -634,26 +617,6 @@ export default function EditProgressEvaluation() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="periodStartDate" className="text-sm">Start Date *</Label>
-                <Input
-                  id="periodStartDate"
-                  type="date"
-                  value={periodStartDate}
-                  onChange={(e) => setPeriodStartDate(e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="periodEndDate" className="text-sm">End Date *</Label>
-                <Input
-                  id="periodEndDate"
-                  type="date"
-                  value={periodEndDate}
-                  onChange={(e) => setPeriodEndDate(e.target.value)}
-                />
-              </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="description" className="text-sm">Description (Optional)</Label>

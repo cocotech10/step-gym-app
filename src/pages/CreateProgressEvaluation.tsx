@@ -144,8 +144,6 @@ export default function CreateProgressEvaluation() {
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
-  const [periodStartDate, setPeriodStartDate] = useState(format(new Date(), "yyyy-MM-dd"));
-  const [periodEndDate, setPeriodEndDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [description, setDescription] = useState("");
   
   // Room selection
@@ -449,15 +447,6 @@ export default function CreateProgressEvaluation() {
       return;
     }
 
-    if (!periodStartDate || !periodEndDate) {
-      toast.error("Please fill in the evaluation period dates");
-      return;
-    }
-
-    if (new Date(periodEndDate) < new Date(periodStartDate)) {
-      toast.error("End date must be after start date");
-      return;
-    }
 
     if (!selectedRoomId) {
       toast.error("Please select a room");
@@ -478,8 +467,6 @@ export default function CreateProgressEvaluation() {
         .from("progress_evaluations")
         .insert({
           name: name.trim(),
-          period_start_date: periodStartDate,
-          period_end_date: periodEndDate,
           description: description.trim() || null,
         })
         .select()
@@ -502,13 +489,14 @@ export default function CreateProgressEvaluation() {
         
         const fullDescription = [description.trim(), aspectNotesText].filter(Boolean).join("\n\n---\n\n");
 
-        // Create progress period for the student
+        // Create progress period for the student (use today's date as default)
+        const today = format(new Date(), "yyyy-MM-dd");
         const { data: periodData, error: periodError } = await supabase
           .from("student_progress_periods")
           .insert({
             student_id: studentId,
-            period_start_date: periodStartDate,
-            period_end_date: periodEndDate,
+            period_start_date: today,
+            period_end_date: today,
             description: fullDescription || null,
           })
           .select()
@@ -645,26 +633,6 @@ export default function CreateProgressEvaluation() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="periodStartDate" className="text-sm">Start Date *</Label>
-                <Input
-                  id="periodStartDate"
-                  type="date"
-                  value={periodStartDate}
-                  onChange={(e) => setPeriodStartDate(e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="periodEndDate" className="text-sm">End Date *</Label>
-                <Input
-                  id="periodEndDate"
-                  type="date"
-                  value={periodEndDate}
-                  onChange={(e) => setPeriodEndDate(e.target.value)}
-                />
-              </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="description" className="text-sm">Description (Optional)</Label>
