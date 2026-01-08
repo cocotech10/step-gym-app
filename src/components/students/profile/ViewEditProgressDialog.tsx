@@ -269,11 +269,21 @@ export function ViewEditProgressDialog({
             {ASPECTS_DATA.map((aspectGroup) => {
               const evalData = evaluations[aspectGroup.tableName];
               
+              // Filter sub-aspects to only show those with ratings > 0
+              const ratedSubAspects = aspectGroup.subAspects.filter(
+                (subAspect) => (evalData?.ratings?.[subAspect.key] || 0) > 0
+              );
+              
+              // Don't render the aspect if no sub-aspects have ratings
+              if (ratedSubAspects.length === 0) {
+                return null;
+              }
+              
               return (
                 <div key={aspectGroup.tableName} className="space-y-3">
                   <h3 className="font-semibold text-base border-b pb-2">{aspectGroup.aspect}</h3>
                   
-                  {aspectGroup.subAspects.map((subAspect) => {
+                  {ratedSubAspects.map((subAspect) => {
                     const rating = evalData?.ratings?.[subAspect.key] || 0;
 
                     return (
