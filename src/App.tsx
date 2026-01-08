@@ -3,6 +3,9 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AuthProvider } from "@/contexts/AuthContext";
+import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import Auth from "./pages/Auth";
 import Students from "./pages/Students";
 import StudentProfile from "./pages/StudentProfile";
 import CreateProgressReport from "./pages/CreateProgressReport";
@@ -37,34 +40,37 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Navigate to="/students" replace />} />
-          <Route path="/students" element={<Students />} />
-          <Route path="/students/:id" element={<StudentProfile />} />
-          <Route path="/students/:studentId/create-report" element={<CreateProgressReport />} />
-          <Route path="/progress" element={<Progress />} />
-          <Route path="/progress/create" element={<CreateProgressEvaluation />} />
-          <Route path="/progress/:id/edit" element={<EditProgressEvaluation />} />
-          <Route path="/rooms" element={<Rooms />} />
-          <Route path="/rooms/:id" element={<RoomDetail />} />
-          <Route path="/attendance" element={<Attendance />} />
-          <Route path="/invoices" element={<Invoices />} />
-          <Route path="/invoices/create" element={<CreateInvoice />} />
-          <Route path="/invoices/:id" element={<InvoiceDetail />} />
-          <Route path="/invoice-items" element={<InvoiceItems />} />
-          <Route path="/staff" element={<Staff />} />
-          <Route path="/staff/:id" element={<StaffProfile />} />
-          <Route path="/lessons" element={<Lessons />} />
-          <Route path="/lessons/create" element={<CreateLesson />} />
-          <Route path="/lessons/:id" element={<LessonDetail />} />
-          <Route path="/objectives" element={<Objectives />} />
-          <Route path="/objectives/create" element={<CreateObjective />} />
-          <Route path="/objectives/:id/edit" element={<EditObjective />} />
-          <Route path="/activities" element={<Activities />} />
-          <Route path="/activities/create" element={<CreateActivity />} />
-          <Route path="/activities/:id/edit" element={<EditActivity />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+        <AuthProvider>
+          <Routes>
+            <Route path="/auth" element={<Auth />} />
+            <Route path="/" element={<Navigate to="/students" replace />} />
+            <Route path="/students" element={<ProtectedRoute><Students /></ProtectedRoute>} />
+            <Route path="/students/:id" element={<ProtectedRoute><StudentProfile /></ProtectedRoute>} />
+            <Route path="/students/:studentId/create-report" element={<ProtectedRoute><CreateProgressReport /></ProtectedRoute>} />
+            <Route path="/progress" element={<ProtectedRoute><Progress /></ProtectedRoute>} />
+            <Route path="/progress/create" element={<ProtectedRoute><CreateProgressEvaluation /></ProtectedRoute>} />
+            <Route path="/progress/:id/edit" element={<ProtectedRoute><EditProgressEvaluation /></ProtectedRoute>} />
+            <Route path="/rooms" element={<ProtectedRoute><Rooms /></ProtectedRoute>} />
+            <Route path="/rooms/:id" element={<ProtectedRoute><RoomDetail /></ProtectedRoute>} />
+            <Route path="/attendance" element={<ProtectedRoute><Attendance /></ProtectedRoute>} />
+            <Route path="/invoices" element={<ProtectedRoute><Invoices /></ProtectedRoute>} />
+            <Route path="/invoices/create" element={<ProtectedRoute><CreateInvoice /></ProtectedRoute>} />
+            <Route path="/invoices/:id" element={<ProtectedRoute><InvoiceDetail /></ProtectedRoute>} />
+            <Route path="/invoice-items" element={<ProtectedRoute><InvoiceItems /></ProtectedRoute>} />
+            <Route path="/staff" element={<ProtectedRoute><Staff /></ProtectedRoute>} />
+            <Route path="/staff/:id" element={<ProtectedRoute><StaffProfile /></ProtectedRoute>} />
+            <Route path="/lessons" element={<ProtectedRoute><Lessons /></ProtectedRoute>} />
+            <Route path="/lessons/create" element={<ProtectedRoute><CreateLesson /></ProtectedRoute>} />
+            <Route path="/lessons/:id" element={<ProtectedRoute><LessonDetail /></ProtectedRoute>} />
+            <Route path="/objectives" element={<ProtectedRoute><Objectives /></ProtectedRoute>} />
+            <Route path="/objectives/create" element={<ProtectedRoute><CreateObjective /></ProtectedRoute>} />
+            <Route path="/objectives/:id/edit" element={<ProtectedRoute><EditObjective /></ProtectedRoute>} />
+            <Route path="/activities" element={<ProtectedRoute><Activities /></ProtectedRoute>} />
+            <Route path="/activities/create" element={<ProtectedRoute><CreateActivity /></ProtectedRoute>} />
+            <Route path="/activities/:id/edit" element={<ProtectedRoute><EditActivity /></ProtectedRoute>} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
