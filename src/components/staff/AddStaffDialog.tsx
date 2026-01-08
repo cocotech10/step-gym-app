@@ -19,6 +19,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { Room } from "@/types/database";
 import { toast } from "sonner";
+import { Eye, EyeOff } from "lucide-react";
 
 interface AddStaffDialogProps {
   open: boolean;
@@ -37,12 +38,14 @@ export function AddStaffDialog({
   const [formData, setFormData] = useState({
     name: "",
     email: "",
+    password: "",
     phone_number: "",
     role: "teacher",
     status: "active",
     joining_date: new Date().toISOString().split("T")[0],
   });
   const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,7 +54,35 @@ export function AddStaffDialog({
       return;
     }
 
+    // If password is provided, email is required
+    if (formData.password && !formData.email) {
+      toast.error("Email is required when setting a password");
+      return;
+    }
+
+    // Validate password length
+    if (formData.password && formData.password.length < 6) {
+      toast.error("Password must be at least 6 characters");
+      return;
+    }
+
     setLoading(true);
+
+    // If password is provided, create auth user first
+    if (formData.email && formData.password) {
+      const { data: authResult, error: authError } = await supabase.functions.invoke(
+        "create-staff-user",
+        {
+          body: { email: formData.email, password: formData.password },
+        }
+      );
+
+      if (authError || authResult?.error) {
+        toast.error(authResult?.error || authError?.message || "Failed to create user account");
+        setLoading(false);
+        return;
+      }
+    }
 
     // Insert staff
     const { data: staffData, error: staffError } = await supabase
@@ -82,10 +113,15 @@ export function AddStaffDialog({
       await supabase.from("staff_rooms").insert(roomInserts);
     }
 
-    toast.success("Staff added successfully");
+    toast.success(
+      formData.password 
+        ? "Staff added successfully with login access" 
+        : "Staff added successfully"
+    );
     setFormData({
       name: "",
       email: "",
+      password: "",
       phone_number: "",
       role: "teacher",
       status: "active",
@@ -135,6 +171,38 @@ export function AddStaffDialog({
               }
               placeholder="Enter email"
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="password">Password (for login access)</Label>
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                value={formData.password}
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, password: e.target.value }))
+                }
+                placeholder="Enter password (min 6 characters)"
+                className="pr-10"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                onClick={() => setShowPassword(!showPassword)}
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4 text-muted-foreground" />
+                ) : (
+                  <Eye className="h-4 w-4 text-muted-foreground" />
+                )}
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Leave empty if this staff member doesn't need login access
+            </p>
           </div>
 
           <div className="space-y-2">
