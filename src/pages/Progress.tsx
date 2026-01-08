@@ -13,8 +13,6 @@ import { id as idLocale } from "date-fns/locale";
 interface ProgressEvaluation {
   id: string;
   name: string;
-  period_start_date: string;
-  period_end_date: string;
   description: string | null;
   created_at: string;
 }
@@ -143,8 +141,7 @@ export default function Progress() {
                         <div className="flex items-center gap-2 mt-1 text-sm text-muted-foreground">
                           <Calendar className="h-4 w-4" />
                           <span>
-                            {format(new Date(evaluation.period_start_date), "d MMM yyyy", { locale: idLocale })} -{" "}
-                            {format(new Date(evaluation.period_end_date), "d MMM yyyy", { locale: idLocale })}
+                            Created {format(new Date(evaluation.created_at), "d MMM yyyy", { locale: idLocale })}
                           </span>
                         </div>
                         {evaluation.description && (

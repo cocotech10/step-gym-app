@@ -521,8 +521,6 @@ export type Database = {
           description: string | null
           id: string
           name: string
-          period_end_date: string
-          period_start_date: string
           updated_at: string
         }
         Insert: {
@@ -530,8 +528,6 @@ export type Database = {
           description?: string | null
           id?: string
           name: string
-          period_end_date: string
-          period_start_date: string
           updated_at?: string
         }
         Update: {
@@ -539,8 +535,6 @@ export type Database = {
           description?: string | null
           id?: string
           name?: string
-          period_end_date?: string
-          period_start_date?: string
           updated_at?: string
         }
         Relationships: []
