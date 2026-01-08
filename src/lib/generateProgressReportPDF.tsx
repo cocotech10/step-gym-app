@@ -295,16 +295,8 @@ export async function generateProgressReportPDF(data: ReportData) {
   y += 15;
 
   const drawAspectTable = (title: string, items: { label: string; rating: number }[], notes: string | null) => {
-    // Filter out items with rating 0 (not evaluated)
-    const ratedItems = items.filter((item) => item.rating > 0);
-    
-    // Skip this table if no items have ratings
-    if (ratedItems.length === 0) {
-      return;
-    }
-    
     // Check if we need a new page
-    const tableHeight = 10 + ratedItems.length * 8 + (notes ? 15 : 0);
+    const tableHeight = 10 + items.length * 8 + (notes ? 15 : 0);
     if (y + tableHeight > pageHeight - margin) {
       pdf.addPage();
       y = margin;
@@ -326,7 +318,7 @@ export async function generateProgressReportPDF(data: ReportData) {
     
     // Table rows
     pdf.setFont("helvetica", "normal");
-    ratedItems.forEach((item, idx) => {
+    items.forEach((item, idx) => {
       if (idx % 2 === 1) {
         pdf.setFillColor(250, 250, 250);
         pdf.rect(margin, y, contentWidth, 8, "F");
