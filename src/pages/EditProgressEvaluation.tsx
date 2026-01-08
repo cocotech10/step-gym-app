@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Save, Search, X, Star, ChevronDown } from "lucide-react";
+import { ArrowLeft, Save, Search, X, Star, ChevronDown, Clock, Calendar, User, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -140,6 +140,16 @@ export default function EditProgressEvaluation() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   
+  // Linked lesson info
+  const [lessonInfo, setLessonInfo] = useState<{
+    lessonName: string;
+    lessonCode: string;
+    lessonDate: string;
+    startTime: string;
+    endTime: string;
+    teacherName: string;
+  } | null>(null);
+  
   // Students assigned to this evaluation
   const [assignedStudents, setAssignedStudents] = useState<Student[]>([]);
   const [studentSearch, setStudentSearch] = useState("");
@@ -205,7 +215,25 @@ export default function EditProgressEvaluation() {
       setName(evalData.name);
       setDescription(evalData.description || "");
 
-      // Fetch assigned students with their details
+      // Fetch linked lesson info if room_lesson_id exists
+      if (evalData.room_lesson_id) {
+        const { data: roomLessonData } = await supabase
+          .from("room_lessons")
+          .select("*, lesson:lesson_id(name, code), staff:staff_id(name)")
+          .eq("id", evalData.room_lesson_id)
+          .maybeSingle();
+
+        if (roomLessonData) {
+          setLessonInfo({
+            lessonName: roomLessonData.lesson?.name || roomLessonData.title || "",
+            lessonCode: roomLessonData.lesson?.code || "",
+            lessonDate: roomLessonData.lesson_date,
+            startTime: roomLessonData.start_time?.slice(0, 5) || "",
+            endTime: roomLessonData.end_time?.slice(0, 5) || "",
+            teacherName: roomLessonData.staff?.name || "",
+          });
+        }
+      }
       const { data: evalStudents } = await supabase
         .from("progress_evaluation_students")
         .select("id, student_id, progress_period_id")
@@ -609,6 +637,35 @@ export default function EditProgressEvaluation() {
             <CardTitle className="text-base md:text-lg">Evaluation Information</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            {lessonInfo && (
+              <div className="rounded-lg border bg-muted/50 p-4 space-y-2">
+                <h4 className="font-medium text-sm flex items-center gap-2">
+                  <BookOpen className="h-4 w-4 text-primary" />
+                  Linked Lesson
+                </h4>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <BookOpen className="h-3.5 w-3.5" />
+                    <span>{lessonInfo.lessonName}</span>
+                    {lessonInfo.lessonCode && <span className="text-xs">({lessonInfo.lessonCode})</span>}
+                  </div>
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Calendar className="h-3.5 w-3.5" />
+                    <span>{lessonInfo.lessonDate ? new Date(lessonInfo.lessonDate).toLocaleDateString() : "N/A"}</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Clock className="h-3.5 w-3.5" />
+                    <span>{lessonInfo.startTime} - {lessonInfo.endTime}</span>
+                  </div>
+                  {lessonInfo.teacherName && (
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <User className="h-3.5 w-3.5" />
+                      <span>{lessonInfo.teacherName}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
             <div className="space-y-2">
               <Label htmlFor="name" className="text-sm">Evaluation Name *</Label>
               <Input

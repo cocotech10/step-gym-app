@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Save, Star, Search, X, Building2, Info, ChevronDown } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowLeft, Save, Star, Search, X, Building2, Info, ChevronDown, Clock, Calendar, User, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -142,9 +142,20 @@ function StarRating({
 
 export default function CreateProgressEvaluation() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  
+  // Lesson info from URL params (when coming from room schedule)
+  const roomLessonId = searchParams.get("room_lesson_id");
+  const lessonName = searchParams.get("lesson_name") || "";
+  const lessonCode = searchParams.get("lesson_code") || "";
+  const lessonDate = searchParams.get("lesson_date") || "";
+  const startTime = searchParams.get("start_time") || "";
+  const endTime = searchParams.get("end_time") || "";
+  const teacherName = searchParams.get("teacher_name") || "";
+  const hasLessonInfo = !!roomLessonId;
   
   // Room selection
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -468,6 +479,7 @@ export default function CreateProgressEvaluation() {
         .insert({
           name: name.trim(),
           description: description.trim() || null,
+          room_lesson_id: roomLessonId || null,
         })
         .select()
         .single();
@@ -625,6 +637,35 @@ export default function CreateProgressEvaluation() {
             <CardTitle className="text-base md:text-lg">Evaluation Information</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            {hasLessonInfo && (
+              <div className="rounded-lg border bg-muted/50 p-4 space-y-2">
+                <h4 className="font-medium text-sm flex items-center gap-2">
+                  <BookOpen className="h-4 w-4 text-primary" />
+                  Linked Lesson
+                </h4>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <BookOpen className="h-3.5 w-3.5" />
+                    <span>{lessonName}</span>
+                    {lessonCode && <span className="text-xs">({lessonCode})</span>}
+                  </div>
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Calendar className="h-3.5 w-3.5" />
+                    <span>{lessonDate ? new Date(lessonDate).toLocaleDateString() : "N/A"}</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Clock className="h-3.5 w-3.5" />
+                    <span>{startTime} - {endTime}</span>
+                  </div>
+                  {teacherName && (
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <User className="h-3.5 w-3.5" />
+                      <span>{teacherName}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
             <div className="space-y-2">
               <Label htmlFor="name" className="text-sm">Evaluation Name *</Label>
               <Input
