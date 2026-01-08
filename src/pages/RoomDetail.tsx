@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, ChevronLeft, ChevronRight, Users, Pencil, Trash2, Clock } from "lucide-react";
+import { ArrowLeft, Plus, ChevronLeft, ChevronRight, Users, Pencil, Trash2, Clock, ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -403,29 +403,51 @@ export default function RoomDetail() {
                                   <span>{roomLesson.staff.name}</span>
                                 </div>
                               )}
-                              <div className="flex items-center gap-2 pt-2 border-t">
+                              <div className="flex flex-col gap-2 pt-2 border-t">
                                 <Button
-                                  variant="outline"
+                                  variant="default"
                                   size="sm"
-                                  className="flex-1"
+                                  className="w-full"
                                   onClick={() => {
-                                    openEditDialog(roomLesson);
+                                    const params = new URLSearchParams({
+                                      room_lesson_id: roomLesson.id,
+                                      lesson_name: roomLesson.lesson?.name || roomLesson.title || "",
+                                      lesson_code: roomLesson.lesson?.code || "",
+                                      lesson_date: roomLesson.lesson_date,
+                                      start_time: roomLesson.start_time.slice(0, 5),
+                                      end_time: roomLesson.end_time.slice(0, 5),
+                                      teacher_name: roomLesson.staff?.name || "",
+                                    });
+                                    navigate(`/progress/create?${params.toString()}`);
                                   }}
                                 >
-                                  <Pencil className="h-3 w-3 mr-1" />
-                                  Edit
+                                  <ClipboardList className="h-3 w-3 mr-1" />
+                                  Add Evaluation
                                 </Button>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  className="flex-1 text-destructive hover:text-destructive"
-                                  onClick={() => {
-                                    openDeleteDialog(roomLesson);
-                                  }}
-                                >
-                                  <Trash2 className="h-3 w-3 mr-1" />
-                                  Remove
-                                </Button>
+                                <div className="flex items-center gap-2">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="flex-1"
+                                    onClick={() => {
+                                      openEditDialog(roomLesson);
+                                    }}
+                                  >
+                                    <Pencil className="h-3 w-3 mr-1" />
+                                    Edit
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="flex-1 text-destructive hover:text-destructive"
+                                    onClick={() => {
+                                      openDeleteDialog(roomLesson);
+                                    }}
+                                  >
+                                    <Trash2 className="h-3 w-3 mr-1" />
+                                    Remove
+                                  </Button>
+                                </div>
                               </div>
                             </div>
                           </PopoverContent>
