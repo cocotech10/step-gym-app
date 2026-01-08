@@ -1,15 +1,14 @@
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Save, Star, Search, X, Check, Building2, Info, User } from "lucide-react";
+import { ArrowLeft, Save, Star, Search, X, Building2, Info, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -160,15 +159,14 @@ export default function CreateProgressEvaluation() {
   
   // Student selection
   const [students, setStudents] = useState<Student[]>([]);
-  const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
   const [studentSearch, setStudentSearch] = useState("");
   const [loadingStudents, setLoadingStudents] = useState(false);
   
   // Per-student evaluations - keyed by student ID
   const [studentEvaluations, setStudentEvaluations] = useState<StudentEvaluationState>({});
   
-  // Currently selected student for editing
-  const [currentStudentId, setCurrentStudentId] = useState<string | null>(null);
+  // Expanded students (accordion state)
+  const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
 
   // Initialize empty evaluation for a student
   const createEmptyEvaluation = (): { evaluations: AspectEvaluation; aspectNotes: AspectNotes } => {
@@ -204,18 +202,24 @@ export default function CreateProgressEvaluation() {
     }).filter(Boolean) as typeof ASPECTS_DATA;
   }, [relevantSubAspects]);
 
-  // Get selected students list
-  const selectedStudents = useMemo(() => {
-    return students.filter(s => selectedStudentIds.has(s.id));
-  }, [students, selectedStudentIds]);
-
-  // Get current student's evaluation
-  const currentEvaluation = useMemo(() => {
-    if (!currentStudentId || !studentEvaluations[currentStudentId]) {
-      return null;
-    }
-    return studentEvaluations[currentStudentId];
-  }, [currentStudentId, studentEvaluations]);
+  // Calculate student progress (rated count / total)
+  const getStudentProgress = (studentId: string) => {
+    const studentEval = studentEvaluations[studentId];
+    if (!studentEval) return { rated: 0, total: 0 };
+    
+    let ratedCount = 0;
+    let totalCount = 0;
+    
+    filteredAspectsData.forEach((aspect) => {
+      const ratings = studentEval.evaluations[aspect.tableName];
+      aspect.subAspects.forEach((sub) => {
+        totalCount++;
+        if (ratings && ratings[sub.key] > 0) ratedCount++;
+      });
+    });
+    
+    return { rated: ratedCount, total: totalCount };
+  };
 
   // Fetch rooms on mount
   useEffect(() => {
@@ -238,14 +242,13 @@ export default function CreateProgressEvaluation() {
     fetchRooms();
   }, []);
 
-  // Fetch students and relevant sub-aspects when room is selected
+  // Fetch students when room is selected
   useEffect(() => {
     const fetchStudents = async () => {
       if (!selectedRoomId) {
         setStudents([]);
-        setSelectedStudentIds(new Set());
         setStudentEvaluations({});
-        setCurrentStudentId(null);
+        setExpandedStudentId(null);
         return;
       }
 
@@ -262,6 +265,12 @@ export default function CreateProgressEvaluation() {
         console.error(error);
       } else {
         setStudents(data || []);
+        // Initialize empty evaluations for all students
+        const initialEvaluations: StudentEvaluationState = {};
+        (data || []).forEach((student) => {
+          initialEvaluations[student.id] = createEmptyEvaluation();
+        });
+        setStudentEvaluations(initialEvaluations);
       }
       setLoadingStudents(false);
     };
@@ -367,9 +376,8 @@ export default function CreateProgressEvaluation() {
       setSelectedRoomId(null);
     } else {
       setSelectedRoomId(roomId);
-      setSelectedStudentIds(new Set());
       setStudentEvaluations({});
-      setCurrentStudentId(null);
+      setExpandedStudentId(null);
     }
   };
 
@@ -402,59 +410,8 @@ export default function CreateProgressEvaluation() {
     }));
   };
 
-  const toggleStudent = (studentId: string) => {
-    setSelectedStudentIds((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(studentId)) {
-        newSet.delete(studentId);
-        // Also remove their evaluation data
-        setStudentEvaluations((prevEval) => {
-          const { [studentId]: removed, ...rest } = prevEval;
-          return rest;
-        });
-        // If this was the current student, clear selection
-        if (currentStudentId === studentId) {
-          setCurrentStudentId(null);
-        }
-      } else {
-        newSet.add(studentId);
-        // Initialize evaluation for this student
-        setStudentEvaluations((prevEval) => ({
-          ...prevEval,
-          [studentId]: createEmptyEvaluation(),
-        }));
-        // Auto-select this student for editing if none selected
-        if (!currentStudentId) {
-          setCurrentStudentId(studentId);
-        }
-      }
-      return newSet;
-    });
-  };
-
-  const selectAllStudents = () => {
-    const allIds = new Set(filteredStudents.map(s => s.id));
-    setSelectedStudentIds(allIds);
-    // Initialize evaluations for all students
-    const newEvaluations: StudentEvaluationState = {};
-    filteredStudents.forEach(s => {
-      if (!studentEvaluations[s.id]) {
-        newEvaluations[s.id] = createEmptyEvaluation();
-      } else {
-        newEvaluations[s.id] = studentEvaluations[s.id];
-      }
-    });
-    setStudentEvaluations(newEvaluations);
-    // Auto-select first student if none selected
-    if (!currentStudentId && filteredStudents.length > 0) {
-      setCurrentStudentId(filteredStudents[0].id);
-    }
-  };
-
-  const deselectAllStudents = () => {
-    setSelectedStudentIds(new Set());
-    setStudentEvaluations({});
-    setCurrentStudentId(null);
+  const toggleStudentExpand = (studentId: string) => {
+    setExpandedStudentId((prev) => (prev === studentId ? null : studentId));
   };
 
   const filteredStudents = students.filter((student) => {
@@ -464,6 +421,26 @@ export default function CreateProgressEvaluation() {
       student.preferred_name?.toLowerCase().includes(searchLower)
     );
   });
+
+  // Get students that have at least one rating
+  const getEvaluatedStudentIds = () => {
+    const evaluatedIds: string[] = [];
+    
+    for (const studentId of Object.keys(studentEvaluations)) {
+      const studentEval = studentEvaluations[studentId];
+      if (studentEval) {
+        const hasRating = filteredAspectsData.some((aspect) => {
+          const aspectRatings = studentEval.evaluations[aspect.tableName];
+          return aspectRatings && aspect.subAspects.some((sub) => aspectRatings[sub.key] > 0);
+        });
+        if (hasRating) {
+          evaluatedIds.push(studentId);
+        }
+      }
+    }
+    
+    return evaluatedIds;
+  };
 
   const handleSave = async () => {
     // Validation
@@ -487,28 +464,9 @@ export default function CreateProgressEvaluation() {
       return;
     }
 
-    if (selectedStudentIds.size === 0) {
-      toast.error("Please select at least one student");
-      return;
-    }
-
-    // Check if at least one student has at least one rating
-    let hasAnyEvaluation = false;
-    for (const studentId of selectedStudentIds) {
-      const studentEval = studentEvaluations[studentId];
-      if (studentEval) {
-        const hasRating = filteredAspectsData.some((aspect) => {
-          const aspectRatings = studentEval.evaluations[aspect.tableName];
-          return aspectRatings && aspect.subAspects.some((sub) => aspectRatings[sub.key] > 0);
-        });
-        if (hasRating) {
-          hasAnyEvaluation = true;
-          break;
-        }
-      }
-    }
+    const evaluatedStudentIds = getEvaluatedStudentIds();
     
-    if (!hasAnyEvaluation) {
+    if (evaluatedStudentIds.length === 0) {
       toast.error("Please rate at least one sub-aspect for at least one student");
       return;
     }
@@ -529,8 +487,8 @@ export default function CreateProgressEvaluation() {
 
       if (evaluationError) throw evaluationError;
 
-      // 2. For each selected student, create progress period and ratings
-      for (const studentId of selectedStudentIds) {
+      // 2. For each student with ratings, create progress period and ratings
+      for (const studentId of evaluatedStudentIds) {
         const studentEval = studentEvaluations[studentId];
         if (!studentEval) continue;
 
@@ -650,7 +608,7 @@ export default function CreateProgressEvaluation() {
         }
       }
 
-      toast.success(`Evaluation created for ${selectedStudentIds.size} student(s)`);
+      toast.success(`Evaluation created for ${evaluatedStudentIds.length} student(s)`);
       navigate("/progress");
     } catch (error: any) {
       console.error("Error saving evaluation:", error);
@@ -659,11 +617,6 @@ export default function CreateProgressEvaluation() {
       setSaving(false);
     }
   };
-
-  // Get current student info
-  const currentStudent = useMemo(() => {
-    return selectedStudents.find(s => s.id === currentStudentId);
-  }, [selectedStudents, currentStudentId]);
 
   return (
     <DashboardLayout>
@@ -674,7 +627,7 @@ export default function CreateProgressEvaluation() {
           </Button>
           <div>
             <h1 className="text-xl md:text-2xl font-bold">Create Progress Evaluation</h1>
-            <p className="text-sm text-muted-foreground">Create an evaluation and assign to multiple students</p>
+            <p className="text-sm text-muted-foreground">Create an evaluation for students in a room</p>
           </div>
         </div>
 
@@ -763,101 +716,157 @@ export default function CreateProgressEvaluation() {
           </CardContent>
         </Card>
 
-        {/* Student Selection Section - Only show when room is selected */}
+        {/* Student List with Accordion Evaluation - Only show when room is selected */}
         {selectedRoomId && (
           <Card>
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base md:text-lg">
-                  Select Students from {rooms.find(r => r.id === selectedRoomId)?.name} *
+                  Students in {rooms.find(r => r.id === selectedRoomId)?.name}
                 </CardTitle>
                 <Badge variant="outline">
-                  {selectedStudentIds.size} selected
+                  {getEvaluatedStudentIds().length} / {students.length} evaluated
                 </Badge>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Search students by name..."
-                    value={studentSearch}
-                    onChange={(e) => setStudentSearch(e.target.value)}
-                    className="pl-9"
-                  />
-                  {studentSearch && (
-                    <button
-                      onClick={() => setStudentSearch("")}
-                      className="absolute right-3 top-1/2 -translate-y-1/2"
-                    >
-                      <X className="h-4 w-4 text-muted-foreground hover:text-foreground" />
-                    </button>
-                  )}
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={selectAllStudents}
-                  disabled={filteredStudents.length === 0}
-                >
-                  Select All
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={deselectAllStudents}
-                  disabled={selectedStudentIds.size === 0}
-                >
-                  Clear
-                </Button>
+              {/* Search */}
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search students by name..."
+                  value={studentSearch}
+                  onChange={(e) => setStudentSearch(e.target.value)}
+                  className="pl-9"
+                />
+                {studentSearch && (
+                  <button
+                    onClick={() => setStudentSearch("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2"
+                  >
+                    <X className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+                  </button>
+                )}
               </div>
 
-              {loadingStudents ? (
-                <div className="text-center py-4 text-muted-foreground">Loading students...</div>
+              {loadingStudents || loadingRelevantSubAspects ? (
+                <div className="text-center py-8 text-muted-foreground">Loading...</div>
               ) : filteredStudents.length === 0 ? (
-                <div className="text-center py-4 text-muted-foreground">
+                <div className="text-center py-8 text-muted-foreground">
                   No students registered in this room
                 </div>
+              ) : filteredAspectsData.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <Info className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                  <p>No evaluation criteria available for this room.</p>
+                  <p className="text-xs mt-1">Please ensure lessons with objectives are scheduled for this room.</p>
+                </div>
               ) : (
-                <ScrollArea className="h-[300px] border rounded-lg">
-                  <div className="p-2 space-y-1">
+                <ScrollArea className="h-[500px]">
+                  <div className="space-y-2 pr-4">
                     {filteredStudents.map((student) => {
-                      const isSelected = selectedStudentIds.has(student.id);
+                      const isExpanded = expandedStudentId === student.id;
+                      const progress = getStudentProgress(student.id);
+                      const studentEval = studentEvaluations[student.id];
+
                       return (
-                        <div
+                        <Collapsible
                           key={student.id}
-                          className={cn(
-                            "flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors",
-                            isSelected ? "bg-primary/10 border border-primary/20" : "hover:bg-muted/50"
-                          )}
-                          onClick={() => toggleStudent(student.id)}
+                          open={isExpanded}
+                          onOpenChange={() => toggleStudentExpand(student.id)}
                         >
-                          <Checkbox
-                            checked={isSelected}
-                            onCheckedChange={() => toggleStudent(student.id)}
-                            onClick={(e) => e.stopPropagation()}
-                          />
-                          {student.photo_url ? (
-                            <img
-                              src={student.photo_url}
-                              alt={student.student_name}
-                              className="h-8 w-8 rounded-full object-cover"
-                            />
-                          ) : (
-                            <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-sm font-medium">
-                              {student.student_name.charAt(0)}
+                          <CollapsibleTrigger asChild>
+                            <div
+                              className={cn(
+                                "flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors border",
+                                isExpanded 
+                                  ? "bg-primary/5 border-primary/30" 
+                                  : "hover:bg-muted/50 border-transparent"
+                              )}
+                            >
+                              {student.photo_url ? (
+                                <img
+                                  src={student.photo_url}
+                                  alt={student.student_name}
+                                  className="h-10 w-10 rounded-full object-cover"
+                                />
+                              ) : (
+                                <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-medium">
+                                  {student.student_name.charAt(0)}
+                                </div>
+                              )}
+                              <div className="flex-1 min-w-0">
+                                <p className="font-medium">
+                                  {student.preferred_name || student.student_name}
+                                </p>
+                                {student.preferred_name && (
+                                  <p className="text-xs text-muted-foreground">
+                                    {student.student_name}
+                                  </p>
+                                )}
+                              </div>
+                              <Badge 
+                                variant={progress.rated > 0 ? "default" : "secondary"}
+                                className="mr-2"
+                              >
+                                {progress.rated}/{progress.total}
+                              </Badge>
+                              <ChevronDown 
+                                className={cn(
+                                  "h-5 w-5 text-muted-foreground transition-transform",
+                                  isExpanded && "rotate-180"
+                                )} 
+                              />
                             </div>
-                          )}
-                          <div className="flex-1 min-w-0">
-                            <p className="font-medium text-sm">
-                              {student.preferred_name || student.student_name}
-                            </p>
-                          </div>
-                          {isSelected && (
-                            <Check className="h-4 w-4 text-primary" />
-                          )}
-                        </div>
+                          </CollapsibleTrigger>
+                          
+                          <CollapsibleContent>
+                            <div className="mt-2 p-4 bg-muted/30 rounded-lg border space-y-6">
+                              {/* Evaluation Form for this student */}
+                              {filteredAspectsData.map((aspectData) => {
+                                const aspectEval = studentEval?.evaluations[aspectData.tableName] || {};
+                                const aspectNote = studentEval?.aspectNotes[aspectData.tableName] || "";
+
+                                return (
+                                  <div key={aspectData.tableName} className="space-y-3">
+                                    <h4 className="font-semibold text-sm text-primary">
+                                      {aspectData.aspect}
+                                    </h4>
+                                    <div className="space-y-3">
+                                      {aspectData.subAspects.map((sub) => (
+                                        <div key={sub.key} className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                                          <div className="flex-1 min-w-0">
+                                            <p className="text-sm font-medium">{sub.name}</p>
+                                            {sub.description && (
+                                              <p className="text-xs text-muted-foreground line-clamp-1">
+                                                {sub.description}
+                                              </p>
+                                            )}
+                                          </div>
+                                          <StarRating
+                                            rating={aspectEval[sub.key] || 0}
+                                            onRatingChange={(rating) =>
+                                              handleRatingChange(student.id, aspectData.tableName, sub.key, rating)
+                                            }
+                                          />
+                                        </div>
+                                      ))}
+                                    </div>
+                                    <Textarea
+                                      placeholder={`Notes for ${aspectData.aspect}...`}
+                                      value={aspectNote}
+                                      onChange={(e) =>
+                                        handleAspectNoteChange(student.id, aspectData.tableName, e.target.value)
+                                      }
+                                      rows={2}
+                                      className="text-sm"
+                                    />
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </CollapsibleContent>
+                        </Collapsible>
                       );
                     })}
                   </div>
@@ -867,171 +876,16 @@ export default function CreateProgressEvaluation() {
           </Card>
         )}
 
-        {/* Student Evaluation Section - Only show when students are selected */}
-        {selectedStudentIds.size > 0 && filteredAspectsData.length > 0 && (
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <CardTitle className="text-base md:text-lg">Student Evaluations</CardTitle>
-                <Select
-                  value={currentStudentId || ""}
-                  onValueChange={(value) => setCurrentStudentId(value)}
-                >
-                  <SelectTrigger className="w-full sm:w-[280px]">
-                    <SelectValue placeholder="Select a student to evaluate">
-                      {currentStudent && (
-                        <div className="flex items-center gap-2">
-                          <User className="h-4 w-4" />
-                          <span>{currentStudent.preferred_name || currentStudent.student_name}</span>
-                        </div>
-                      )}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {selectedStudents.map((student) => {
-                      // Count rated items for this student
-                      const studentEval = studentEvaluations[student.id];
-                      let ratedCount = 0;
-                      if (studentEval) {
-                        filteredAspectsData.forEach((aspect) => {
-                          const ratings = studentEval.evaluations[aspect.tableName];
-                          if (ratings) {
-                            aspect.subAspects.forEach((sub) => {
-                              if (ratings[sub.key] > 0) ratedCount++;
-                            });
-                          }
-                        });
-                      }
-                      const totalItems = filteredAspectsData.reduce((sum, a) => sum + a.subAspects.length, 0);
-                      
-                      return (
-                        <SelectItem key={student.id} value={student.id}>
-                          <div className="flex items-center justify-between gap-4 w-full">
-                            <div className="flex items-center gap-2">
-                              {student.photo_url ? (
-                                <img
-                                  src={student.photo_url}
-                                  alt={student.student_name}
-                                  className="h-6 w-6 rounded-full object-cover"
-                                />
-                              ) : (
-                                <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center text-primary text-xs font-medium">
-                                  {student.student_name.charAt(0)}
-                                </div>
-                              )}
-                              <span>{student.preferred_name || student.student_name}</span>
-                            </div>
-                            <Badge variant={ratedCount > 0 ? "default" : "secondary"} className="text-xs">
-                              {ratedCount}/{totalItems}
-                            </Badge>
-                          </div>
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
-              </div>
-            </CardHeader>
-            <CardContent>
-              {/* Rating Legend */}
-              <div className="mb-4 p-3 rounded-lg bg-muted/30">
-                <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs md:text-sm text-muted-foreground">
-                  <span><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /> 1 = Still learning</span>
-                  <span><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /> 3 = Developing</span>
-                  <span><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /> 5 = Mastered</span>
-                </div>
-              </div>
-
-              {!currentStudentId ? (
-                <div className="text-center py-8 text-muted-foreground">
-                  Select a student from the dropdown above to start evaluating
-                </div>
-              ) : (
-                <div className="space-y-6">
-                  {filteredAspectsData.map((aspectGroup) => (
-                    <div key={aspectGroup.tableName} className="space-y-3">
-                      <h3 className="font-semibold text-base border-b pb-2">{aspectGroup.aspect}</h3>
-                      <div className="space-y-2">
-                        {aspectGroup.subAspects.map((subAspect) => {
-                          const rating = currentEvaluation?.evaluations?.[aspectGroup.tableName]?.[subAspect.key] || 0;
-
-                          return (
-                            <div
-                              key={subAspect.key}
-                              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-muted/50"
-                            >
-                              <div className="flex-1 min-w-0">
-                                <p className="font-medium text-sm md:text-base">{subAspect.name}</p>
-                                {subAspect.description && (
-                                  <p className="text-xs md:text-sm text-muted-foreground line-clamp-2">{subAspect.description}</p>
-                                )}
-                              </div>
-                              <div className="flex-shrink-0">
-                                <StarRating
-                                  rating={rating}
-                                  onRatingChange={(newRating) => handleRatingChange(currentStudentId, aspectGroup.tableName, subAspect.key, newRating)}
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      {/* Aspect Note */}
-                      <div className="pt-2">
-                        <Label className="text-sm text-muted-foreground">Notes for {aspectGroup.aspect}</Label>
-                        <Textarea
-                          placeholder={`Add notes about ${aspectGroup.aspect.toLowerCase()}...`}
-                          value={currentEvaluation?.aspectNotes?.[aspectGroup.tableName] || ""}
-                          onChange={(e) => handleAspectNoteChange(currentStudentId, aspectGroup.tableName, e.target.value)}
-                          rows={2}
-                          className="mt-2 text-sm"
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Loading or No Aspects Message */}
-        {selectedRoomId && loadingRelevantSubAspects && (
-          <Card>
-            <CardContent className="py-8">
-              <div className="text-center text-muted-foreground">
-                Loading evaluation criteria based on scheduled lessons...
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {selectedRoomId && !loadingRelevantSubAspects && filteredAspectsData.length === 0 && (
-          <Card>
-            <CardContent className="py-8">
-              <div className="flex flex-col items-center gap-2 text-center">
-                <Info className="h-8 w-8 text-muted-foreground" />
-                <p className="text-muted-foreground">
-                  No evaluation criteria found for this room.
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  Please ensure lessons with objectives are scheduled for this room, and that those objectives have sub-aspects assigned in the Library.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Save Button - Only show when we have aspects to evaluate and students selected */}
-        {selectedRoomId && filteredAspectsData.length > 0 && selectedStudentIds.size > 0 && (
-          <div className="flex justify-end pb-4">
-            <Button onClick={handleSave} disabled={saving} size="lg">
-              <Save className="h-4 w-4 mr-2" />
-              {saving ? "Saving..." : "Create Evaluation"}
-            </Button>
-          </div>
-        )}
+        {/* Save Button */}
+        <div className="flex justify-end gap-3 pt-2">
+          <Button variant="outline" onClick={() => navigate("/progress")}>
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={saving}>
+            <Save className="h-4 w-4 mr-2" />
+            {saving ? "Saving..." : "Save Evaluation"}
+          </Button>
+        </div>
       </div>
     </DashboardLayout>
   );
