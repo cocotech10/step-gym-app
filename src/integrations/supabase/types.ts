@@ -386,6 +386,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "fk_objective_sub_aspects_objective"
+            columns: ["objective_id"]
+            isOneToOne: false
+            referencedRelation: "objectives"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "objective_sub_aspects_objective_id_fkey"
             columns: ["objective_id"]
             isOneToOne: false
