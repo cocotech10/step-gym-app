@@ -362,42 +362,6 @@ export type Database = {
         }
         Relationships: []
       }
-      objective_domains: {
-        Row: {
-          created_at: string
-          domain_id: string
-          id: string
-          objective_id: string
-        }
-        Insert: {
-          created_at?: string
-          domain_id: string
-          id?: string
-          objective_id: string
-        }
-        Update: {
-          created_at?: string
-          domain_id?: string
-          id?: string
-          objective_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "objective_domains_domain_id_fkey"
-            columns: ["domain_id"]
-            isOneToOne: false
-            referencedRelation: "domains"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "objective_domains_objective_id_fkey"
-            columns: ["objective_id"]
-            isOneToOne: false
-            referencedRelation: "objectives"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       objective_sub_aspects: {
         Row: {
           category: string
