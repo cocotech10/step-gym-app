@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Save, Search, X, Check, Star } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -124,6 +125,8 @@ function StarRating({
 export default function EditProgressEvaluation() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { staffInfo } = useAuth();
+  const isSuperAdmin = staffInfo?.role === "super admin";
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");
@@ -160,6 +163,13 @@ export default function EditProgressEvaluation() {
   });
 
   useEffect(() => {
+    // Redirect non-Super Admin users
+    if (!isSuperAdmin) {
+      toast.error("Access denied. Only Super Admin can edit evaluations.");
+      navigate("/progress");
+      return;
+    }
+
     const fetchEvaluation = async () => {
       if (!id) return;
 
@@ -206,7 +216,7 @@ export default function EditProgressEvaluation() {
     };
 
     fetchEvaluation();
-  }, [id, navigate]);
+  }, [id, navigate, isSuperAdmin]);
 
   const fetchRatings = async (progressPeriodId: string) => {
     const [bodyRes, locomotorRes, objectRes, socialRes] = await Promise.all([
