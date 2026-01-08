@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Save, Star, Search, X, Check, Building2 } from "lucide-react";
+import { ArrowLeft, Save, Star, Search, X, Check, Building2, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -31,47 +31,56 @@ interface Student {
   } | null;
 }
 
+interface RelevantSubAspect {
+  category: string;
+  sub_aspect_key: string;
+}
+
 // Define aspects matching the 4 database tables
 const ASPECTS_DATA = [
   {
     aspect: "Body Management",
     tableName: "student_progress_body_management" as const,
+    categoryKey: "body_management",
     subAspects: [
-      { key: "balance_static_rating", name: "Balance Static", description: null },
-      { key: "balance_dynamic_rating", name: "Balance Dynamic", description: null },
-      { key: "rolling_rating", name: "Rolling", description: null },
-      { key: "hanging_rating", name: "Hanging", description: null },
-      { key: "posture_rating", name: "Posture", description: null },
+      { key: "balance_static_rating", subAspectKey: "balance_static", name: "Balance Static", description: null },
+      { key: "balance_dynamic_rating", subAspectKey: "balance_dynamic", name: "Balance Dynamic", description: null },
+      { key: "rolling_rating", subAspectKey: "rolling", name: "Rolling", description: null },
+      { key: "hanging_rating", subAspectKey: "hanging", name: "Hanging", description: null },
+      { key: "posture_rating", subAspectKey: "posture", name: "Posture", description: null },
     ],
   },
   {
     aspect: "Locomotor Skills",
     tableName: "student_progress_locomotor_skills" as const,
+    categoryKey: "locomotor_skills",
     subAspects: [
-      { key: "running_rating", name: "Running", description: null },
-      { key: "jumping_rating", name: "Jumping", description: null },
-      { key: "hopping_rating", name: "Hopping", description: null },
-      { key: "skipping_rating", name: "Skipping", description: null },
+      { key: "running_rating", subAspectKey: "running", name: "Running", description: null },
+      { key: "jumping_rating", subAspectKey: "jumping", name: "Jumping", description: null },
+      { key: "hopping_rating", subAspectKey: "hopping", name: "Hopping", description: null },
+      { key: "skipping_rating", subAspectKey: "skipping", name: "Skipping", description: null },
     ],
   },
   {
     aspect: "Object Control",
     tableName: "student_progress_object_control" as const,
+    categoryKey: "object_control",
     subAspects: [
-      { key: "throwing_rating", name: "Throwing", description: null },
-      { key: "catching_rating", name: "Catching", description: null },
-      { key: "kicking_rating", name: "Kicking", description: null },
-      { key: "visual_motor_coordination_rating", name: "Visual Motor Coordination", description: null },
+      { key: "throwing_rating", subAspectKey: "throwing", name: "Throwing", description: null },
+      { key: "catching_rating", subAspectKey: "catching", name: "Catching", description: null },
+      { key: "kicking_rating", subAspectKey: "kicking", name: "Kicking", description: null },
+      { key: "visual_motor_coordination_rating", subAspectKey: "visual_motor_coordination", name: "Visual Motor Coordination", description: null },
     ],
   },
   {
     aspect: "Social & Emotional",
     tableName: "student_progress_social_emotional" as const,
+    categoryKey: "social_emotional",
     subAspects: [
-      { key: "self_awareness_rating", name: "Self-Awareness", description: "Recognizing emotions (happy, sad, angry), strengths, and limitations." },
-      { key: "self_management_regulation_rating", name: "Self-Management/Regulation", description: "Handling emotions, stress, and impulses in different situations (e.g., managing frustration)." },
-      { key: "social_awareness_rating", name: "Social Awareness", description: "Understanding others' perspectives, showing empathy, and appreciating diversity." },
-      { key: "relationship_skills_rating", name: "Relationship Skills", description: "Communicating, cooperating, sharing, resolving conflicts, and forming healthy bonds with family and friends." },
+      { key: "self_awareness_rating", subAspectKey: "self_awareness", name: "Self-Awareness", description: "Recognizing emotions (happy, sad, angry), strengths, and limitations." },
+      { key: "self_management_regulation_rating", subAspectKey: "self_management_regulation", name: "Self-Management/Regulation", description: "Handling emotions, stress, and impulses in different situations (e.g., managing frustration)." },
+      { key: "social_awareness_rating", subAspectKey: "social_awareness", name: "Social Awareness", description: "Understanding others' perspectives, showing empathy, and appreciating diversity." },
+      { key: "relationship_skills_rating", subAspectKey: "relationship_skills", name: "Relationship Skills", description: "Communicating, cooperating, sharing, resolving conflicts, and forming healthy bonds with family and friends." },
     ],
   },
 ];
@@ -134,6 +143,10 @@ export default function CreateProgressEvaluation() {
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [loadingRooms, setLoadingRooms] = useState(true);
   
+  // Relevant sub-aspects based on room's scheduled lessons
+  const [relevantSubAspects, setRelevantSubAspects] = useState<RelevantSubAspect[]>([]);
+  const [loadingRelevantSubAspects, setLoadingRelevantSubAspects] = useState(false);
+  
   // Student selection
   const [students, setStudents] = useState<Student[]>([]);
   const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
@@ -159,6 +172,26 @@ export default function CreateProgressEvaluation() {
     return initial;
   });
 
+  // Filter ASPECTS_DATA based on relevant sub-aspects from scheduled lessons
+  const filteredAspectsData = useMemo(() => {
+    if (relevantSubAspects.length === 0) return [];
+    
+    return ASPECTS_DATA.map((aspect) => {
+      const filteredSubAspects = aspect.subAspects.filter((sub) =>
+        relevantSubAspects.some(
+          (rel) => rel.category === aspect.categoryKey && rel.sub_aspect_key === sub.subAspectKey
+        )
+      );
+      
+      if (filteredSubAspects.length === 0) return null;
+      
+      return {
+        ...aspect,
+        subAspects: filteredSubAspects,
+      };
+    }).filter(Boolean) as typeof ASPECTS_DATA;
+  }, [relevantSubAspects]);
+
   // Fetch rooms on mount
   useEffect(() => {
     const fetchRooms = async () => {
@@ -180,7 +213,7 @@ export default function CreateProgressEvaluation() {
     fetchRooms();
   }, []);
 
-  // Fetch students when room is selected
+  // Fetch students and relevant sub-aspects when room is selected
   useEffect(() => {
     const fetchStudents = async () => {
       if (!selectedRoomId) {
@@ -207,6 +240,99 @@ export default function CreateProgressEvaluation() {
     };
 
     fetchStudents();
+  }, [selectedRoomId]);
+
+  // Fetch relevant sub-aspects based on room's scheduled lessons
+  useEffect(() => {
+    const fetchRelevantSubAspects = async () => {
+      if (!selectedRoomId) {
+        setRelevantSubAspects([]);
+        return;
+      }
+
+      setLoadingRelevantSubAspects(true);
+      
+      try {
+        // 1. Get all lessons scheduled for this room
+        const { data: roomLessons, error: roomLessonsError } = await supabase
+          .from("room_lessons")
+          .select("lesson_id")
+          .eq("room_id", selectedRoomId);
+
+        if (roomLessonsError) throw roomLessonsError;
+        if (!roomLessons || roomLessons.length === 0) {
+          setRelevantSubAspects([]);
+          setLoadingRelevantSubAspects(false);
+          return;
+        }
+
+        const lessonIds = [...new Set(roomLessons.map(rl => rl.lesson_id).filter(Boolean))];
+        
+        if (lessonIds.length === 0) {
+          setRelevantSubAspects([]);
+          setLoadingRelevantSubAspects(false);
+          return;
+        }
+
+        // 2. Get all lesson activities for these lessons
+        const { data: lessonActivities, error: activitiesError } = await supabase
+          .from("lesson_activities")
+          .select("objective")
+          .in("lesson_id", lessonIds);
+
+        if (activitiesError) throw activitiesError;
+        if (!lessonActivities || lessonActivities.length === 0) {
+          setRelevantSubAspects([]);
+          setLoadingRelevantSubAspects(false);
+          return;
+        }
+
+        const objectiveTitles = [...new Set(lessonActivities.map(la => la.objective).filter(Boolean))];
+        
+        if (objectiveTitles.length === 0) {
+          setRelevantSubAspects([]);
+          setLoadingRelevantSubAspects(false);
+          return;
+        }
+
+        // 3. Get objectives matching these titles
+        const { data: objectives, error: objectivesError } = await supabase
+          .from("objectives")
+          .select("id, title")
+          .in("title", objectiveTitles);
+
+        if (objectivesError) throw objectivesError;
+        if (!objectives || objectives.length === 0) {
+          setRelevantSubAspects([]);
+          setLoadingRelevantSubAspects(false);
+          return;
+        }
+
+        const objectiveIds = objectives.map(o => o.id);
+
+        // 4. Get all sub-aspects linked to these objectives
+        const { data: subAspects, error: subAspectsError } = await supabase
+          .from("objective_sub_aspects")
+          .select("category, sub_aspect_key")
+          .in("objective_id", objectiveIds);
+
+        if (subAspectsError) throw subAspectsError;
+
+        // Remove duplicates
+        const uniqueSubAspects = subAspects
+          ? [...new Map(subAspects.map(item => [`${item.category}-${item.sub_aspect_key}`, item])).values()]
+          : [];
+
+        setRelevantSubAspects(uniqueSubAspects);
+      } catch (error) {
+        console.error("Error fetching relevant sub-aspects:", error);
+        setRelevantSubAspects([]);
+      } finally {
+        setLoadingRelevantSubAspects(false);
+      }
+    };
+
+    fetchRelevantSubAspects();
   }, [selectedRoomId]);
 
   const handleRoomSelect = (roomId: string) => {
@@ -290,10 +416,11 @@ export default function CreateProgressEvaluation() {
       return;
     }
 
-    // Check if at least one evaluation has a rating
-    const hasEvaluations = Object.values(evaluations).some((aspectRatings) =>
-      Object.values(aspectRatings).some((rating) => rating > 0)
-    );
+    // Check if at least one evaluation has a rating (only check filtered aspects)
+    const hasEvaluations = filteredAspectsData.some((aspect) => {
+      const aspectRatings = evaluations[aspect.tableName];
+      return aspectRatings && aspect.subAspects.some((sub) => aspectRatings[sub.key] > 0);
+    });
     if (!hasEvaluations) {
       toast.error("Please rate at least one sub-aspect");
       return;
@@ -315,8 +442,8 @@ export default function CreateProgressEvaluation() {
 
       if (evaluationError) throw evaluationError;
 
-      // Combine aspect notes into description
-      const aspectNotesText = ASPECTS_DATA
+      // Combine aspect notes into description (only from filtered aspects)
+      const aspectNotesText = filteredAspectsData
         .filter((aspect) => aspectNotes[aspect.tableName]?.trim())
         .map((aspect) => `[${aspect.aspect}]\n${aspectNotes[aspect.tableName]}`)
         .join("\n\n");
@@ -352,70 +479,83 @@ export default function CreateProgressEvaluation() {
         if (linkError) throw linkError;
 
         // Insert ratings for this student's progress period
+        // Only insert for aspects that are in the filtered list
         
         // Body Management
-        const bodyRatings = ratings["student_progress_body_management"];
-        if (bodyRatings && Object.values(bodyRatings).some((r) => r > 0)) {
-          const { error } = await supabase
-            .from("student_progress_body_management")
-            .insert({
-              progress_period_id: periodData.id,
-              balance_static_rating: bodyRatings.balance_static_rating,
-              balance_dynamic_rating: bodyRatings.balance_dynamic_rating,
-              rolling_rating: bodyRatings.rolling_rating,
-              hanging_rating: bodyRatings.hanging_rating,
-              posture_rating: bodyRatings.posture_rating,
-              notes: aspectNotes["student_progress_body_management"] || null,
-            });
-          if (error) throw error;
+        const hasBodyManagement = filteredAspectsData.some(a => a.tableName === "student_progress_body_management");
+        if (hasBodyManagement) {
+          const bodyRatings = ratings["student_progress_body_management"];
+          if (bodyRatings && Object.values(bodyRatings).some((r) => r > 0)) {
+            const { error } = await supabase
+              .from("student_progress_body_management")
+              .insert({
+                progress_period_id: periodData.id,
+                balance_static_rating: bodyRatings.balance_static_rating || 0,
+                balance_dynamic_rating: bodyRatings.balance_dynamic_rating || 0,
+                rolling_rating: bodyRatings.rolling_rating || 0,
+                hanging_rating: bodyRatings.hanging_rating || 0,
+                posture_rating: bodyRatings.posture_rating || 0,
+                notes: aspectNotes["student_progress_body_management"] || null,
+              });
+            if (error) throw error;
+          }
         }
 
         // Locomotor Skills
-        const locomotorRatings = ratings["student_progress_locomotor_skills"];
-        if (locomotorRatings && Object.values(locomotorRatings).some((r) => r > 0)) {
-          const { error } = await supabase
-            .from("student_progress_locomotor_skills")
-            .insert({
-              progress_period_id: periodData.id,
-              running_rating: locomotorRatings.running_rating,
-              jumping_rating: locomotorRatings.jumping_rating,
-              hopping_rating: locomotorRatings.hopping_rating,
-              skipping_rating: locomotorRatings.skipping_rating,
-              notes: aspectNotes["student_progress_locomotor_skills"] || null,
-            });
-          if (error) throw error;
+        const hasLocomotor = filteredAspectsData.some(a => a.tableName === "student_progress_locomotor_skills");
+        if (hasLocomotor) {
+          const locomotorRatings = ratings["student_progress_locomotor_skills"];
+          if (locomotorRatings && Object.values(locomotorRatings).some((r) => r > 0)) {
+            const { error } = await supabase
+              .from("student_progress_locomotor_skills")
+              .insert({
+                progress_period_id: periodData.id,
+                running_rating: locomotorRatings.running_rating || 0,
+                jumping_rating: locomotorRatings.jumping_rating || 0,
+                hopping_rating: locomotorRatings.hopping_rating || 0,
+                skipping_rating: locomotorRatings.skipping_rating || 0,
+                notes: aspectNotes["student_progress_locomotor_skills"] || null,
+              });
+            if (error) throw error;
+          }
         }
 
         // Object Control
-        const objectRatings = ratings["student_progress_object_control"];
-        if (objectRatings && Object.values(objectRatings).some((r) => r > 0)) {
-          const { error } = await supabase
-            .from("student_progress_object_control")
-            .insert({
-              progress_period_id: periodData.id,
-              throwing_rating: objectRatings.throwing_rating,
-              catching_rating: objectRatings.catching_rating,
-              kicking_rating: objectRatings.kicking_rating,
-              visual_motor_coordination_rating: objectRatings.visual_motor_coordination_rating,
-              notes: aspectNotes["student_progress_object_control"] || null,
-            });
-          if (error) throw error;
+        const hasObjectControl = filteredAspectsData.some(a => a.tableName === "student_progress_object_control");
+        if (hasObjectControl) {
+          const objectRatings = ratings["student_progress_object_control"];
+          if (objectRatings && Object.values(objectRatings).some((r) => r > 0)) {
+            const { error } = await supabase
+              .from("student_progress_object_control")
+              .insert({
+                progress_period_id: periodData.id,
+                throwing_rating: objectRatings.throwing_rating || 0,
+                catching_rating: objectRatings.catching_rating || 0,
+                kicking_rating: objectRatings.kicking_rating || 0,
+                visual_motor_coordination_rating: objectRatings.visual_motor_coordination_rating || 0,
+                notes: aspectNotes["student_progress_object_control"] || null,
+              });
+            if (error) throw error;
+          }
         }
 
         // Social & Emotional
-        const socialRatings = ratings["student_progress_social_emotional"];
-        if (socialRatings && Object.values(socialRatings).some((r) => r > 0)) {
-          const { error } = await supabase
-            .from("student_progress_social_emotional")
-            .insert({
-              progress_period_id: periodData.id,
-              self_awareness_rating: socialRatings.self_awareness_rating,
-              self_management_regulation_rating: socialRatings.self_management_regulation_rating,
-              social_awareness_rating: socialRatings.social_awareness_rating,
-              relationship_skills_rating: socialRatings.relationship_skills_rating,
-              notes: aspectNotes["student_progress_social_emotional"] || null,
-            });
-          if (error) throw error;
+        const hasSocialEmotional = filteredAspectsData.some(a => a.tableName === "student_progress_social_emotional");
+        if (hasSocialEmotional) {
+          const socialRatings = ratings["student_progress_social_emotional"];
+          if (socialRatings && Object.values(socialRatings).some((r) => r > 0)) {
+            const { error } = await supabase
+              .from("student_progress_social_emotional")
+              .insert({
+                progress_period_id: periodData.id,
+                self_awareness_rating: socialRatings.self_awareness_rating || 0,
+                self_management_regulation_rating: socialRatings.self_management_regulation_rating || 0,
+                social_awareness_rating: socialRatings.social_awareness_rating || 0,
+                relationship_skills_rating: socialRatings.relationship_skills_rating || 0,
+                notes: aspectNotes["student_progress_social_emotional"] || null,
+              });
+            if (error) throw error;
+          }
         }
       }
 
@@ -631,19 +771,48 @@ export default function CreateProgressEvaluation() {
           </Card>
         )}
 
-        {/* Rating Legend */}
-        <Card className="bg-muted/30">
-          <CardContent className="py-3 px-4">
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs md:text-sm text-muted-foreground">
-              <span><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /> 1 = Still learning</span>
-              <span><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /> 3 = Developing</span>
-              <span><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /> 5 = Mastered</span>
-            </div>
-          </CardContent>
-        </Card>
+        {/* Rating Legend - Only show when we have aspects to evaluate */}
+        {selectedRoomId && filteredAspectsData.length > 0 && (
+          <Card className="bg-muted/30">
+            <CardContent className="py-3 px-4">
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs md:text-sm text-muted-foreground">
+                <span><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /> 1 = Still learning</span>
+                <span><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /> 3 = Developing</span>
+                <span><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /><Star className="inline h-3 w-3 fill-yellow-400 text-yellow-400" /> 5 = Mastered</span>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
-        {/* Aspects Evaluation */}
-        {ASPECTS_DATA.map((aspectGroup) => (
+        {/* Loading or No Aspects Message */}
+        {selectedRoomId && loadingRelevantSubAspects && (
+          <Card>
+            <CardContent className="py-8">
+              <div className="text-center text-muted-foreground">
+                Loading evaluation criteria based on scheduled lessons...
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {selectedRoomId && !loadingRelevantSubAspects && filteredAspectsData.length === 0 && (
+          <Card>
+            <CardContent className="py-8">
+              <div className="flex flex-col items-center gap-2 text-center">
+                <Info className="h-8 w-8 text-muted-foreground" />
+                <p className="text-muted-foreground">
+                  No evaluation criteria found for this room.
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  Please ensure lessons with objectives are scheduled for this room, and that those objectives have sub-aspects assigned in the Library.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Aspects Evaluation - Only show filtered aspects based on scheduled lessons */}
+        {selectedRoomId && !loadingRelevantSubAspects && filteredAspectsData.map((aspectGroup) => (
           <Card key={aspectGroup.tableName}>
             <CardHeader className="pb-3">
               <CardTitle className="text-base md:text-lg">{aspectGroup.aspect}</CardTitle>
@@ -691,13 +860,15 @@ export default function CreateProgressEvaluation() {
           </Card>
         ))}
 
-        {/* Save Button */}
-        <div className="flex justify-end pb-4">
-          <Button onClick={handleSave} disabled={saving} size="lg">
-            <Save className="h-4 w-4 mr-2" />
-            {saving ? "Saving..." : "Create Evaluation"}
-          </Button>
-        </div>
+        {/* Save Button - Only show when we have aspects to evaluate */}
+        {selectedRoomId && filteredAspectsData.length > 0 && (
+          <div className="flex justify-end pb-4">
+            <Button onClick={handleSave} disabled={saving} size="lg">
+              <Save className="h-4 w-4 mr-2" />
+              {saving ? "Saving..." : "Create Evaluation"}
+            </Button>
+          </div>
+        )}
       </div>
     </DashboardLayout>
   );
