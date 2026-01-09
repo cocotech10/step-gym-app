@@ -36,7 +36,6 @@ interface ActivityRow {
   duration: string;
   domain: string;
   objective: string;
-  activity: string;
 }
 
 interface Domain {
@@ -50,11 +49,6 @@ interface Objective {
   exercise_raw: string;
 }
 
-interface Activity {
-  id: string;
-  exercise_raw: string;
-  exercise_enhanced: string | null;
-}
 
 // Searchable Select Component
 interface SearchableSelectProps<T> {
@@ -159,22 +153,19 @@ export default function CreateLesson() {
   // Library data
   const [domains, setDomains] = useState<Domain[]>([]);
   const [objectives, setObjectives] = useState<Objective[]>([]);
-  const [libraryActivities, setLibraryActivities] = useState<Activity[]>([]);
 
   useEffect(() => {
     fetchLibraryData();
   }, []);
 
   const fetchLibraryData = async () => {
-    const [domainsRes, objectivesRes, activitiesRes] = await Promise.all([
+    const [domainsRes, objectivesRes] = await Promise.all([
       supabase.from("domains").select("id, name").order("name"),
-      supabase.from("objectives").select("id, title, exercise_raw").order("title"),
-      supabase.from("activities").select("id, exercise_raw, exercise_enhanced").order("exercise_raw")
+      supabase.from("objectives").select("id, title, exercise_raw").order("title")
     ]);
 
     if (domainsRes.data) setDomains(domainsRes.data);
     if (objectivesRes.data) setObjectives(objectivesRes.data);
-    if (activitiesRes.data) setLibraryActivities(activitiesRes.data);
   };
 
   const addActivity = () => {
@@ -184,8 +175,7 @@ export default function CreateLesson() {
         id: crypto.randomUUID(),
         duration: "",
         domain: "",
-        objective: "",
-        activity: ""
+        objective: ""
       }
     ]);
   };
@@ -206,11 +196,6 @@ export default function CreateLesson() {
     return firstLine.length > 50 ? firstLine.substring(0, 50) + '...' : firstLine;
   };
 
-  const getActivityTitle = (act: Activity) => {
-    const text = act.exercise_enhanced || act.exercise_raw;
-    const firstLine = text.split('\n')[0];
-    return firstLine.length > 50 ? firstLine.substring(0, 50) + '...' : firstLine;
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -244,7 +229,6 @@ export default function CreateLesson() {
           duration: a.duration || null,
           domain: a.domain || null,
           objective: a.objective || null,
-          activity: a.activity || null,
           sort_order: index
         }));
 
@@ -344,11 +328,10 @@ export default function CreateLesson() {
                 <div className="border rounded-lg overflow-hidden">
                   <Table>
                     <TableHeader>
-                      <TableRow>
+                    <TableRow>
                         <TableHead className="w-[100px]">Duration</TableHead>
                         <TableHead className="w-[150px]">Domain</TableHead>
                         <TableHead>Objective</TableHead>
-                        <TableHead>Activity</TableHead>
                         <TableHead className="w-[60px]"></TableHead>
                       </TableRow>
                     </TableHeader>
@@ -388,16 +371,6 @@ export default function CreateLesson() {
                               getItemLabel={getObjectiveTitle}
                               getItemValue={(obj) => obj.title || getObjectiveTitle(obj)}
                               placeholder="Select objective"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <SearchableSelect
-                              items={libraryActivities}
-                              value={activity.activity}
-                              onSelect={(value) => updateActivity(activity.id, "activity", value)}
-                              getItemLabel={getActivityTitle}
-                              getItemValue={getActivityTitle}
-                              placeholder="Select activity"
                             />
                           </TableCell>
                           <TableCell>
