@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { SubAspectsSelector } from "@/components/objectives/SubAspectsSelector";
 import { getCategoryForSubAspect } from "@/data/subAspects";
+import { MediaUploader } from "@/components/objectives/MediaUploader";
 
 interface ObjectiveSections {
   deskripsi: string;
@@ -32,6 +33,7 @@ const CreateObjective = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [selectedSubAspects, setSelectedSubAspects] = useState<string[]>([]);
+  const [mediaUrls, setMediaUrls] = useState<string[]>([]);
 
   const combineExercise = (): string => {
     const parts: string[] = [];
@@ -107,6 +109,7 @@ const CreateObjective = () => {
           title: title.trim(),
           exercise_raw: exerciseText,
           exercise_enhanced: exerciseText,
+          media_urls: mediaUrls,
         })
         .select("id")
         .single();
@@ -213,6 +216,15 @@ const CreateObjective = () => {
                 selectedSubAspects={selectedSubAspects}
                 onSelectionChange={setSelectedSubAspects}
               />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Media</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <MediaUploader mediaUrls={mediaUrls} onMediaChange={setMediaUrls} />
             </CardContent>
           </Card>
 
