@@ -4,7 +4,6 @@ import { Plus, BookOpen, Search, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -27,6 +26,7 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { toast } from "sonner";
+import { getLessonColorClasses } from "@/lib/lessonColors";
 
 interface Lesson {
   id: string;
@@ -138,7 +138,9 @@ export default function Lessons() {
                     >
                       <TableCell className="font-medium">{lesson.name}</TableCell>
                       <TableCell>
-                        <Badge variant="secondary">{lesson.code}</Badge>
+                        <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-medium ${getLessonColorClasses(lesson.id)}`}>
+                          {lesson.code}
+                        </span>
                       </TableCell>
                       <TableCell>
                         {format(new Date(lesson.period_start_date), "dd MMM yyyy")} - {format(new Date(lesson.period_end_date), "dd MMM yyyy")}
