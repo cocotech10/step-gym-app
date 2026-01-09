@@ -14,6 +14,7 @@ interface ProgressPeriod {
   id: string;
   period_start_date: string;
   period_end_date: string;
+  evaluation_name?: string | null;
 }
 
 interface BodyMeasurement {
@@ -24,49 +25,45 @@ interface BodyMeasurement {
   measurement_date: string;
 }
 
-interface BodyManagement {
-  balance_static_rating: number;
-  balance_dynamic_rating: number;
-  rolling_rating: number;
-  hanging_rating: number;
-  posture_rating: number;
-  notes: string | null;
+interface ProgressSkillData {
+  balance_static_rating?: number;
+  balance_dynamic_rating?: number;
+  rolling_rating?: number;
+  hanging_rating?: number;
+  posture_rating?: number;
+  running_rating?: number;
+  jumping_rating?: number;
+  hopping_rating?: number;
+  skipping_rating?: number;
+  throwing_rating?: number;
+  catching_rating?: number;
+  kicking_rating?: number;
+  visual_motor_coordination_rating?: number;
+  self_awareness_rating?: number;
+  self_management_regulation_rating?: number;
+  social_awareness_rating?: number;
+  relationship_skills_rating?: number;
+  notes?: string | null;
 }
 
-interface LocomotorSkills {
-  running_rating: number;
-  jumping_rating: number;
-  hopping_rating: number;
-  skipping_rating: number;
-  notes: string | null;
-}
-
-interface ObjectControl {
-  throwing_rating: number;
-  catching_rating: number;
-  kicking_rating: number;
-  visual_motor_coordination_rating: number;
-  notes: string | null;
-}
-
-interface SocialEmotional {
-  self_awareness_rating: number;
-  self_management_regulation_rating: number;
-  social_awareness_rating: number;
-  relationship_skills_rating: number;
-  notes: string | null;
+interface PeriodSkillData {
+  periodId: string;
+  periodStartDate: string;
+  periodEndDate: string;
+  evaluationName: string | null;
+  bodyManagement: ProgressSkillData | null;
+  locomotorSkills: ProgressSkillData | null;
+  objectControl: ProgressSkillData | null;
+  socialEmotional: ProgressSkillData | null;
 }
 
 interface ReportData {
   student: Student;
-  period: ProgressPeriod;
+  periods: ProgressPeriod[];
+  allPeriodSkillData: PeriodSkillData[];
   measurement: BodyMeasurement | null;
   allMeasurements: BodyMeasurement[];
   attendanceRate: number;
-  bodyManagement: BodyManagement | null;
-  locomotorSkills: LocomotorSkills | null;
-  objectControl: ObjectControl | null;
-  socialEmotional: SocialEmotional | null;
   developmentFeedback: string;
   futurePlanning: string;
 }
@@ -74,7 +71,13 @@ interface ReportData {
 const STAR_LABELS = ["★", "★★", "★★★", "★★★★", "★★★★★"];
 
 function getRatingStars(rating: number): string {
+  if (rating === 0) return "-";
   return STAR_LABELS[Math.min(Math.max(rating - 1, 0), 4)];
+}
+
+function getFieldValue(data: ProgressSkillData | null, fieldName: string): number {
+  if (!data) return 0;
+  return (data as Record<string, number | string | null | undefined>)[fieldName] as number || 0;
 }
 
 export async function generateProgressReportPDF(data: ReportData) {
@@ -84,7 +87,9 @@ export async function generateProgressReportPDF(data: ReportData) {
   const margin = 20;
   const contentWidth = pageWidth - margin * 2;
   
-  const periodDates = `${format(new Date(data.period.period_start_date), "d MMMM yyyy", { locale: idLocale })} - ${format(new Date(data.period.period_end_date), "d MMMM yyyy", { locale: idLocale })}`;
+  const firstPeriod = data.periods[0];
+  const lastPeriod = data.periods[data.periods.length - 1];
+  const periodDates = `${format(new Date(firstPeriod.period_start_date), "d MMMM yyyy", { locale: idLocale })} - ${format(new Date(lastPeriod.period_end_date), "d MMMM yyyy", { locale: idLocale })}`;
 
   // ========== PAGE 1: Student Info ==========
   let y = margin;
@@ -98,7 +103,10 @@ export async function generateProgressReportPDF(data: ReportData) {
   pdf.setFontSize(12);
   pdf.setFont("helvetica", "normal");
   pdf.text(periodDates, pageWidth / 2, y, { align: "center" });
-  y += 20;
+  y += 6;
+  pdf.setFontSize(10);
+  pdf.text(`Based on ${data.periods.length} evaluations`, pageWidth / 2, y, { align: "center" });
+  y += 15;
 
   // Student photo placeholder
   const photoSize = 50;
@@ -260,126 +268,150 @@ export async function generateProgressReportPDF(data: ReportData) {
       
       // Color the progress based on positive/negative or BMI category
       if (row.isBMI) {
-        // For BMI, color based on category
         if (row.progress === "Normal weight") {
-          pdf.setTextColor(34, 139, 34); // Green
+          pdf.setTextColor(34, 139, 34);
         } else if (row.progress === "Underweight") {
-          pdf.setTextColor(100, 100, 100); // Gray
+          pdf.setTextColor(100, 100, 100);
         } else {
-          pdf.setTextColor(220, 53, 69); // Red for Overweight/Obese
+          pdf.setTextColor(220, 53, 69);
         }
       } else {
         const isPositive = row.progress.startsWith("+");
         const isNegative = row.progress.startsWith("-");
         if (isPositive) {
-          pdf.setTextColor(34, 139, 34); // Green
+          pdf.setTextColor(34, 139, 34);
         } else if (isNegative) {
-          pdf.setTextColor(220, 53, 69); // Red
+          pdf.setTextColor(220, 53, 69);
         }
       }
       pdf.text(row.progress, margin + colW * 3 + 5, y + 5.5);
-      pdf.setTextColor(0, 0, 0); // Reset to black
+      pdf.setTextColor(0, 0, 0);
       y += 8;
     });
     
     y += 10;
   }
 
-  // ========== PAGE 2: Aspects Table ==========
+  // ========== PAGE 2: Aspects Table with Start/End Period Comparison ==========
   pdf.addPage();
   y = margin;
   
   pdf.setFontSize(18);
   pdf.setFont("helvetica", "bold");
   pdf.text("Progress Evaluation", pageWidth / 2, y, { align: "center" });
-  y += 15;
+  y += 8;
+  pdf.setFontSize(10);
+  pdf.setFont("helvetica", "normal");
+  pdf.text("Comparing Start Period vs End Period", pageWidth / 2, y, { align: "center" });
+  y += 12;
 
-  const drawAspectTable = (title: string, items: { label: string; rating: number }[], notes: string | null) => {
+  const firstSkillData = data.allPeriodSkillData[0];
+  const lastSkillData = data.allPeriodSkillData[data.allPeriodSkillData.length - 1];
+  
+  const startLabel = firstSkillData?.evaluationName || format(new Date(firstSkillData?.periodStartDate), "MMM yyyy");
+  const endLabel = lastSkillData?.evaluationName || format(new Date(lastSkillData?.periodStartDate), "MMM yyyy");
+
+  const drawComparisonTable = (
+    title: string, 
+    items: { label: string; field: string }[],
+    category: "bodyManagement" | "locomotorSkills" | "objectControl" | "socialEmotional"
+  ) => {
+    // Filter items that have at least one rating
+    const ratedItems = items.filter(item => {
+      const startRating = getFieldValue(firstSkillData?.[category], item.field);
+      const endRating = getFieldValue(lastSkillData?.[category], item.field);
+      return startRating > 0 || endRating > 0;
+    });
+
+    if (ratedItems.length === 0) return;
+
     // Check if we need a new page
-    const tableHeight = 10 + items.length * 8 + (notes ? 15 : 0);
+    const tableHeight = 18 + ratedItems.length * 8;
     if (y + tableHeight > pageHeight - margin) {
       pdf.addPage();
       y = margin;
     }
     
-    pdf.setFontSize(14);
+    pdf.setFontSize(12);
     pdf.setFont("helvetica", "bold");
     pdf.text(title, margin, y);
-    y += 8;
+    y += 6;
     
     // Table header
     pdf.setFillColor(240, 240, 240);
     pdf.rect(margin, y, contentWidth, 8, "F");
-    pdf.setFontSize(10);
+    pdf.setFontSize(9);
     pdf.setFont("helvetica", "bold");
+    const col1W = contentWidth * 0.4;
+    const col2W = contentWidth * 0.3;
+    const col3W = contentWidth * 0.3;
     pdf.text("Sub-Aspect", margin + 5, y + 5.5);
-    pdf.text("Rating", margin + contentWidth - 40, y + 5.5);
+    pdf.text("Start Period", margin + col1W + 5, y + 5.5);
+    pdf.text("End Period", margin + col1W + col2W + 5, y + 5.5);
     y += 8;
+
+    // Period labels row
+    pdf.setFillColor(248, 248, 248);
+    pdf.rect(margin, y, contentWidth, 6, "F");
+    pdf.setFontSize(8);
+    pdf.setFont("helvetica", "italic");
+    pdf.text(startLabel.substring(0, 20), margin + col1W + 5, y + 4);
+    pdf.text(endLabel.substring(0, 20), margin + col1W + col2W + 5, y + 4);
+    y += 6;
     
     // Table rows
     pdf.setFont("helvetica", "normal");
-    items.forEach((item, idx) => {
+    pdf.setFontSize(10);
+    ratedItems.forEach((item, idx) => {
       if (idx % 2 === 1) {
         pdf.setFillColor(250, 250, 250);
         pdf.rect(margin, y, contentWidth, 8, "F");
       }
+      
+      const startRating = getFieldValue(firstSkillData?.[category], item.field);
+      const endRating = getFieldValue(lastSkillData?.[category], item.field);
+      
       pdf.text(item.label, margin + 5, y + 5.5);
-      pdf.text(getRatingStars(item.rating), margin + contentWidth - 40, y + 5.5);
+      pdf.text(getRatingStars(startRating), margin + col1W + 5, y + 5.5);
+      pdf.text(getRatingStars(endRating), margin + col1W + col2W + 5, y + 5.5);
       y += 8;
     });
     
-    if (notes) {
-      y += 3;
-      pdf.setFontSize(9);
-      pdf.setFont("helvetica", "italic");
-      const noteLines = pdf.splitTextToSize(`Notes: ${notes}`, contentWidth - 10);
-      pdf.text(noteLines, margin + 5, y);
-      y += noteLines.length * 4;
-    }
-    
-    y += 10;
+    y += 8;
   };
 
   // Body Management
-  if (data.bodyManagement) {
-    drawAspectTable("A. Body Management", [
-      { label: "Balance Static", rating: data.bodyManagement.balance_static_rating },
-      { label: "Balance Dynamic", rating: data.bodyManagement.balance_dynamic_rating },
-      { label: "Rolling", rating: data.bodyManagement.rolling_rating },
-      { label: "Hanging", rating: data.bodyManagement.hanging_rating },
-      { label: "Posture", rating: data.bodyManagement.posture_rating },
-    ], data.bodyManagement.notes);
-  }
+  drawComparisonTable("A. Body Management", [
+    { label: "Balance Static", field: "balance_static_rating" },
+    { label: "Balance Dynamic", field: "balance_dynamic_rating" },
+    { label: "Rolling", field: "rolling_rating" },
+    { label: "Hanging", field: "hanging_rating" },
+    { label: "Posture", field: "posture_rating" },
+  ], "bodyManagement");
 
   // Locomotor Skills
-  if (data.locomotorSkills) {
-    drawAspectTable("B. Locomotor Skills", [
-      { label: "Running", rating: data.locomotorSkills.running_rating },
-      { label: "Jumping", rating: data.locomotorSkills.jumping_rating },
-      { label: "Hopping", rating: data.locomotorSkills.hopping_rating },
-      { label: "Skipping", rating: data.locomotorSkills.skipping_rating },
-    ], data.locomotorSkills.notes);
-  }
+  drawComparisonTable("B. Locomotor Skills", [
+    { label: "Running", field: "running_rating" },
+    { label: "Jumping", field: "jumping_rating" },
+    { label: "Hopping", field: "hopping_rating" },
+    { label: "Skipping", field: "skipping_rating" },
+  ], "locomotorSkills");
 
   // Object Control
-  if (data.objectControl) {
-    drawAspectTable("C. Object Control", [
-      { label: "Throwing", rating: data.objectControl.throwing_rating },
-      { label: "Catching", rating: data.objectControl.catching_rating },
-      { label: "Kicking", rating: data.objectControl.kicking_rating },
-      { label: "Visual Motor Coordination", rating: data.objectControl.visual_motor_coordination_rating },
-    ], data.objectControl.notes);
-  }
+  drawComparisonTable("C. Object Control", [
+    { label: "Throwing", field: "throwing_rating" },
+    { label: "Catching", field: "catching_rating" },
+    { label: "Kicking", field: "kicking_rating" },
+    { label: "Visual Motor Coordination", field: "visual_motor_coordination_rating" },
+  ], "objectControl");
 
   // Social & Emotional
-  if (data.socialEmotional) {
-    drawAspectTable("D. Social & Emotional", [
-      { label: "Self-Awareness", rating: data.socialEmotional.self_awareness_rating },
-      { label: "Self-Management/Regulation", rating: data.socialEmotional.self_management_regulation_rating },
-      { label: "Social Awareness", rating: data.socialEmotional.social_awareness_rating },
-      { label: "Relationship Skills", rating: data.socialEmotional.relationship_skills_rating },
-    ], data.socialEmotional.notes);
-  }
+  drawComparisonTable("D. Social & Emotional", [
+    { label: "Self-Awareness", field: "self_awareness_rating" },
+    { label: "Self-Management/Regulation", field: "self_management_regulation_rating" },
+    { label: "Social Awareness", field: "social_awareness_rating" },
+    { label: "Relationship Skills", field: "relationship_skills_rating" },
+  ], "socialEmotional");
 
   // ========== PAGE 3: Development Feedback ==========
   pdf.addPage();
@@ -419,7 +451,7 @@ export async function generateProgressReportPDF(data: ReportData) {
   }
 
   // Download
-  const fileName = `Progress_Report_${data.student.student_name.replace(/\s+/g, "_")}_${format(new Date(data.period.period_start_date), "yyyy-MM-dd")}.pdf`;
+  const fileName = `Progress_Report_${data.student.student_name.replace(/\s+/g, "_")}_${format(new Date(firstPeriod.period_start_date), "yyyy-MM-dd")}.pdf`;
   pdf.save(fileName);
 }
 

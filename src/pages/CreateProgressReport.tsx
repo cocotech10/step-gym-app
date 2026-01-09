@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -26,6 +27,7 @@ interface ProgressPeriod {
   period_start_date: string;
   period_end_date: string;
   description: string | null;
+  evaluation_name?: string | null;
 }
 
 interface Student {
@@ -44,37 +46,36 @@ interface BodyMeasurement {
   measurement_date: string;
 }
 
-interface BodyManagement {
-  balance_static_rating: number;
-  balance_dynamic_rating: number;
-  rolling_rating: number;
-  hanging_rating: number;
-  posture_rating: number;
-  notes: string | null;
+interface ProgressSkillData {
+  balance_static_rating?: number;
+  balance_dynamic_rating?: number;
+  rolling_rating?: number;
+  hanging_rating?: number;
+  posture_rating?: number;
+  running_rating?: number;
+  jumping_rating?: number;
+  hopping_rating?: number;
+  skipping_rating?: number;
+  throwing_rating?: number;
+  catching_rating?: number;
+  kicking_rating?: number;
+  visual_motor_coordination_rating?: number;
+  self_awareness_rating?: number;
+  self_management_regulation_rating?: number;
+  social_awareness_rating?: number;
+  relationship_skills_rating?: number;
+  notes?: string | null;
 }
 
-interface LocomotorSkills {
-  running_rating: number;
-  jumping_rating: number;
-  hopping_rating: number;
-  skipping_rating: number;
-  notes: string | null;
-}
-
-interface ObjectControl {
-  throwing_rating: number;
-  catching_rating: number;
-  kicking_rating: number;
-  visual_motor_coordination_rating: number;
-  notes: string | null;
-}
-
-interface SocialEmotional {
-  self_awareness_rating: number;
-  self_management_regulation_rating: number;
-  social_awareness_rating: number;
-  relationship_skills_rating: number;
-  notes: string | null;
+interface PeriodSkillData {
+  periodId: string;
+  periodStartDate: string;
+  periodEndDate: string;
+  evaluationName: string | null;
+  bodyManagement: ProgressSkillData | null;
+  locomotorSkills: ProgressSkillData | null;
+  objectControl: ProgressSkillData | null;
+  socialEmotional: ProgressSkillData | null;
 }
 
 interface ExistingReport {
@@ -88,22 +89,20 @@ interface ExistingReport {
 export default function CreateProgressReport() {
   const { studentId } = useParams<{ studentId: string }>();
   const [searchParams] = useSearchParams();
-  const periodId = searchParams.get("periodId");
+  const periodIdsParam = searchParams.get("periodIds");
+  const periodIds = periodIdsParam ? periodIdsParam.split(",") : [];
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
   const [student, setStudent] = useState<Student | null>(null);
-  const [period, setPeriod] = useState<ProgressPeriod | null>(null);
+  const [periods, setPeriods] = useState<ProgressPeriod[]>([]);
+  const [allPeriodSkillData, setAllPeriodSkillData] = useState<PeriodSkillData[]>([]);
   const [existingReport, setExistingReport] = useState<ExistingReport | null>(null);
   
   // Preview data
   const [measurement, setMeasurement] = useState<BodyMeasurement | null>(null);
   const [allMeasurements, setAllMeasurements] = useState<BodyMeasurement[]>([]);
   const [attendanceRate, setAttendanceRate] = useState(0);
-  const [bodyManagement, setBodyManagement] = useState<BodyManagement | null>(null);
-  const [locomotorSkills, setLocomotorSkills] = useState<LocomotorSkills | null>(null);
-  const [objectControl, setObjectControl] = useState<ObjectControl | null>(null);
-  const [socialEmotional, setSocialEmotional] = useState<SocialEmotional | null>(null);
   
   const [developmentFeedback, setDevelopmentFeedback] = useState("");
   const [futurePlanning, setFuturePlanning] = useState("");
@@ -115,39 +114,68 @@ export default function CreateProgressReport() {
   const [previewOpen, setPreviewOpen] = useState(false);
 
   useEffect(() => {
-    if (!studentId || !periodId) return;
+    if (!studentId || periodIds.length < 2) return;
     
     const fetchData = async () => {
       setLoading(true);
       
-      // Fetch all data in parallel
-      const [
-        studentRes,
-        periodRes,
-        reportRes,
-        measurementRes,
-        allMeasurementsRes,
-        attendanceRes,
-        bodyMgmtRes,
-        locomotorRes,
-        objectCtrlRes,
-        socialRes,
-      ] = await Promise.all([
-        supabase
-          .from("students")
-          .select("id, student_name, preferred_name, photo_url, date_of_birth")
-          .eq("id", studentId)
-          .single(),
-        supabase
-          .from("student_progress_periods")
-          .select("*")
-          .eq("id", periodId)
-          .single(),
-        supabase
-          .from("student_progress_reports")
-          .select("*")
-          .eq("progress_period_id", periodId)
-          .maybeSingle(),
+      // Fetch student data
+      const { data: studentData } = await supabase
+        .from("students")
+        .select("id, student_name, preferred_name, photo_url, date_of_birth")
+        .eq("id", studentId)
+        .single();
+      
+      if (studentData) setStudent(studentData);
+
+      // Fetch all selected periods
+      const { data: periodsData } = await supabase
+        .from("student_progress_periods")
+        .select("*")
+        .in("id", periodIds)
+        .order("period_start_date", { ascending: true });
+
+      // Fetch evaluation names for each period
+      const periodsWithNames: ProgressPeriod[] = [];
+      for (const period of periodsData || []) {
+        const { data: evalData } = await supabase
+          .from("progress_evaluation_students")
+          .select("progress_evaluations(name)")
+          .eq("progress_period_id", period.id)
+          .maybeSingle();
+        
+        periodsWithNames.push({
+          ...period,
+          evaluation_name: (evalData?.progress_evaluations as { name: string } | null)?.name || null,
+        });
+      }
+      setPeriods(periodsWithNames);
+
+      // Fetch skill data for all periods
+      const allSkillData: PeriodSkillData[] = [];
+      for (const period of periodsWithNames) {
+        const [bodyMgmtRes, locomotorRes, objectCtrlRes, socialRes] = await Promise.all([
+          supabase.from("student_progress_body_management").select("*").eq("progress_period_id", period.id).maybeSingle(),
+          supabase.from("student_progress_locomotor_skills").select("*").eq("progress_period_id", period.id).maybeSingle(),
+          supabase.from("student_progress_object_control").select("*").eq("progress_period_id", period.id).maybeSingle(),
+          supabase.from("student_progress_social_emotional").select("*").eq("progress_period_id", period.id).maybeSingle(),
+        ]);
+
+        allSkillData.push({
+          periodId: period.id,
+          periodStartDate: period.period_start_date,
+          periodEndDate: period.period_end_date,
+          evaluationName: period.evaluation_name || null,
+          bodyManagement: bodyMgmtRes.data,
+          locomotorSkills: locomotorRes.data,
+          objectControl: objectCtrlRes.data,
+          socialEmotional: socialRes.data,
+        });
+      }
+      setAllPeriodSkillData(allSkillData);
+
+      // Fetch measurements and attendance
+      const [measurementRes, allMeasurementsRes, attendanceRes] = await Promise.all([
         supabase
           .from("student_body_measurements")
           .select("*")
@@ -164,56 +192,36 @@ export default function CreateProgressReport() {
           .from("attendance_records")
           .select("status")
           .eq("student_id", studentId),
-        supabase
-          .from("student_progress_body_management")
-          .select("*")
-          .eq("progress_period_id", periodId)
-          .maybeSingle(),
-        supabase
-          .from("student_progress_locomotor_skills")
-          .select("*")
-          .eq("progress_period_id", periodId)
-          .maybeSingle(),
-        supabase
-          .from("student_progress_object_control")
-          .select("*")
-          .eq("progress_period_id", periodId)
-          .maybeSingle(),
-        supabase
-          .from("student_progress_social_emotional")
-          .select("*")
-          .eq("progress_period_id", periodId)
-          .maybeSingle(),
       ]);
-      
-      if (studentRes.data) setStudent(studentRes.data);
-      if (periodRes.data) setPeriod(periodRes.data);
-      
-      // Set preview data
+
       if (measurementRes.data) setMeasurement(measurementRes.data);
       setAllMeasurements(allMeasurementsRes.data || []);
-      if (bodyMgmtRes.data) setBodyManagement(bodyMgmtRes.data);
-      if (locomotorRes.data) setLocomotorSkills(locomotorRes.data);
-      if (objectCtrlRes.data) setObjectControl(objectCtrlRes.data);
-      if (socialRes.data) setSocialEmotional(socialRes.data);
-      
+
       // Calculate attendance rate
       const attendanceRecords = attendanceRes.data || [];
       const totalAttendance = attendanceRecords.length;
       const presentCount = attendanceRecords.filter((r) => r.status === "present").length;
       setAttendanceRate(totalAttendance > 0 ? Math.round((presentCount / totalAttendance) * 100) : 0);
-      
-      if (reportRes.data) {
-        setExistingReport(reportRes.data);
-        setDevelopmentFeedback(reportRes.data.development_feedback_enhanced || reportRes.data.development_feedback_raw || "");
-        setFuturePlanning(reportRes.data.future_planning_enhanced || reportRes.data.future_planning_raw || "");
+
+      // Check for existing report using the latest period
+      const latestPeriodId = periodIds[periodIds.length - 1];
+      const { data: reportData } = await supabase
+        .from("student_progress_reports")
+        .select("*")
+        .eq("progress_period_id", latestPeriodId)
+        .maybeSingle();
+
+      if (reportData) {
+        setExistingReport(reportData);
+        setDevelopmentFeedback(reportData.development_feedback_enhanced || reportData.development_feedback_raw || "");
+        setFuturePlanning(reportData.future_planning_enhanced || reportData.future_planning_raw || "");
       }
-      
+
       setLoading(false);
     };
     
     fetchData();
-  }, [studentId, periodId]);
+  }, [studentId, periodIdsParam]);
 
   const enhanceNotes = async (type: "development_feedback" | "future_planning") => {
     const notes = type === "development_feedback" ? developmentFeedback : futurePlanning;
@@ -229,9 +237,34 @@ export default function CreateProgressReport() {
     setEnhancing(true);
     
     try {
-      const periodDates = period 
-        ? `${format(new Date(period.period_start_date), "d MMMM yyyy", { locale: idLocale })} - ${format(new Date(period.period_end_date), "d MMMM yyyy", { locale: idLocale })}`
-        : "";
+      // Build comprehensive context from all periods
+      const periodsContext = allPeriodSkillData.map(pd => {
+        const periodLabel = pd.evaluationName || `${format(new Date(pd.periodStartDate), "MMM yyyy")} - ${format(new Date(pd.periodEndDate), "MMM yyyy")}`;
+        const skills: string[] = [];
+        
+        if (pd.bodyManagement) {
+          const bm = pd.bodyManagement;
+          skills.push(`Body Management: Balance Static ${bm.balance_static_rating}/5, Balance Dynamic ${bm.balance_dynamic_rating}/5, Rolling ${bm.rolling_rating}/5, Hanging ${bm.hanging_rating}/5, Posture ${bm.posture_rating}/5`);
+        }
+        if (pd.locomotorSkills) {
+          const ls = pd.locomotorSkills;
+          skills.push(`Locomotor: Running ${ls.running_rating}/5, Jumping ${ls.jumping_rating}/5, Hopping ${ls.hopping_rating}/5, Skipping ${ls.skipping_rating}/5`);
+        }
+        if (pd.objectControl) {
+          const oc = pd.objectControl;
+          skills.push(`Object Control: Throwing ${oc.throwing_rating}/5, Catching ${oc.catching_rating}/5, Kicking ${oc.kicking_rating}/5, Visual Motor Coordination ${oc.visual_motor_coordination_rating}/5`);
+        }
+        if (pd.socialEmotional) {
+          const se = pd.socialEmotional;
+          skills.push(`Social-Emotional: Self-Awareness ${se.self_awareness_rating}/5, Self-Management ${se.self_management_regulation_rating}/5, Social Awareness ${se.social_awareness_rating}/5, Relationship Skills ${se.relationship_skills_rating}/5`);
+        }
+        
+        return `${periodLabel}:\n${skills.join("\n")}`;
+      }).join("\n\n");
+
+      const firstPeriod = periods[0];
+      const lastPeriod = periods[periods.length - 1];
+      const periodDates = `${format(new Date(firstPeriod.period_start_date), "d MMMM yyyy", { locale: idLocale })} - ${format(new Date(lastPeriod.period_end_date), "d MMMM yyyy", { locale: idLocale })}`;
         
       const { data, error } = await supabase.functions.invoke("enhance-notes", {
         body: {
@@ -239,6 +272,7 @@ export default function CreateProgressReport() {
           type,
           studentName: student?.student_name || "",
           periodDates,
+          progressContext: periodsContext,
         },
       });
       
@@ -255,13 +289,14 @@ export default function CreateProgressReport() {
   };
 
   const saveReport = async () => {
-    if (!studentId || !periodId) return;
+    if (!studentId || periodIds.length === 0) return;
     
     setSaving(true);
     
     try {
+      const latestPeriodId = periodIds[periodIds.length - 1];
       const reportData = {
-        progress_period_id: periodId,
+        progress_period_id: latestPeriodId,
         student_id: studentId,
         development_feedback_raw: developmentFeedback,
         development_feedback_enhanced: developmentFeedback,
@@ -309,14 +344,11 @@ export default function CreateProgressReport() {
 
       await generateProgressReportPDF({
         student: student!,
-        period: period!,
+        periods,
+        allPeriodSkillData,
         measurement,
         allMeasurements,
         attendanceRate,
-        bodyManagement,
-        locomotorSkills,
-        objectControl,
-        socialEmotional,
         developmentFeedback,
         futurePlanning,
       });
@@ -338,15 +370,26 @@ export default function CreateProgressReport() {
     );
   }
 
-  if (!student || !period) {
+  if (!student || periods.length < 2) {
     return (
       <DashboardLayout>
-        <div className="text-center py-8">Data not found</div>
+        <div className="text-center py-8">
+          <p>Please select at least 2 progress evaluations to create a report.</p>
+          <Button 
+            variant="outline" 
+            className="mt-4"
+            onClick={() => navigate(`/students/${studentId}?tab=progress`)}
+          >
+            Go Back
+          </Button>
+        </div>
       </DashboardLayout>
     );
   }
 
-  const periodDates = `${format(new Date(period.period_start_date), "d MMMM yyyy", { locale: idLocale })} - ${format(new Date(period.period_end_date), "d MMMM yyyy", { locale: idLocale })}`;
+  const firstPeriod = periods[0];
+  const lastPeriod = periods[periods.length - 1];
+  const periodDates = `${format(new Date(firstPeriod.period_start_date), "d MMMM yyyy", { locale: idLocale })} - ${format(new Date(lastPeriod.period_end_date), "d MMMM yyyy", { locale: idLocale })}`;
 
   return (
     <DashboardLayout>
@@ -366,6 +409,24 @@ export default function CreateProgressReport() {
             </p>
           </div>
         </div>
+
+        {/* Selected Evaluations Summary */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Selected Evaluations ({periods.length})</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-2">
+              {periods.map((period, idx) => (
+                <Badge key={period.id} variant={idx === 0 ? "secondary" : idx === periods.length - 1 ? "default" : "outline"}>
+                  {idx === 0 && "Start: "}
+                  {idx === periods.length - 1 && "End: "}
+                  {period.evaluation_name || format(new Date(period.period_start_date), "MMM yyyy")}
+                </Badge>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
 
         <div className="grid gap-6">
           {/* Development Area Feedback */}
@@ -448,14 +509,11 @@ export default function CreateProgressReport() {
                 </DialogHeader>
                 <ReportPreview
                   student={student}
-                  period={period}
+                  periods={periods}
+                  allPeriodSkillData={allPeriodSkillData}
                   measurement={measurement}
                   allMeasurements={allMeasurements}
                   attendanceRate={attendanceRate}
-                  bodyManagement={bodyManagement}
-                  locomotorSkills={locomotorSkills}
-                  objectControl={objectControl}
-                  socialEmotional={socialEmotional}
                   developmentFeedback={developmentFeedback}
                   futurePlanning={futurePlanning}
                 />
