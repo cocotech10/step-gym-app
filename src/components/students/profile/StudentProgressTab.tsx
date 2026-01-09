@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Trash2, Eye, FileText, Download, Loader2 } from "lucide-react";
+import { Trash2, Eye, FileText, Loader2, CheckSquare, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { ViewEditProgressDialog } from "./ViewEditProgressDialog";
-import { generateProgressReportPDF } from "@/lib/generateProgressReportPDF";
 
 interface ProgressPeriod {
   id: string;
@@ -20,13 +19,6 @@ interface ProgressPeriod {
   evaluation_name?: string | null;
 }
 
-interface ProgressReport {
-  id: string;
-  progress_period_id: string;
-  development_feedback_enhanced: string | null;
-  future_planning_enhanced: string | null;
-}
-
 interface StudentProgressTabProps {
   studentId: string;
   studentName: string;
@@ -35,11 +27,10 @@ interface StudentProgressTabProps {
 export function StudentProgressTab({ studentId, studentName }: StudentProgressTabProps) {
   const navigate = useNavigate();
   const [periods, setPeriods] = useState<ProgressPeriod[]>([]);
-  const [reports, setReports] = useState<Record<string, ProgressReport>>({});
   const [loading, setLoading] = useState(true);
   const [selectedPeriod, setSelectedPeriod] = useState<ProgressPeriod | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [selectedPeriodIds, setSelectedPeriodIds] = useState<string[]>([]);
 
   const fetchPeriods = async () => {
     // Fetch periods with evaluation names
@@ -74,24 +65,8 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
     setLoading(false);
   };
 
-  const fetchReports = async () => {
-    const { data } = await supabase
-      .from("student_progress_reports")
-      .select("id, progress_period_id, development_feedback_enhanced, future_planning_enhanced")
-      .eq("student_id", studentId);
-
-    if (data) {
-      const reportsMap: Record<string, ProgressReport> = {};
-      data.forEach((r) => {
-        reportsMap[r.progress_period_id] = r;
-      });
-      setReports(reportsMap);
-    }
-  };
-
   useEffect(() => {
     fetchPeriods();
-    fetchReports();
   }, [studentId]);
 
   const handleDelete = async (periodId: string) => {
@@ -106,8 +81,8 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
       toast.error("Failed to delete record");
     } else {
       toast.success("Record deleted");
+      setSelectedPeriodIds(prev => prev.filter(id => id !== periodId));
       fetchPeriods();
-      fetchReports();
     }
   };
 
@@ -116,90 +91,34 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
     setDialogOpen(true);
   };
 
-  const handleDownloadReport = async (period: ProgressPeriod) => {
-    const report = reports[period.id];
-    if (!report?.development_feedback_enhanced || !report?.future_planning_enhanced) {
-      toast.error("Please create and generate the report first");
+  const togglePeriodSelection = (periodId: string) => {
+    setSelectedPeriodIds(prev => 
+      prev.includes(periodId) 
+        ? prev.filter(id => id !== periodId)
+        : [...prev, periodId]
+    );
+  };
+
+  const handleCreateReport = () => {
+    if (selectedPeriodIds.length < 2) {
+      toast.error("Please select at least 2 progress evaluations to create a report");
       return;
     }
+    
+    // Sort selected periods by date to ensure correct order
+    const sortedIds = selectedPeriodIds
+      .map(id => periods.find(p => p.id === id)!)
+      .sort((a, b) => new Date(a.period_start_date).getTime() - new Date(b.period_start_date).getTime())
+      .map(p => p.id);
+    
+    navigate(`/students/${studentId}/create-report?periodIds=${sortedIds.join(",")}`);
+  };
 
-    setDownloadingId(period.id);
-
-    try {
-      // Fetch student data
-      const { data: student } = await supabase
-        .from("students")
-        .select("id, student_name, preferred_name, photo_url, date_of_birth")
-        .eq("id", studentId)
-        .single();
-
-      if (!student) throw new Error("Student not found");
-
-      // Fetch all required data
-      const [measurementRes, allMeasurementsRes, attendanceRes, bodyMgmtRes, locomotorRes, objectCtrlRes, socialRes] = await Promise.all([
-        supabase
-          .from("student_body_measurements")
-          .select("*")
-          .eq("student_id", studentId)
-          .order("measurement_date", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
-        supabase
-          .from("student_body_measurements")
-          .select("*")
-          .eq("student_id", studentId)
-          .order("measurement_date", { ascending: true }),
-        supabase
-          .from("attendance_records")
-          .select("status")
-          .eq("student_id", studentId),
-        supabase
-          .from("student_progress_body_management")
-          .select("*")
-          .eq("progress_period_id", period.id)
-          .maybeSingle(),
-        supabase
-          .from("student_progress_locomotor_skills")
-          .select("*")
-          .eq("progress_period_id", period.id)
-          .maybeSingle(),
-        supabase
-          .from("student_progress_object_control")
-          .select("*")
-          .eq("progress_period_id", period.id)
-          .maybeSingle(),
-        supabase
-          .from("student_progress_social_emotional")
-          .select("*")
-          .eq("progress_period_id", period.id)
-          .maybeSingle(),
-      ]);
-
-      const attendanceRecords = attendanceRes.data || [];
-      const totalAttendance = attendanceRecords.length;
-      const presentCount = attendanceRecords.filter((r: { status: string }) => r.status === "present").length;
-      const attendanceRate = totalAttendance > 0 ? Math.round((presentCount / totalAttendance) * 100) : 0;
-
-      await generateProgressReportPDF({
-        student,
-        period,
-        measurement: measurementRes.data,
-        allMeasurements: allMeasurementsRes.data || [],
-        attendanceRate,
-        bodyManagement: bodyMgmtRes.data,
-        locomotorSkills: locomotorRes.data,
-        objectControl: objectCtrlRes.data,
-        socialEmotional: socialRes.data,
-        developmentFeedback: report.development_feedback_enhanced,
-        futurePlanning: report.future_planning_enhanced,
-      });
-
-      toast.success("PDF downloaded!");
-    } catch (error) {
-      console.error("Error downloading report:", error);
-      toast.error("Failed to download report");
-    } finally {
-      setDownloadingId(null);
+  const selectAll = () => {
+    if (selectedPeriodIds.length === periods.length) {
+      setSelectedPeriodIds([]);
+    } else {
+      setSelectedPeriodIds(periods.map(p => p.id));
     }
   };
 
@@ -209,78 +128,138 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
 
   return (
     <div className="space-y-6">
-
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle>Records</CardTitle>
+          <div className="flex items-center gap-2">
+            {periods.length >= 2 && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={selectAll}
+                >
+                  {selectedPeriodIds.length === periods.length ? "Deselect All" : "Select All"}
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={handleCreateReport}
+                  disabled={selectedPeriodIds.length < 2}
+                >
+                  <FileText className="h-4 w-4 mr-1" />
+                  Create Report ({selectedPeriodIds.length} selected)
+                </Button>
+              </>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           {periods.length === 0 ? (
             <p className="text-muted-foreground text-center py-4">
               No records yet. Add your first evaluation.
             </p>
+          ) : periods.length < 2 ? (
+            <div className="space-y-4">
+              <p className="text-muted-foreground text-center py-2 text-sm">
+                You need at least 2 progress evaluations to create a report.
+              </p>
+              {periods.map((period) => (
+                <div
+                  key={period.id}
+                  className="flex items-center justify-between p-4 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
+                >
+                  <div className="flex-1 min-w-0">
+                    {period.evaluation_name && (
+                      <p className="text-sm font-semibold text-primary">
+                        {period.evaluation_name}
+                      </p>
+                    )}
+                    <p className="font-medium text-muted-foreground">
+                      {format(new Date(period.period_start_date), "d MMMM yyyy", { locale: idLocale })} -{" "}
+                      {format(new Date(period.period_end_date), "d MMMM yyyy", { locale: idLocale })}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 ml-4 flex-wrap">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleViewEdit(period)}
+                    >
+                      <Eye className="h-4 w-4 mr-1" />
+                      View
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => handleDelete(period.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : (
             <div className="space-y-3">
               {periods.map((period) => {
-                const hasReport = reports[period.id]?.development_feedback_enhanced && reports[period.id]?.future_planning_enhanced;
+                const isSelected = selectedPeriodIds.includes(period.id);
                 
                 return (
                   <div
                     key={period.id}
-                    className="flex items-center justify-between p-4 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
+                    className={`flex items-center justify-between p-4 rounded-lg border transition-colors cursor-pointer ${
+                      isSelected 
+                        ? "bg-primary/10 border-primary" 
+                        : "bg-card hover:bg-muted/50"
+                    }`}
+                    onClick={() => togglePeriodSelection(period.id)}
                   >
-                    <div className="flex-1 min-w-0">
-                      {period.evaluation_name && (
-                        <p className="text-sm font-semibold text-primary">
-                          {period.evaluation_name}
+                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                      <button
+                        type="button"
+                        className="flex-shrink-0"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          togglePeriodSelection(period.id);
+                        }}
+                      >
+                        {isSelected ? (
+                          <CheckSquare className="h-5 w-5 text-primary" />
+                        ) : (
+                          <Square className="h-5 w-5 text-muted-foreground" />
+                        )}
+                      </button>
+                      <div className="min-w-0">
+                        {period.evaluation_name && (
+                          <p className="text-sm font-semibold text-primary">
+                            {period.evaluation_name}
+                          </p>
+                        )}
+                        <p className="font-medium text-muted-foreground">
+                          {format(new Date(period.period_start_date), "d MMMM yyyy", { locale: idLocale })} -{" "}
+                          {format(new Date(period.period_end_date), "d MMMM yyyy", { locale: idLocale })}
                         </p>
-                      )}
-                      <p className="font-medium text-muted-foreground">
-                        {format(new Date(period.period_start_date), "d MMMM yyyy", { locale: idLocale })} -{" "}
-                        {format(new Date(period.period_end_date), "d MMMM yyyy", { locale: idLocale })}
-                      </p>
-                      {hasReport && (
-                        <span className="inline-flex items-center text-xs text-green-600 mt-1">
-                          <FileText className="h-3 w-3 mr-1" />
-                          Report ready
-                        </span>
-                      )}
+                      </div>
                     </div>
                     <div className="flex items-center gap-2 ml-4 flex-wrap">
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => handleViewEdit(period)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleViewEdit(period);
+                        }}
                       >
                         <Eye className="h-4 w-4 mr-1" />
                         View
                       </Button>
                       <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => navigate(`/students/${studentId}/create-report?periodId=${period.id}`)}
-                      >
-                        <FileText className="h-4 w-4 mr-1" />
-                        Create Report
-                      </Button>
-                      {hasReport && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleDownloadReport(period)}
-                          disabled={downloadingId === period.id}
-                        >
-                          {downloadingId === period.id ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Download className="h-4 w-4" />
-                          )}
-                        </Button>
-                      )}
-                      <Button
                         variant="destructive"
                         size="sm"
-                        onClick={() => handleDelete(period.id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDelete(period.id);
+                        }}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>

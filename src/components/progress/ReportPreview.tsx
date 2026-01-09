@@ -26,6 +26,7 @@ interface ProgressPeriod {
   id: string;
   period_start_date: string;
   period_end_date: string;
+  evaluation_name?: string | null;
 }
 
 interface BodyMeasurement {
@@ -36,54 +37,51 @@ interface BodyMeasurement {
   measurement_date: string;
 }
 
-interface BodyManagement {
-  balance_static_rating: number;
-  balance_dynamic_rating: number;
-  rolling_rating: number;
-  hanging_rating: number;
-  posture_rating: number;
-  notes: string | null;
+interface ProgressSkillData {
+  balance_static_rating?: number;
+  balance_dynamic_rating?: number;
+  rolling_rating?: number;
+  hanging_rating?: number;
+  posture_rating?: number;
+  running_rating?: number;
+  jumping_rating?: number;
+  hopping_rating?: number;
+  skipping_rating?: number;
+  throwing_rating?: number;
+  catching_rating?: number;
+  kicking_rating?: number;
+  visual_motor_coordination_rating?: number;
+  self_awareness_rating?: number;
+  self_management_regulation_rating?: number;
+  social_awareness_rating?: number;
+  relationship_skills_rating?: number;
+  notes?: string | null;
 }
 
-interface LocomotorSkills {
-  running_rating: number;
-  jumping_rating: number;
-  hopping_rating: number;
-  skipping_rating: number;
-  notes: string | null;
-}
-
-interface ObjectControl {
-  throwing_rating: number;
-  catching_rating: number;
-  kicking_rating: number;
-  visual_motor_coordination_rating: number;
-  notes: string | null;
-}
-
-interface SocialEmotional {
-  self_awareness_rating: number;
-  self_management_regulation_rating: number;
-  social_awareness_rating: number;
-  relationship_skills_rating: number;
-  notes: string | null;
+interface PeriodSkillData {
+  periodId: string;
+  periodStartDate: string;
+  periodEndDate: string;
+  evaluationName: string | null;
+  bodyManagement: ProgressSkillData | null;
+  locomotorSkills: ProgressSkillData | null;
+  objectControl: ProgressSkillData | null;
+  socialEmotional: ProgressSkillData | null;
 }
 
 interface ReportPreviewProps {
   student: Student;
-  period: ProgressPeriod;
+  periods: ProgressPeriod[];
+  allPeriodSkillData: PeriodSkillData[];
   measurement: BodyMeasurement | null;
   allMeasurements: BodyMeasurement[];
   attendanceRate: number;
-  bodyManagement: BodyManagement | null;
-  locomotorSkills: LocomotorSkills | null;
-  objectControl: ObjectControl | null;
-  socialEmotional: SocialEmotional | null;
   developmentFeedback: string;
   futurePlanning: string;
 }
 
 function RatingStars({ rating }: { rating: number }) {
+  if (rating === 0) return <span className="text-muted-foreground text-xs">Not rated</span>;
   return (
     <div className="flex gap-0.5">
       {[1, 2, 3, 4, 5].map((star) => (
@@ -100,20 +98,50 @@ function RatingStars({ rating }: { rating: number }) {
   );
 }
 
-function AspectTable({
+// Helper to get rating from first and last period for comparison
+function getComparisonRatings(
+  allPeriodSkillData: PeriodSkillData[],
+  category: "bodyManagement" | "locomotorSkills" | "objectControl" | "socialEmotional",
+  field: string
+): { startRating: number; endRating: number } {
+  const firstPeriod = allPeriodSkillData[0];
+  const lastPeriod = allPeriodSkillData[allPeriodSkillData.length - 1];
+  
+  const getFieldValue = (data: ProgressSkillData | null, fieldName: string): number => {
+    if (!data) return 0;
+    return (data as Record<string, number | string | null | undefined>)[fieldName] as number || 0;
+  };
+
+  return {
+    startRating: getFieldValue(firstPeriod?.[category], field),
+    endRating: getFieldValue(lastPeriod?.[category], field),
+  };
+}
+
+function ComparisonAspectTable({
   title,
   items,
-  notes,
+  allPeriodSkillData,
+  category,
 }: {
   title: string;
-  items: { label: string; rating: number }[];
-  notes: string | null;
+  items: { label: string; field: string }[];
+  allPeriodSkillData: PeriodSkillData[];
+  category: "bodyManagement" | "locomotorSkills" | "objectControl" | "socialEmotional";
 }) {
-  // Filter out items with 0 rating (not rated)
-  const ratedItems = items.filter(item => item.rating > 0);
+  const firstPeriod = allPeriodSkillData[0];
+  const lastPeriod = allPeriodSkillData[allPeriodSkillData.length - 1];
   
-  // Don't render if no items are rated
-  if (ratedItems.length === 0) return null;
+  // Filter items that have at least one rating in any period
+  const hasAnyRating = items.some(item => {
+    const { startRating, endRating } = getComparisonRatings(allPeriodSkillData, category, item.field);
+    return startRating > 0 || endRating > 0;
+  });
+
+  if (!hasAnyRating) return null;
+
+  const startLabel = firstPeriod?.evaluationName || format(new Date(firstPeriod?.periodStartDate), "MMM yyyy");
+  const endLabel = lastPeriod?.evaluationName || format(new Date(lastPeriod?.periodStartDate), "MMM yyyy");
 
   return (
     <div className="space-y-3">
@@ -122,43 +150,56 @@ function AspectTable({
         <TableHeader>
           <TableRow>
             <TableHead>Sub-Aspect</TableHead>
-            <TableHead className="w-[120px]">Rating</TableHead>
+            <TableHead className="w-[140px] text-center">Start Period</TableHead>
+            <TableHead className="w-[140px] text-center">End Period</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {ratedItems.map((item) => (
-            <TableRow key={item.label}>
-              <TableCell className="text-sm">{item.label}</TableCell>
-              <TableCell>
-                <RatingStars rating={item.rating} />
-              </TableCell>
-            </TableRow>
-          ))}
+          <TableRow className="bg-muted/30">
+            <TableCell className="text-xs text-muted-foreground italic" colSpan={1}></TableCell>
+            <TableCell className="text-xs text-muted-foreground italic text-center">{startLabel}</TableCell>
+            <TableCell className="text-xs text-muted-foreground italic text-center">{endLabel}</TableCell>
+          </TableRow>
+          {items.map((item) => {
+            const { startRating, endRating } = getComparisonRatings(allPeriodSkillData, category, item.field);
+            // Only show if at least one rating exists
+            if (startRating === 0 && endRating === 0) return null;
+            
+            return (
+              <TableRow key={item.field}>
+                <TableCell className="text-sm">{item.label}</TableCell>
+                <TableCell className="text-center">
+                  <div className="flex justify-center">
+                    <RatingStars rating={startRating} />
+                  </div>
+                </TableCell>
+                <TableCell className="text-center">
+                  <div className="flex justify-center">
+                    <RatingStars rating={endRating} />
+                  </div>
+                </TableCell>
+              </TableRow>
+            );
+          })}
         </TableBody>
       </Table>
-      {notes && (
-        <p className="text-xs text-muted-foreground italic pl-2">
-          Notes: {notes}
-        </p>
-      )}
     </div>
   );
 }
 
 export function ReportPreview({
   student,
-  period,
+  periods,
+  allPeriodSkillData,
   measurement,
   allMeasurements,
   attendanceRate,
-  bodyManagement,
-  locomotorSkills,
-  objectControl,
-  socialEmotional,
   developmentFeedback,
   futurePlanning,
 }: ReportPreviewProps) {
-  const periodDates = `${format(new Date(period.period_start_date), "d MMMM yyyy", { locale: idLocale })} - ${format(new Date(period.period_end_date), "d MMMM yyyy", { locale: idLocale })}`;
+  const firstPeriod = periods[0];
+  const lastPeriod = periods[periods.length - 1];
+  const periodDates = `${format(new Date(firstPeriod.period_start_date), "d MMMM yyyy", { locale: idLocale })} - ${format(new Date(lastPeriod.period_end_date), "d MMMM yyyy", { locale: idLocale })}`;
 
   // Calculate growth development data
   const calculateBMI = (height: number | null, weight: number | null): number | null => {
@@ -226,6 +267,35 @@ export function ReportPreview({
 
   const growthData = getGrowthData();
 
+  const bodyManagementItems = [
+    { label: "Balance Static", field: "balance_static_rating" },
+    { label: "Balance Dynamic", field: "balance_dynamic_rating" },
+    { label: "Rolling", field: "rolling_rating" },
+    { label: "Hanging", field: "hanging_rating" },
+    { label: "Posture", field: "posture_rating" },
+  ];
+
+  const locomotorItems = [
+    { label: "Running", field: "running_rating" },
+    { label: "Jumping", field: "jumping_rating" },
+    { label: "Hopping", field: "hopping_rating" },
+    { label: "Skipping", field: "skipping_rating" },
+  ];
+
+  const objectControlItems = [
+    { label: "Throwing", field: "throwing_rating" },
+    { label: "Catching", field: "catching_rating" },
+    { label: "Kicking", field: "kicking_rating" },
+    { label: "Visual Motor Coordination", field: "visual_motor_coordination_rating" },
+  ];
+
+  const socialEmotionalItems = [
+    { label: "Self-Awareness", field: "self_awareness_rating" },
+    { label: "Self-Management/Regulation", field: "self_management_regulation_rating" },
+    { label: "Social Awareness", field: "social_awareness_rating" },
+    { label: "Relationship Skills", field: "relationship_skills_rating" },
+  ];
+
   return (
     <Tabs defaultValue="page1" className="w-full">
       <TabsList className="grid w-full grid-cols-4">
@@ -241,6 +311,7 @@ export function ReportPreview({
           <CardHeader className="text-center pb-2">
             <CardTitle className="text-xl">Student Progress Report</CardTitle>
             <p className="text-sm text-muted-foreground">{periodDates}</p>
+            <p className="text-xs text-muted-foreground">Based on {periods.length} evaluations</p>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="flex flex-col items-center gap-4">
@@ -351,67 +422,43 @@ export function ReportPreview({
         </Card>
       </TabsContent>
 
-      {/* Page 2: Progress Evaluation */}
+      {/* Page 2: Progress Evaluation with Start/End Period Comparison */}
       <TabsContent value="page2">
         <Card className="border-2">
           <CardHeader className="text-center pb-2">
             <CardTitle className="text-xl">Progress Evaluation</CardTitle>
+            <p className="text-xs text-muted-foreground">Comparing Start Period vs End Period</p>
           </CardHeader>
           <CardContent className="space-y-6">
-            {bodyManagement && (
-              <AspectTable
-                title="A. Body Management"
-                items={[
-                  { label: "Balance Static", rating: bodyManagement.balance_static_rating },
-                  { label: "Balance Dynamic", rating: bodyManagement.balance_dynamic_rating },
-                  { label: "Rolling", rating: bodyManagement.rolling_rating },
-                  { label: "Hanging", rating: bodyManagement.hanging_rating },
-                  { label: "Posture", rating: bodyManagement.posture_rating },
-                ]}
-                notes={bodyManagement.notes}
-              />
-            )}
+            <ComparisonAspectTable
+              title="A. Body Management"
+              items={bodyManagementItems}
+              allPeriodSkillData={allPeriodSkillData}
+              category="bodyManagement"
+            />
 
-            {locomotorSkills && (
-              <AspectTable
-                title="B. Locomotor Skills"
-                items={[
-                  { label: "Running", rating: locomotorSkills.running_rating },
-                  { label: "Jumping", rating: locomotorSkills.jumping_rating },
-                  { label: "Hopping", rating: locomotorSkills.hopping_rating },
-                  { label: "Skipping", rating: locomotorSkills.skipping_rating },
-                ]}
-                notes={locomotorSkills.notes}
-              />
-            )}
+            <ComparisonAspectTable
+              title="B. Locomotor Skills"
+              items={locomotorItems}
+              allPeriodSkillData={allPeriodSkillData}
+              category="locomotorSkills"
+            />
 
-            {objectControl && (
-              <AspectTable
-                title="C. Object Control"
-                items={[
-                  { label: "Throwing", rating: objectControl.throwing_rating },
-                  { label: "Catching", rating: objectControl.catching_rating },
-                  { label: "Kicking", rating: objectControl.kicking_rating },
-                  { label: "Visual Motor Coordination", rating: objectControl.visual_motor_coordination_rating },
-                ]}
-                notes={objectControl.notes}
-              />
-            )}
+            <ComparisonAspectTable
+              title="C. Object Control"
+              items={objectControlItems}
+              allPeriodSkillData={allPeriodSkillData}
+              category="objectControl"
+            />
 
-            {socialEmotional && (
-              <AspectTable
-                title="D. Social & Emotional"
-                items={[
-                  { label: "Self-Awareness", rating: socialEmotional.self_awareness_rating },
-                  { label: "Self-Management/Regulation", rating: socialEmotional.self_management_regulation_rating },
-                  { label: "Social Awareness", rating: socialEmotional.social_awareness_rating },
-                  { label: "Relationship Skills", rating: socialEmotional.relationship_skills_rating },
-                ]}
-                notes={socialEmotional.notes}
-              />
-            )}
+            <ComparisonAspectTable
+              title="D. Social & Emotional"
+              items={socialEmotionalItems}
+              allPeriodSkillData={allPeriodSkillData}
+              category="socialEmotional"
+            />
 
-            {!bodyManagement && !locomotorSkills && !objectControl && !socialEmotional && (
+            {allPeriodSkillData.length === 0 && (
               <div className="text-center text-muted-foreground py-8">
                 No progress evaluation data recorded yet.
               </div>
