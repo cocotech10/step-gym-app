@@ -44,7 +44,6 @@ You must respond with a valid JSON object containing these exact fields:
 - title: A concise, descriptive title for the exercise (e.g., "Side Jump: Noodle Obstacle Avoidance")
 - subAspects: An array of relevant sub-aspect keys from this list: ${allSubAspects.join(", ")}
 - deskripsi: A brief description of the exercise activity in Indonesian
-- fmsFocus: Fundamental Movement Skills focus (e.g., "Locomotor: Lateral Jumping. Stability: Dynamic Balance.")
 - theWhy: Physical benefits explanation in Indonesian
 - selIntegration: Social-Emotional Learning integration with aspects like Self-Awareness, Self-Management, Social Awareness, Relationship Skills
 - realLifeApplication: Real-life and future application in Indonesian
@@ -54,7 +53,6 @@ Example response format:
   "title": "Side Jump: Noodle Obstacle Avoidance",
   "subAspects": ["locomotor_skills:jumping", "body_management:balance_dynamic"],
   "deskripsi": "Anak-anak melompat ke samping melewati rintangan noodle yang diletakkan di lantai.",
-  "fmsFocus": "Locomotor: Lateral Jumping. Stability: Dynamic Balance.",
   "theWhy": "Latihan ini meningkatkan koordinasi, keseimbangan dinamis, dan kekuatan kaki.",
   "selIntegration": "Self-Awareness: Anak mengenali kemampuan tubuhnya. Self-Management: Anak belajar mengontrol gerakan.",
   "realLifeApplication": "Kemampuan melompat berguna saat bermain olahraga dan menghindari rintangan di kehidupan sehari-hari."
@@ -103,7 +101,6 @@ Example response format:
         title: generated.title || "",
         subAspects: parsedSubAspects,
         deskripsi: generated.deskripsi || "",
-        fmsFocus: generated.fmsFocus || "",
         theWhy: generated.theWhy || "",
         selIntegration: generated.selIntegration || "",
         realLifeApplication: generated.realLifeApplication || "",
