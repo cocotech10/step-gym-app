@@ -11,6 +11,7 @@ import {
   Target,
   LogOut
 } from "lucide-react";
+import logoStep from "@/assets/logo_step.png";
 import { useAuth } from "@/contexts/AuthContext";
 import { NavLink, useLocation } from "react-router-dom";
 import {
@@ -66,10 +67,8 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
       <SidebarContent className="pt-4">
-        <div className="px-4 py-2 mb-4">
-          <h2 className={`font-bold text-xl text-primary ${collapsed ? "hidden" : ""}`}>
-            Step Gym
-          </h2>
+        <div className={`px-4 py-2 mb-4 ${collapsed ? "hidden" : ""}`}>
+          <img src={logoStep} alt="Step Gym" className="h-12 w-auto" />
         </div>
         
         <SidebarGroup>
