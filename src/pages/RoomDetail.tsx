@@ -39,6 +39,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Room } from "@/types/database";
 import { toast } from "sonner";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek } from "date-fns";
+import { getLessonColorClasses } from "@/lib/lessonColors";
 
 interface Staff {
   id: string;
@@ -369,7 +370,11 @@ export default function RoomDetail() {
                         <Popover key={roomLesson.id}>
                           <PopoverTrigger asChild>
                             <div
-                              className="text-xs bg-primary/10 text-primary rounded px-1 py-0.5 truncate cursor-pointer hover:bg-primary/20 transition-colors"
+                              className={`text-xs rounded px-1 py-0.5 truncate cursor-pointer transition-colors ${
+                                roomLesson.lesson_id 
+                                  ? getLessonColorClasses(roomLesson.lesson_id)
+                                  : "bg-primary/10 text-primary hover:bg-primary/20"
+                              }`}
                               onClick={(e) => e.stopPropagation()}
                             >
                               <span className="font-medium">{roomLesson.start_time.slice(0, 5)}</span>{" "}
