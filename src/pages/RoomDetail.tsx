@@ -38,7 +38,7 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { Room } from "@/types/database";
 import { toast } from "sonner";
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek, getDay } from "date-fns";
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek } from "date-fns";
 
 interface Staff {
   id: string;
@@ -232,26 +232,6 @@ export default function RoomDetail() {
     }
   };
 
-  // Get unique lessons by day of week (using first occurrence as template)
-  const getLessonTemplates = () => {
-    const templates: Map<string, RoomLesson> = new Map();
-    
-    roomLessons.forEach(lesson => {
-      const lessonDate = new Date(lesson.lesson_date);
-      const dayOfWeek = getDay(lessonDate); // 0 = Sunday, 1 = Monday, etc.
-      const key = `${dayOfWeek}-${lesson.start_time}-${lesson.lesson_id}`;
-      
-      // Keep the first occurrence as the template
-      if (!templates.has(key)) {
-        templates.set(key, lesson);
-      }
-    });
-    
-    return templates;
-  };
-
-  const lessonTemplates = getLessonTemplates();
-
   // Calendar helpers
   const monthStart = startOfMonth(currentMonth);
   const monthEnd = endOfMonth(currentMonth);
@@ -259,29 +239,13 @@ export default function RoomDetail() {
   const calendarEnd = endOfWeek(monthEnd, { weekStartsOn: 1 });
   const calendarDays = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
 
-  // Get lessons for a specific day based on day of week pattern
   const getLessonsForDay = (date: Date) => {
-    const dayOfWeek = getDay(date); // 0 = Sunday, 1 = Monday, etc.
-    
-    const lessons: RoomLesson[] = [];
-    lessonTemplates.forEach((template) => {
-      const templateDate = new Date(template.lesson_date);
-      const templateDayOfWeek = getDay(templateDate);
-      
-      if (templateDayOfWeek === dayOfWeek) {
-        const matchesStaff = selectedStaffFilter === "all" || template.staff_id === selectedStaffFilter;
-        if (matchesStaff) {
-          // Create a virtual lesson for this date
-          lessons.push({
-            ...template,
-            lesson_date: format(date, "yyyy-MM-dd")
-          });
-        }
-      }
+    const dateStr = format(date, "yyyy-MM-dd");
+    return roomLessons.filter(l => {
+      const matchesDate = l.lesson_date === dateStr;
+      const matchesStaff = selectedStaffFilter === "all" || l.staff_id === selectedStaffFilter;
+      return matchesDate && matchesStaff;
     });
-    
-    // Sort by start time
-    return lessons.sort((a, b) => a.start_time.localeCompare(b.start_time));
   };
 
   if (loading) {
