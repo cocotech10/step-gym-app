@@ -50,6 +50,7 @@ interface PeriodSkillData {
   periodId: string;
   periodStartDate: string;
   periodEndDate: string;
+  periodCreatedAt: string;
   evaluationName: string | null;
   bodyManagement: ProgressSkillData | null;
   locomotorSkills: ProgressSkillData | null;
@@ -299,17 +300,20 @@ export async function generateProgressReportPDF(data: ReportData) {
   pdf.setFontSize(18);
   pdf.setFont("helvetica", "bold");
   pdf.text("Progress Evaluation", pageWidth / 2, y, { align: "center" });
-  y += 8;
-  pdf.setFontSize(10);
-  pdf.setFont("helvetica", "normal");
-  pdf.text("Comparing Start Period vs End Period", pageWidth / 2, y, { align: "center" });
-  y += 12;
-
+  y += 10;
+  
+  // Show dates at the top once
   const firstSkillData = data.allPeriodSkillData[0];
   const lastSkillData = data.allPeriodSkillData[data.allPeriodSkillData.length - 1];
   
-  const startLabel = firstSkillData?.evaluationName || format(new Date(firstSkillData?.periodStartDate), "MMM yyyy");
-  const endLabel = lastSkillData?.evaluationName || format(new Date(lastSkillData?.periodStartDate), "MMM yyyy");
+  const startDateLabel = format(new Date(firstSkillData?.periodCreatedAt), "d MMM yyyy", { locale: idLocale });
+  const endDateLabel = format(new Date(lastSkillData?.periodCreatedAt), "d MMM yyyy", { locale: idLocale });
+  
+  pdf.setFontSize(10);
+  pdf.setFont("helvetica", "normal");
+  pdf.text(`Start Period: ${startDateLabel}`, pageWidth / 4, y, { align: "center" });
+  pdf.text(`End Period: ${endDateLabel}`, (pageWidth / 4) * 3, y, { align: "center" });
+  y += 12;
 
   const drawComparisonTable = (
     title: string, 
@@ -326,7 +330,7 @@ export async function generateProgressReportPDF(data: ReportData) {
     if (ratedItems.length === 0) return;
 
     // Check if we need a new page
-    const tableHeight = 18 + ratedItems.length * 8;
+    const tableHeight = 14 + ratedItems.length * 8;
     if (y + tableHeight > pageHeight - margin) {
       pdf.addPage();
       y = margin;
@@ -349,17 +353,8 @@ export async function generateProgressReportPDF(data: ReportData) {
     pdf.text("Start Period", margin + col1W + 5, y + 5.5);
     pdf.text("End Period", margin + col1W + col2W + 5, y + 5.5);
     y += 8;
-
-    // Period labels row
-    pdf.setFillColor(248, 248, 248);
-    pdf.rect(margin, y, contentWidth, 6, "F");
-    pdf.setFontSize(8);
-    pdf.setFont("helvetica", "italic");
-    pdf.text(startLabel.substring(0, 20), margin + col1W + 5, y + 4);
-    pdf.text(endLabel.substring(0, 20), margin + col1W + col2W + 5, y + 4);
-    y += 6;
     
-    // Table rows
+    // Table rows (no period labels row)
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(10);
     ratedItems.forEach((item, idx) => {

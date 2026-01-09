@@ -62,6 +62,7 @@ interface PeriodSkillData {
   periodId: string;
   periodStartDate: string;
   periodEndDate: string;
+  periodCreatedAt: string;
   evaluationName: string | null;
   bodyManagement: ProgressSkillData | null;
   locomotorSkills: ProgressSkillData | null;
@@ -129,9 +130,6 @@ function ComparisonAspectTable({
   allPeriodSkillData: PeriodSkillData[];
   category: "bodyManagement" | "locomotorSkills" | "objectControl" | "socialEmotional";
 }) {
-  const firstPeriod = allPeriodSkillData[0];
-  const lastPeriod = allPeriodSkillData[allPeriodSkillData.length - 1];
-  
   // Filter items that have at least one rating in any period
   const hasAnyRating = items.some(item => {
     const { startRating, endRating } = getComparisonRatings(allPeriodSkillData, category, item.field);
@@ -139,9 +137,6 @@ function ComparisonAspectTable({
   });
 
   if (!hasAnyRating) return null;
-
-  const startLabel = firstPeriod?.evaluationName || format(new Date(firstPeriod?.periodStartDate), "MMM yyyy");
-  const endLabel = lastPeriod?.evaluationName || format(new Date(lastPeriod?.periodStartDate), "MMM yyyy");
 
   return (
     <div className="space-y-3">
@@ -155,11 +150,6 @@ function ComparisonAspectTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          <TableRow className="bg-muted/30">
-            <TableCell className="text-xs text-muted-foreground italic" colSpan={1}></TableCell>
-            <TableCell className="text-xs text-muted-foreground italic text-center">{startLabel}</TableCell>
-            <TableCell className="text-xs text-muted-foreground italic text-center">{endLabel}</TableCell>
-          </TableRow>
           {items.map((item) => {
             const { startRating, endRating } = getComparisonRatings(allPeriodSkillData, category, item.field);
             // Only show if at least one rating exists
@@ -427,7 +417,22 @@ export function ReportPreview({
         <Card className="border-2">
           <CardHeader className="text-center pb-2">
             <CardTitle className="text-xl">Progress Evaluation</CardTitle>
-            <p className="text-xs text-muted-foreground">Comparing Start Period vs End Period</p>
+            {allPeriodSkillData.length >= 2 && (
+              <div className="flex justify-center gap-8 mt-2 text-sm">
+                <div className="text-center">
+                  <span className="text-muted-foreground">Start Period: </span>
+                  <span className="font-medium">
+                    {format(new Date(allPeriodSkillData[0]?.periodCreatedAt), "d MMM yyyy", { locale: idLocale })}
+                  </span>
+                </div>
+                <div className="text-center">
+                  <span className="text-muted-foreground">End Period: </span>
+                  <span className="font-medium">
+                    {format(new Date(allPeriodSkillData[allPeriodSkillData.length - 1]?.periodCreatedAt), "d MMM yyyy", { locale: idLocale })}
+                  </span>
+                </div>
+              </div>
+            )}
           </CardHeader>
           <CardContent className="space-y-6">
             <ComparisonAspectTable
