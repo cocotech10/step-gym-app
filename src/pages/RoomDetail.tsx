@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, ChevronLeft, ChevronRight, Users, Pencil, Trash2, Clock, ClipboardList, Repeat } from "lucide-react";
+import { ArrowLeft, Plus, ChevronLeft, ChevronRight, Users, Pencil, Trash2, Clock, ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -38,7 +38,7 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { Room } from "@/types/database";
 import { toast } from "sonner";
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek, getDay } from "date-fns";
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek } from "date-fns";
 
 interface Staff {
   id: string;
@@ -87,8 +87,6 @@ export default function RoomDetail() {
     end_time: "09:00",
     staff_id: ""
   });
-  const [isRecurring, setIsRecurring] = useState(false);
-  const [recurringMonths, setRecurringMonths] = useState(3);
 
   const fetchData = async () => {
     if (!id) return;
@@ -134,8 +132,6 @@ export default function RoomDetail() {
       end_time: "09:00",
       staff_id: ""
     });
-    setIsRecurring(false);
-    setRecurringMonths(3);
   };
 
   const openAddDialog = (date: Date) => {
@@ -200,68 +196,24 @@ export default function RoomDetail() {
         fetchData();
       }
     } else {
-      // Add new lesson(s)
-      if (isRecurring && selectedDate) {
-        // Generate all dates for the same day of week over the specified months
-        const dayOfWeek = getDay(selectedDate);
-        const endDate = addMonths(selectedDate, recurringMonths);
-        const allDays = eachDayOfInterval({ start: selectedDate, end: endDate });
-        const matchingDays = allDays.filter(day => getDay(day) === dayOfWeek);
-        
-        // Check for existing lessons on these dates with same time to avoid duplicates
-        const existingDates = roomLessons
-          .filter(l => l.start_time.slice(0, 5) === formData.start_time && l.end_time.slice(0, 5) === formData.end_time)
-          .map(l => l.lesson_date);
-        
-        const newDates = matchingDays
-          .map(d => format(d, "yyyy-MM-dd"))
-          .filter(d => !existingDates.includes(d));
-        
-        if (newDates.length === 0) {
-          toast.error("All dates already have lessons scheduled at this time");
-          return;
-        }
-        
-        const lessonsToInsert = newDates.map(date => ({
-          room_id: id,
-          lesson_id: formData.lesson_id,
-          staff_id: formData.staff_id || null,
-          title: selectedLesson?.name || null,
-          lesson_date: date,
-          start_time: formData.start_time,
-          end_time: formData.end_time
-        }));
+      // Add new lesson
+      const { error } = await supabase.from("room_lessons").insert({
+        room_id: id,
+        lesson_id: formData.lesson_id,
+        staff_id: formData.staff_id || null,
+        title: selectedLesson?.name || null,
+        lesson_date: formData.lesson_date,
+        start_time: formData.start_time,
+        end_time: formData.end_time
+      });
 
-        const { error } = await supabase.from("room_lessons").insert(lessonsToInsert);
-
-        if (error) {
-          toast.error("Failed to add recurring lessons");
-        } else {
-          toast.success(`${newDates.length} lessons added to schedule`);
-          setDialogOpen(false);
-          resetForm();
-          fetchData();
-        }
+      if (error) {
+        toast.error("Failed to add lesson to schedule");
       } else {
-        // Single lesson
-        const { error } = await supabase.from("room_lessons").insert({
-          room_id: id,
-          lesson_id: formData.lesson_id,
-          staff_id: formData.staff_id || null,
-          title: selectedLesson?.name || null,
-          lesson_date: formData.lesson_date,
-          start_time: formData.start_time,
-          end_time: formData.end_time
-        });
-
-        if (error) {
-          toast.error("Failed to add lesson to schedule");
-        } else {
-          toast.success("Lesson added to schedule");
-          setDialogOpen(false);
-          resetForm();
-          fetchData();
-        }
+        toast.success("Lesson added to schedule");
+        setDialogOpen(false);
+        resetForm();
+        fetchData();
       }
     }
   };
@@ -606,47 +558,6 @@ export default function RoomDetail() {
                   </SelectContent>
                 </Select>
               </div>
-
-              {!editingLesson && (
-                <div className="space-y-3 border rounded-lg p-3 bg-muted/30">
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      id="recurring"
-                      checked={isRecurring}
-                      onChange={(e) => setIsRecurring(e.target.checked)}
-                      className="h-4 w-4 rounded border-input"
-                    />
-                    <Label htmlFor="recurring" className="flex items-center gap-2 cursor-pointer">
-                      <Repeat className="h-4 w-4" />
-                      Repeat weekly
-                    </Label>
-                  </div>
-                  {isRecurring && (
-                    <div className="space-y-2 pl-6">
-                      <Label htmlFor="recurringMonths">Repeat for how many months?</Label>
-                      <Select 
-                        value={recurringMonths.toString()} 
-                        onValueChange={(v) => setRecurringMonths(parseInt(v))}
-                      >
-                        <SelectTrigger className="bg-background">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent className="bg-popover z-50">
-                          <SelectItem value="1">1 month</SelectItem>
-                          <SelectItem value="2">2 months</SelectItem>
-                          <SelectItem value="3">3 months</SelectItem>
-                          <SelectItem value="6">6 months</SelectItem>
-                          <SelectItem value="12">12 months</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <p className="text-xs text-muted-foreground">
-                        This will create lessons every {selectedDate ? format(selectedDate, "EEEE") : "selected day"} at {formData.start_time}-{formData.end_time}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              )}
 
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
