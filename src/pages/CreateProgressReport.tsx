@@ -27,6 +27,7 @@ interface ProgressPeriod {
   period_start_date: string;
   period_end_date: string;
   description: string | null;
+  created_at: string;
   evaluation_name?: string | null;
 }
 
@@ -71,6 +72,7 @@ interface PeriodSkillData {
   periodId: string;
   periodStartDate: string;
   periodEndDate: string;
+  periodCreatedAt: string;
   evaluationName: string | null;
   bodyManagement: ProgressSkillData | null;
   locomotorSkills: ProgressSkillData | null;
@@ -133,7 +135,7 @@ export default function CreateProgressReport() {
         .from("student_progress_periods")
         .select("*")
         .in("id", periodIds)
-        .order("period_start_date", { ascending: true });
+        .order("created_at", { ascending: true });
 
       // Fetch evaluation names for each period
       const periodsWithNames: ProgressPeriod[] = [];
@@ -165,6 +167,7 @@ export default function CreateProgressReport() {
           periodId: period.id,
           periodStartDate: period.period_start_date,
           periodEndDate: period.period_end_date,
+          periodCreatedAt: period.created_at,
           evaluationName: period.evaluation_name || null,
           bodyManagement: bodyMgmtRes.data,
           locomotorSkills: locomotorRes.data,
