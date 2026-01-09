@@ -407,6 +407,7 @@ export type Database = {
           exercise_enhanced: string | null
           exercise_raw: string
           id: string
+          media_urls: string[] | null
           title: string | null
           updated_at: string
         }
@@ -415,6 +416,7 @@ export type Database = {
           exercise_enhanced?: string | null
           exercise_raw: string
           id?: string
+          media_urls?: string[] | null
           title?: string | null
           updated_at?: string
         }
@@ -423,6 +425,7 @@ export type Database = {
           exercise_enhanced?: string | null
           exercise_raw?: string
           id?: string
+          media_urls?: string[] | null
           title?: string | null
           updated_at?: string
         }
