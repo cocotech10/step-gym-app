@@ -58,6 +58,7 @@ interface ProgressPeriod {
   period_start_date: string;
   period_end_date: string;
   description: string | null;
+  created_at: string;
 }
 
 interface EvaluationState {
@@ -243,7 +244,7 @@ export function ViewEditProgressDialog({
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-lg">
-            Progress Evaluation: {format(new Date(period.period_start_date), "d MMM yyyy", { locale: idLocale })} - {format(new Date(period.period_end_date), "d MMM yyyy", { locale: idLocale })}
+            Progress Evaluation: {format(new Date(period.created_at), "d MMM yyyy", { locale: idLocale })}
           </DialogTitle>
         </DialogHeader>
 
