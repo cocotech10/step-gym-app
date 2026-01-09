@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, ChevronLeft, ChevronRight, Users, Pencil, Trash2, Clock, ClipboardList, Copy } from "lucide-react";
+import { ArrowLeft, Plus, ChevronLeft, ChevronRight, Users, Pencil, Trash2, Clock, ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -38,7 +38,7 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { Room } from "@/types/database";
 import { toast } from "sonner";
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek, getDate, setDate, getDaysInMonth } from "date-fns";
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek, getDay } from "date-fns";
 
 interface Staff {
   id: string;
@@ -232,52 +232,25 @@ export default function RoomDetail() {
     }
   };
 
-  const handleCopyToNextMonth = async () => {
-    // Get all lessons in the current month
-    const currentMonthStart = format(startOfMonth(currentMonth), "yyyy-MM-dd");
-    const currentMonthEnd = format(endOfMonth(currentMonth), "yyyy-MM-dd");
+  // Get unique lessons by day of week (using first occurrence as template)
+  const getLessonTemplates = () => {
+    const templates: Map<string, RoomLesson> = new Map();
     
-    const lessonsInMonth = roomLessons.filter(l => 
-      l.lesson_date >= currentMonthStart && l.lesson_date <= currentMonthEnd
-    );
-
-    if (lessonsInMonth.length === 0) {
-      toast.error("No lessons to copy in the current month");
-      return;
-    }
-
-    const nextMonth = addMonths(currentMonth, 1);
-    const nextMonthDaysCount = getDaysInMonth(nextMonth);
-
-    // Create new lessons for next month
-    const newLessons = lessonsInMonth.map(lesson => {
+    roomLessons.forEach(lesson => {
       const lessonDate = new Date(lesson.lesson_date);
-      const dayOfMonth = getDate(lessonDate);
+      const dayOfWeek = getDay(lessonDate); // 0 = Sunday, 1 = Monday, etc.
+      const key = `${dayOfWeek}-${lesson.start_time}-${lesson.lesson_id}`;
       
-      // If the day doesn't exist in next month (e.g., 31st), use the last day
-      const targetDay = Math.min(dayOfMonth, nextMonthDaysCount);
-      const newDate = setDate(nextMonth, targetDay);
-
-      return {
-        room_id: id,
-        lesson_id: lesson.lesson_id,
-        staff_id: lesson.staff_id,
-        title: lesson.title,
-        lesson_date: format(newDate, "yyyy-MM-dd"),
-        start_time: lesson.start_time,
-        end_time: lesson.end_time
-      };
+      // Keep the first occurrence as the template
+      if (!templates.has(key)) {
+        templates.set(key, lesson);
+      }
     });
-
-    const { error } = await supabase.from("room_lessons").insert(newLessons);
-
-    if (error) {
-      toast.error("Failed to copy lessons to next month");
-    } else {
-      toast.success(`${newLessons.length} lessons copied to ${format(nextMonth, "MMMM yyyy")}`);
-      fetchData();
-    }
+    
+    return templates;
   };
+
+  const lessonTemplates = getLessonTemplates();
 
   // Calendar helpers
   const monthStart = startOfMonth(currentMonth);
@@ -286,13 +259,29 @@ export default function RoomDetail() {
   const calendarEnd = endOfWeek(monthEnd, { weekStartsOn: 1 });
   const calendarDays = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
 
+  // Get lessons for a specific day based on day of week pattern
   const getLessonsForDay = (date: Date) => {
-    const dateStr = format(date, "yyyy-MM-dd");
-    return roomLessons.filter(l => {
-      const matchesDate = l.lesson_date === dateStr;
-      const matchesStaff = selectedStaffFilter === "all" || l.staff_id === selectedStaffFilter;
-      return matchesDate && matchesStaff;
+    const dayOfWeek = getDay(date); // 0 = Sunday, 1 = Monday, etc.
+    
+    const lessons: RoomLesson[] = [];
+    lessonTemplates.forEach((template) => {
+      const templateDate = new Date(template.lesson_date);
+      const templateDayOfWeek = getDay(templateDate);
+      
+      if (templateDayOfWeek === dayOfWeek) {
+        const matchesStaff = selectedStaffFilter === "all" || template.staff_id === selectedStaffFilter;
+        if (matchesStaff) {
+          // Create a virtual lesson for this date
+          lessons.push({
+            ...template,
+            lesson_date: format(date, "yyyy-MM-dd")
+          });
+        }
+      }
     });
+    
+    // Sort by start time
+    return lessons.sort((a, b) => a.start_time.localeCompare(b.start_time));
   };
 
   if (loading) {
@@ -369,15 +358,6 @@ export default function RoomDetail() {
             <div className="flex items-center justify-between">
               <CardTitle>Lesson Schedule</CardTitle>
               <div className="flex items-center gap-2">
-                <Button 
-                  variant="outline" 
-                  size="sm"
-                  onClick={handleCopyToNextMonth}
-                  className="mr-2"
-                >
-                  <Copy className="h-4 w-4 mr-1" />
-                  Copy to Next Month
-                </Button>
                 <Button variant="outline" size="icon" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}>
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
