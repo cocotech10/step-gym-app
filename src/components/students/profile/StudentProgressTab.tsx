@@ -175,8 +175,7 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
                       </p>
                     )}
                     <p className="font-medium text-muted-foreground">
-                      {format(new Date(period.period_start_date), "d MMMM yyyy", { locale: idLocale })} -{" "}
-                      {format(new Date(period.period_end_date), "d MMMM yyyy", { locale: idLocale })}
+                      {format(new Date(period.created_at), "d MMMM yyyy", { locale: idLocale })}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 ml-4 flex-wrap">
@@ -236,8 +235,7 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
                           </p>
                         )}
                         <p className="font-medium text-muted-foreground">
-                          {format(new Date(period.period_start_date), "d MMMM yyyy", { locale: idLocale })} -{" "}
-                          {format(new Date(period.period_end_date), "d MMMM yyyy", { locale: idLocale })}
+                          {format(new Date(period.created_at), "d MMMM yyyy", { locale: idLocale })}
                         </p>
                       </div>
                     </div>
