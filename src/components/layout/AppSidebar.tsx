@@ -9,7 +9,6 @@ import {
   BookOpen,
   ClipboardList,
   Target,
-  Dumbbell,
   LogOut
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -50,7 +49,6 @@ const staffMenuItems = [
 
 const libraryMenuItems = [
   { title: "Objectives", url: "/objectives", icon: Target },
-  { title: "Activities", url: "/activities", icon: Dumbbell },
 ];
 
 export function AppSidebar() {
