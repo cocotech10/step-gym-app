@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { Plus, Target, Trash2, Edit, ChevronDown, Search } from "lucide-react";
+import { Plus, Target, Trash2, Edit, ChevronDown, Search, Image, Video } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,6 +29,7 @@ interface Objective {
   title: string | null;
   exercise_raw: string;
   exercise_enhanced: string | null;
+  media_urls: string[] | null;
   created_at: string;
 }
 
@@ -95,6 +96,11 @@ const Objectives = () => {
 
   const getFullExercise = (objective: Objective) => {
     return objective.exercise_enhanced || objective.exercise_raw;
+  };
+
+  const isVideo = (url: string) => {
+    const videoExtensions = [".mp4", ".webm", ".mov", ".avi", ".mkv"];
+    return videoExtensions.some((ext) => url.toLowerCase().includes(ext));
   };
 
   return (
@@ -183,10 +189,53 @@ const Objectives = () => {
                     </CollapsibleTrigger>
                     
                     <CollapsibleContent>
-                      <div className="bg-muted/50 rounded-md p-3 mt-2">
-                        <pre className="text-sm whitespace-pre-wrap font-sans text-muted-foreground">
-                          {getFullExercise(objective)}
-                        </pre>
+                      <div className="space-y-4 mt-2">
+                        <div className="bg-muted/50 rounded-md p-3">
+                          <pre className="text-sm whitespace-pre-wrap font-sans text-muted-foreground">
+                            {getFullExercise(objective)}
+                          </pre>
+                        </div>
+                        
+                        {objective.media_urls && objective.media_urls.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-sm font-medium text-muted-foreground">Media</p>
+                            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2">
+                              {objective.media_urls.map((url, index) => (
+                                <div
+                                  key={index}
+                                  className="relative aspect-square rounded-lg overflow-hidden border bg-muted"
+                                >
+                                  {isVideo(url) ? (
+                                    <div className="w-full h-full flex items-center justify-center bg-muted">
+                                      <video
+                                        src={url}
+                                        className="w-full h-full object-cover"
+                                        controls={false}
+                                        muted
+                                      />
+                                      <div className="absolute inset-0 flex items-center justify-center bg-black/30">
+                                        <Video className="h-6 w-6 text-white" />
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <img
+                                      src={url}
+                                      alt={`Media ${index + 1}`}
+                                      className="w-full h-full object-cover"
+                                    />
+                                  )}
+                                  <div className="absolute bottom-1 left-1 p-0.5 rounded-full bg-background/80">
+                                    {isVideo(url) ? (
+                                      <Video className="h-3 w-3" />
+                                    ) : (
+                                      <Image className="h-3 w-3" />
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </CollapsibleContent>
                   </CardContent>
