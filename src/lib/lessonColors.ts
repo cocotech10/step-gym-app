@@ -14,13 +14,19 @@ const LESSON_COLORS = [
   { bg: "bg-fuchsia-100 dark:bg-fuchsia-900/30", text: "text-fuchsia-700 dark:text-fuchsia-300", hover: "hover:bg-fuchsia-200 dark:hover:bg-fuchsia-900/50" },
 ];
 
-// Generate a consistent hash from a string
+// Generate a consistent hash from a string using djb2 algorithm for better distribution
 const hashString = (str: string): number => {
-  let hash = 0;
+  let hash = 5381;
   for (let i = 0; i < str.length; i++) {
     const char = str.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
-    hash = hash & hash; // Convert to 32bit integer
+    hash = ((hash << 5) + hash) ^ char; // hash * 33 XOR char
+  }
+  // Use multiple parts of UUID for more variation
+  const parts = str.split('-');
+  if (parts.length > 1) {
+    // XOR with parsed hex values from different UUID sections for better spread
+    const extraHash = parseInt(parts[0], 16) ^ parseInt(parts[parts.length - 1].slice(0, 8), 16);
+    hash = hash ^ extraHash;
   }
   return Math.abs(hash);
 };
