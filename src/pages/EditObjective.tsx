@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { SubAspectsSelector } from "@/components/objectives/SubAspectsSelector";
 import { getCategoryForSubAspect } from "@/data/subAspects";
+import { MediaUploader } from "@/components/objectives/MediaUploader";
 
 interface ObjectiveSections {
   deskripsi: string;
@@ -61,6 +62,7 @@ const EditObjective = () => {
   });
   const [isSaving, setIsSaving] = useState(false);
   const [selectedSubAspects, setSelectedSubAspects] = useState<string[]>([]);
+  const [mediaUrls, setMediaUrls] = useState<string[]>([]);
 
   const { data: objective, isLoading: loadingObjective } = useQuery({
     queryKey: ["objective", id],
@@ -94,6 +96,7 @@ const EditObjective = () => {
       setTitle(objective.title || "");
       const exerciseText = objective.exercise_enhanced || objective.exercise_raw;
       setSections(parseExerciseToSections(exerciseText));
+      setMediaUrls(objective.media_urls || []);
     }
   }, [objective]);
 
@@ -143,6 +146,7 @@ const EditObjective = () => {
         .update({
           title: title.trim(),
           exercise_enhanced: exerciseText,
+          media_urls: mediaUrls,
         })
         .eq("id", id);
 
@@ -280,6 +284,15 @@ const EditObjective = () => {
                   className="min-h-[80px]"
                 />
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Media</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <MediaUploader mediaUrls={mediaUrls} onMediaChange={setMediaUrls} />
             </CardContent>
           </Card>
         </div>
