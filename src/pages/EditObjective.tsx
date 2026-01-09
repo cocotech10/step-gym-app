@@ -15,7 +15,6 @@ import { getCategoryForSubAspect } from "@/data/subAspects";
 
 interface ObjectiveSections {
   deskripsi: string;
-  fmsFocus: string;
   theWhy: string;
   selIntegration: string;
   realLifeApplication: string;
@@ -24,7 +23,6 @@ interface ObjectiveSections {
 const parseExerciseToSections = (exercise: string): ObjectiveSections => {
   const sections: ObjectiveSections = {
     deskripsi: "",
-    fmsFocus: "",
     theWhy: "",
     selIntegration: "",
     realLifeApplication: "",
@@ -33,20 +31,18 @@ const parseExerciseToSections = (exercise: string): ObjectiveSections => {
   if (!exercise) return sections;
 
   // Parse existing exercise text into sections
-  const deskripsiMatch = exercise.match(/Deskripsi:\s*([\s\S]*?)(?=\n\s*FMS Focus:|$)/i);
-  const fmsMatch = exercise.match(/FMS Focus:\s*([\s\S]*?)(?=\n\s*The "Why":|$)/i);
+  const deskripsiMatch = exercise.match(/Deskripsi:\s*([\s\S]*?)(?=\n\s*(?:FMS Focus:|The "Why":|$))/i);
   const whyMatch = exercise.match(/The "Why":\s*([\s\S]*?)(?=\n\s*Aspek Psikologis|$)/i);
   const selMatch = exercise.match(/Aspek Psikologis & Karakter \(SEL Integration\):\s*([\s\S]*?)(?=\n\s*Aplikasi Kehidupan|$)/i);
   const realLifeMatch = exercise.match(/Aplikasi Kehidupan Nyata & Masa Depan:\s*([\s\S]*?)$/i);
 
   if (deskripsiMatch) sections.deskripsi = deskripsiMatch[1].trim();
-  if (fmsMatch) sections.fmsFocus = fmsMatch[1].trim();
   if (whyMatch) sections.theWhy = whyMatch[1].trim();
   if (selMatch) sections.selIntegration = selMatch[1].trim();
   if (realLifeMatch) sections.realLifeApplication = realLifeMatch[1].trim();
 
   // If no sections were parsed, put entire text in deskripsi
-  if (!sections.deskripsi && !sections.fmsFocus && !sections.theWhy && !sections.selIntegration && !sections.realLifeApplication) {
+  if (!sections.deskripsi && !sections.theWhy && !sections.selIntegration && !sections.realLifeApplication) {
     sections.deskripsi = exercise;
   }
 
@@ -59,7 +55,6 @@ const EditObjective = () => {
   const [title, setTitle] = useState("");
   const [sections, setSections] = useState<ObjectiveSections>({
     deskripsi: "",
-    fmsFocus: "",
     theWhy: "",
     selIntegration: "",
     realLifeApplication: "",
@@ -113,9 +108,6 @@ const EditObjective = () => {
     
     if (sections.deskripsi.trim()) {
       parts.push(`Deskripsi: ${sections.deskripsi.trim()}`);
-    }
-    if (sections.fmsFocus.trim()) {
-      parts.push(`\nFMS Focus: ${sections.fmsFocus.trim()}`);
     }
     if (sections.theWhy.trim()) {
       parts.push(`\nThe "Why": ${sections.theWhy.trim()}`);
@@ -255,16 +247,6 @@ const EditObjective = () => {
                   placeholder="Deskripsi ringkas aktivitas latihan..."
                   value={sections.deskripsi}
                   onChange={(e) => updateSection("deskripsi", e.target.value)}
-                  className="min-h-[80px]"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label>FMS Focus</Label>
-                <Textarea
-                  placeholder="Fundamental Movement Skills focus (e.g., * Locomotor: Lateral Jumping. Stability: Dynamic Balance.)"
-                  value={sections.fmsFocus}
-                  onChange={(e) => updateSection("fmsFocus", e.target.value)}
                   className="min-h-[80px]"
                 />
               </div>

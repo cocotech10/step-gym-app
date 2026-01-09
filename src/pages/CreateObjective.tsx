@@ -14,7 +14,6 @@ import { getCategoryForSubAspect } from "@/data/subAspects";
 
 interface ObjectiveSections {
   deskripsi: string;
-  fmsFocus: string;
   theWhy: string;
   selIntegration: string;
   realLifeApplication: string;
@@ -26,7 +25,6 @@ const CreateObjective = () => {
   const [title, setTitle] = useState("");
   const [sections, setSections] = useState<ObjectiveSections>({
     deskripsi: "",
-    fmsFocus: "",
     theWhy: "",
     selIntegration: "",
     realLifeApplication: "",
@@ -40,9 +38,6 @@ const CreateObjective = () => {
     
     if (sections.deskripsi.trim()) {
       parts.push(`Deskripsi: ${sections.deskripsi.trim()}`);
-    }
-    if (sections.fmsFocus.trim()) {
-      parts.push(`\nFMS Focus: ${sections.fmsFocus.trim()}`);
     }
     if (sections.theWhy.trim()) {
       parts.push(`\nThe "Why": ${sections.theWhy.trim()}`);
@@ -78,7 +73,6 @@ const CreateObjective = () => {
         setSelectedSubAspects(data.subAspects || []);
         setSections({
           deskripsi: data.deskripsi || "",
-          fmsFocus: data.fmsFocus || "",
           theWhy: data.theWhy || "",
           selIntegration: data.selIntegration || "",
           realLifeApplication: data.realLifeApplication || "",
@@ -233,16 +227,6 @@ const CreateObjective = () => {
                   placeholder="Deskripsi ringkas aktivitas latihan..."
                   value={sections.deskripsi}
                   onChange={(e) => updateSection("deskripsi", e.target.value)}
-                  className="min-h-[80px]"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label>FMS Focus</Label>
-                <Textarea
-                  placeholder="Fundamental Movement Skills focus (e.g., * Locomotor: Lateral Jumping. Stability: Dynamic Balance.)"
-                  value={sections.fmsFocus}
-                  onChange={(e) => updateSection("fmsFocus", e.target.value)}
                   className="min-h-[80px]"
                 />
               </div>
