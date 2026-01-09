@@ -27,9 +27,6 @@ import LessonDetail from "./pages/LessonDetail";
 import Objectives from "./pages/Objectives";
 import CreateObjective from "./pages/CreateObjective";
 import EditObjective from "./pages/EditObjective";
-import Activities from "./pages/Activities";
-import CreateActivity from "./pages/CreateActivity";
-import EditActivity from "./pages/EditActivity";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -65,9 +62,6 @@ const App = () => (
             <Route path="/objectives" element={<ProtectedRoute><Objectives /></ProtectedRoute>} />
             <Route path="/objectives/create" element={<ProtectedRoute><CreateObjective /></ProtectedRoute>} />
             <Route path="/objectives/:id/edit" element={<ProtectedRoute><EditObjective /></ProtectedRoute>} />
-            <Route path="/activities" element={<ProtectedRoute><Activities /></ProtectedRoute>} />
-            <Route path="/activities/create" element={<ProtectedRoute><CreateActivity /></ProtectedRoute>} />
-            <Route path="/activities/:id/edit" element={<ProtectedRoute><EditActivity /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AuthProvider>
