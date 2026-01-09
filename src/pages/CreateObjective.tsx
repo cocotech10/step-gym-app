@@ -221,15 +221,6 @@ const CreateObjective = () => {
 
           <Card>
             <CardHeader>
-              <CardTitle>Media</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <MediaUploader mediaUrls={mediaUrls} onMediaChange={setMediaUrls} />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
               <CardTitle>Exercise Description</CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -272,6 +263,15 @@ const CreateObjective = () => {
                   className="min-h-[80px]"
                 />
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Media</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <MediaUploader mediaUrls={mediaUrls} onMediaChange={setMediaUrls} />
             </CardContent>
           </Card>
         </div>
