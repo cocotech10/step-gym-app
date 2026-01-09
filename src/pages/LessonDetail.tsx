@@ -45,7 +45,6 @@ interface LessonActivity {
   duration: string | null;
   domain: string | null;
   objective: string | null;
-  activity: string | null;
   sort_order: number;
 }
 
@@ -120,7 +119,6 @@ export default function LessonDetail() {
         duration: "",
         domain: "",
         objective: "",
-        activity: "",
         sort_order: editedActivities.length
       }
     ]);
@@ -153,7 +151,6 @@ export default function LessonDetail() {
         duration: row.duration || row.Duration || row.DURATION || null,
         domain: row.domain || row.Domain || row.DOMAIN || null,
         objective: row.objective || row.Objective || row.OBJECTIVE || null,
-        activity: row.activity || row.Activity || row.ACTIVITY || null,
         sort_order: index
       }));
 
@@ -195,7 +192,6 @@ export default function LessonDetail() {
           duration: a.duration || null,
           domain: a.domain || null,
           objective: a.objective || null,
-          activity: a.activity || null,
           sort_order: index
         }));
 
@@ -382,7 +378,6 @@ export default function LessonDetail() {
                       <TableHead className="w-[100px]">Duration</TableHead>
                       <TableHead className="w-[150px]">Domain</TableHead>
                       <TableHead>Objective</TableHead>
-                      <TableHead>Activity</TableHead>
                       {editing && <TableHead className="w-[60px]"></TableHead>}
                     </TableRow>
                   </TableHeader>
@@ -420,17 +415,6 @@ export default function LessonDetail() {
                             />
                           ) : (
                             activity.objective || "-"
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {editing ? (
-                            <Input
-                              value={activity.activity || ""}
-                              onChange={(e) => updateActivity(activity.id, "activity", e.target.value)}
-                              className="h-8"
-                            />
-                          ) : (
-                            activity.activity || "-"
                           )}
                         </TableCell>
                         {editing && (
