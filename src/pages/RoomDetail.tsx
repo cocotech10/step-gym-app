@@ -40,8 +40,9 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { Room } from "@/types/database";
 import { toast } from "sonner";
-import { format, isSameDay, addMonths, subMonths } from "date-fns";
+import { format, isSameDay, addMonths, subMonths, parse } from "date-fns";
 import { getLessonColorClasses } from "@/lib/lessonColors";
+import { generateRecurringDates } from "@/lib/recurrenceUtils";
 
 interface Staff {
   id: string;
@@ -222,21 +223,30 @@ export default function RoomDetail() {
         fetchData();
       }
     } else {
-      // Add new lesson
-      const { error } = await supabase.from("room_lessons").insert({
+      // Generate recurring dates based on recurrence settings
+      const startDate = parse(formData.lesson_date, "yyyy-MM-dd", new Date());
+      const recurringDates = generateRecurringDates(startDate, recurrence);
+      
+      // Create lesson entries for all recurring dates
+      const lessonsToInsert = recurringDates.map(date => ({
         room_id: id,
         lesson_id: formData.lesson_id,
         staff_id: formData.staff_id || null,
         title: selectedLesson?.name || null,
-        lesson_date: formData.lesson_date,
+        lesson_date: date,
         start_time: formData.start_time,
         end_time: formData.end_time
-      });
+      }));
+
+      const { error } = await supabase.from("room_lessons").insert(lessonsToInsert);
 
       if (error) {
         toast.error("Failed to add lesson to schedule");
       } else {
-        toast.success("Lesson added to schedule");
+        const message = lessonsToInsert.length > 1 
+          ? `${lessonsToInsert.length} lessons added to schedule`
+          : "Lesson added to schedule";
+        toast.success(message);
         setDialogOpen(false);
         resetForm();
         fetchData();
