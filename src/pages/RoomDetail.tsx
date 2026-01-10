@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, ChevronLeft, ChevronRight, Users, Pencil, Trash2, Clock, ClipboardList, Repeat } from "lucide-react";
+import { ArrowLeft, Plus, ChevronLeft, ChevronRight, Users, Pencil, Trash2, Clock, ClipboardList, Repeat, DoorOpen } from "lucide-react";
 import { RecurrenceSelector, RecurrenceConfig } from "@/components/schedule/RecurrenceSelector";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -82,6 +82,7 @@ export default function RoomDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [room, setRoom] = useState<Room | null>(null);
+  const [allRooms, setAllRooms] = useState<Room[]>([]);
   const [roomStaff, setRoomStaff] = useState<RoomStaff[]>([]);
   const [allStaff, setAllStaff] = useState<Staff[]>([]);
   const [roomLessons, setRoomLessons] = useState<RoomLesson[]>([]);
@@ -106,8 +107,9 @@ export default function RoomDetail() {
   const fetchData = async () => {
     if (!id) return;
     
-    const [roomRes, roomStaffRes, allStaffRes, roomLessonsRes, lessonsRes] = await Promise.all([
+    const [roomRes, allRoomsRes, roomStaffRes, allStaffRes, roomLessonsRes, lessonsRes] = await Promise.all([
       supabase.from("rooms").select("*").eq("id", id).maybeSingle(),
+      supabase.from("rooms").select("*").order("name"),
       supabase
         .from("staff_rooms")
         .select("staff:staff_id(id, name, role)")
@@ -130,6 +132,7 @@ export default function RoomDetail() {
     ]);
 
     if (roomRes.data) setRoom(roomRes.data as Room);
+    if (allRoomsRes.data) setAllRooms(allRoomsRes.data as Room[]);
     if (roomStaffRes.data) {
       const staffList = roomStaffRes.data
         .map((sr: any) => sr.staff)
@@ -443,6 +446,30 @@ export default function RoomDetail() {
                     ))}
                   </div>
                 )}
+              </CardContent>
+            </Card>
+
+            {/* Room Switcher */}
+            <Card>
+              <CardHeader className="pb-3 pt-4 px-4">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <DoorOpen className="h-4 w-4" />
+                  Switch Room
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="px-4 pb-4">
+                <Select value={id} onValueChange={(roomId) => navigate(`/rooms/${roomId}`)}>
+                  <SelectTrigger className="bg-background">
+                    <SelectValue placeholder="Select Room" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-popover z-50">
+                    {allRooms.map((r) => (
+                      <SelectItem key={r.id} value={r.id}>
+                        {r.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </CardContent>
             </Card>
           </div>
