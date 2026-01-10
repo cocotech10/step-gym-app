@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, DoorOpen, Pencil, Trash2 } from "lucide-react";
+import { Plus, DoorOpen, Pencil, Trash2, ChevronLeft, ChevronRight, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
@@ -23,13 +23,50 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Calendar } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { supabase } from "@/integrations/supabase/client";
 import { Room } from "@/types/database";
 import { useToast } from "@/hooks/use-toast";
+import { format, addMonths, subMonths, isSameDay } from "date-fns";
+import { getLessonColorClasses } from "@/lib/lessonColors";
+
+interface Staff {
+  id: string;
+  name: string;
+  role: string;
+}
+
+interface Lesson {
+  id: string;
+  name: string;
+  code: string;
+}
+
+interface RoomLesson {
+  id: string;
+  room_id: string;
+  lesson_id: string | null;
+  staff_id: string | null;
+  title: string | null;
+  lesson_date: string;
+  start_time: string;
+  end_time: string;
+  staff?: Staff;
+  lesson?: Lesson;
+}
+
+// Generate hours from 6 AM to 10 PM
+const HOURS = Array.from({ length: 17 }, (_, i) => i + 6);
 
 export default function Rooms() {
   const navigate = useNavigate();
   const [rooms, setRooms] = useState<Room[]>([]);
+  const [roomLessons, setRoomLessons] = useState<RoomLesson[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -38,17 +75,26 @@ export default function Rooms() {
   const [roomToDelete, setRoomToDelete] = useState<Room | null>(null);
   const [formData, setFormData] = useState({ name: "", description: "", capacity: 10 });
   const [editFormData, setEditFormData] = useState({ name: "", description: "", capacity: 10 });
+  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const { toast } = useToast();
 
-  const fetchRooms = async () => {
+  const fetchData = async () => {
     setLoading(true);
-    const { data } = await supabase.from("rooms").select("*").order("name");
-    if (data) setRooms(data as Room[]);
+    const [roomsRes, lessonsRes] = await Promise.all([
+      supabase.from("rooms").select("*").order("name"),
+      supabase
+        .from("room_lessons")
+        .select("*, staff:staff_id(id, name, role), lesson:lesson_id(id, name, code)")
+        .order("start_time", { ascending: true })
+    ]);
+    if (roomsRes.data) setRooms(roomsRes.data as Room[]);
+    if (lessonsRes.data) setRoomLessons(lessonsRes.data as RoomLesson[]);
     setLoading(false);
   };
 
   useEffect(() => {
-    fetchRooms();
+    fetchData();
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -63,7 +109,7 @@ export default function Rooms() {
       toast({ title: "Room created successfully" });
       setFormData({ name: "", description: "", capacity: 10 });
       setDialogOpen(false);
-      fetchRooms();
+      fetchData();
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     }
@@ -98,7 +144,7 @@ export default function Rooms() {
       toast({ title: "Room updated successfully" });
       setEditDialogOpen(false);
       setRoomToEdit(null);
-      fetchRooms();
+      fetchData();
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     }
@@ -123,17 +169,49 @@ export default function Rooms() {
       toast({ title: "Room deleted successfully" });
       setDeleteDialogOpen(false);
       setRoomToDelete(null);
-      fetchRooms();
+      fetchData();
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     }
+  };
+
+  // Get lessons for a specific room on the selected date
+  const getLessonsForRoomOnDay = (roomId: string, date: Date) => {
+    const dateStr = format(date, "yyyy-MM-dd");
+    return roomLessons.filter(l => l.room_id === roomId && l.lesson_date === dateStr);
+  };
+
+  // Get initials from staff name
+  const getStaffInitials = (name: string) => {
+    return name
+      .split(' ')
+      .map(part => part[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2);
+  };
+
+  // Calculate position and height for a lesson block based on time
+  const getLessonStyle = (lesson: RoomLesson) => {
+    const startParts = lesson.start_time.split(':').map(Number);
+    const endParts = lesson.end_time.split(':').map(Number);
+    const startHour = startParts[0] + startParts[1] / 60;
+    const endHour = endParts[0] + endParts[1] / 60;
+    
+    const top = (startHour - 6) * 48; // 48px per hour, starting from 6 AM
+    const height = (endHour - startHour) * 48;
+    
+    return {
+      top: `${top}px`,
+      height: `${Math.max(height, 24)}px`, // Minimum 24px height
+    };
   };
 
   return (
     <DashboardLayout>
       <div className="space-y-4 md:space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h1 className="text-xl md:text-2xl font-bold">Rooms</h1>
+          <h1 className="text-xl md:text-2xl font-bold">Rooms Schedule</h1>
           <Button onClick={() => setDialogOpen(true)} className="w-full sm:w-auto">
             <Plus className="h-4 w-4 mr-2" />
             Add Room
@@ -147,49 +225,251 @@ export default function Rooms() {
             <p className="text-muted-foreground text-sm md:text-base">No rooms found. Create your first room!</p>
           </Card>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
-            {rooms.map((room) => (
-              <Card 
-                key={room.id} 
-                className="cursor-pointer hover:shadow-md transition-shadow"
-                onClick={() => navigate(`/rooms/${room.id}`)}
-              >
-                <CardHeader className="pb-2 p-4 md:p-6">
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="flex items-center gap-2 text-base md:text-lg">
-                      <DoorOpen className="h-4 w-4 md:h-5 md:w-5 text-primary" />
-                      {room.name}
-                    </CardTitle>
-                    <div className="flex gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8"
-                        onClick={(e) => handleEditClick(e, room)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-destructive hover:text-destructive"
-                        onClick={(e) => handleDeleteClick(e, room)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
+          <div className="flex gap-6">
+            {/* Left Sidebar - Mini Calendar */}
+            <div className="w-[280px] flex-shrink-0 space-y-4">
+              <Card>
+                <CardContent className="p-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="h-7 w-7"
+                      onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </Button>
+                    <span className="text-sm font-medium">
+                      {format(currentMonth, "MMMM yyyy")}
+                    </span>
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="h-7 w-7"
+                      onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
                   </div>
-                </CardHeader>
-                <CardContent className="p-4 pt-0 md:p-6 md:pt-0">
-                  <p className="text-xs md:text-sm text-muted-foreground mb-2">
-                    {room.description || "No description"}
-                  </p>
-                  <p className="text-xs md:text-sm">
-                    <span className="font-medium">Capacity:</span> {room.capacity} students
-                  </p>
+                  <Calendar
+                    mode="single"
+                    selected={selectedDate}
+                    onSelect={(date) => date && setSelectedDate(date)}
+                    month={currentMonth}
+                    onMonthChange={setCurrentMonth}
+                    className="p-0 pointer-events-auto"
+                    classNames={{
+                      months: "flex flex-col",
+                      month: "space-y-2",
+                      caption: "hidden",
+                      caption_label: "text-sm font-medium",
+                      nav: "hidden",
+                      table: "w-full border-collapse",
+                      head_row: "flex",
+                      head_cell: "text-muted-foreground rounded-md w-8 font-normal text-[0.7rem] flex-1 text-center",
+                      row: "flex w-full",
+                      cell: "flex-1 text-center text-sm relative p-0",
+                      day: "h-8 w-8 p-0 font-normal mx-auto rounded-full hover:bg-accent flex items-center justify-center",
+                      day_selected: "bg-primary text-primary-foreground hover:bg-primary",
+                      day_today: "border border-primary",
+                      day_outside: "text-muted-foreground opacity-50",
+                    }}
+                  />
                 </CardContent>
               </Card>
-            ))}
+
+              {/* Room List */}
+              <Card>
+                <CardHeader className="pb-3 pt-4 px-4">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <DoorOpen className="h-4 w-4" />
+                    Rooms
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="px-4 pb-4 space-y-2">
+                  {rooms.map((room) => (
+                    <div 
+                      key={room.id}
+                      className="flex items-center justify-between p-2 rounded-md hover:bg-accent/50 cursor-pointer group"
+                      onClick={() => navigate(`/rooms/${room.id}`)}
+                    >
+                      <div className="flex items-center gap-2">
+                        <div className="w-2 h-2 rounded-full bg-primary" />
+                        <span className="text-sm">{room.name}</span>
+                      </div>
+                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6"
+                          onClick={(e) => handleEditClick(e, room)}
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6 text-destructive hover:text-destructive"
+                          onClick={(e) => handleDeleteClick(e, room)}
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Right - Schedule Grid */}
+            <Card className="flex-1 overflow-hidden">
+              <CardHeader className="pb-3 border-b">
+                <div className="flex items-center gap-4">
+                  <div className="text-center">
+                    <div className="text-xs font-medium text-primary uppercase">
+                      {format(selectedDate, "EEE")}
+                    </div>
+                    <div className={`text-2xl font-bold w-10 h-10 rounded-full flex items-center justify-center ${
+                      isSameDay(selectedDate, new Date()) ? "bg-primary text-primary-foreground" : ""
+                    }`}>
+                      {format(selectedDate, "d")}
+                    </div>
+                  </div>
+                  <div className="text-sm text-muted-foreground">
+                    {format(selectedDate, "MMMM yyyy")}
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="p-0 overflow-x-auto">
+                <div className="min-w-[800px]">
+                  {/* Room Headers */}
+                  <div className="flex border-b bg-muted/30 sticky top-0 z-10">
+                    <div className="w-16 flex-shrink-0 p-2 text-xs text-muted-foreground border-r">
+                      Time
+                    </div>
+                    {rooms.map((room) => (
+                      <div 
+                        key={room.id}
+                        className="flex-1 min-w-[120px] p-2 text-center border-r last:border-r-0 cursor-pointer hover:bg-accent/30"
+                        onClick={() => navigate(`/rooms/${room.id}`)}
+                      >
+                        <div className="text-sm font-medium truncate">{room.name}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {getLessonsForRoomOnDay(room.id, selectedDate).length} lessons
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Time Grid */}
+                  <div className="relative" style={{ height: `${17 * 48}px` }}>
+                    {/* Hour Lines */}
+                    {HOURS.map((hour) => (
+                      <div 
+                        key={hour} 
+                        className="absolute w-full flex border-b border-border/30"
+                        style={{ top: `${(hour - 6) * 48}px`, height: '48px' }}
+                      >
+                        <div className="w-16 flex-shrink-0 text-xs text-muted-foreground py-1 px-2 text-right border-r bg-background">
+                          {hour === 0 ? '12 AM' : hour < 12 ? `${hour} AM` : hour === 12 ? '12 PM' : `${hour - 12} PM`}
+                        </div>
+                        {rooms.map((room) => (
+                          <div 
+                            key={room.id}
+                            className="flex-1 min-w-[120px] border-r last:border-r-0 hover:bg-accent/20 cursor-pointer"
+                            onClick={() => navigate(`/rooms/${room.id}`)}
+                          />
+                        ))}
+                      </div>
+                    ))}
+
+                    {/* Lesson Blocks */}
+                    <div className="absolute top-0 left-16 right-0 bottom-0 flex pointer-events-none">
+                      {rooms.map((room) => {
+                        const roomDayLessons = getLessonsForRoomOnDay(room.id, selectedDate);
+                        return (
+                          <div key={room.id} className="flex-1 min-w-[120px] relative border-r last:border-r-0">
+                            {roomDayLessons.map((lesson) => {
+                              const style = getLessonStyle(lesson);
+                              const lessonLabel = lesson.lesson?.name || lesson.title || "Lesson";
+                              const staffInitials = lesson.staff ? getStaffInitials(lesson.staff.name) : "";
+                              
+                              return (
+                                <Popover key={lesson.id}>
+                                  <PopoverTrigger asChild>
+                                    <div
+                                      className={`absolute left-1 right-1 rounded-md px-1.5 py-0.5 cursor-pointer pointer-events-auto overflow-hidden text-[10px] ${
+                                        lesson.lesson_id 
+                                          ? getLessonColorClasses(lesson.lesson_id)
+                                          : "bg-primary/10 text-primary hover:bg-primary/20"
+                                      }`}
+                                      style={style}
+                                    >
+                                      <div className="font-medium truncate">
+                                        {lessonLabel}{staffInitials ? ` - ${staffInitials}` : ""}
+                                      </div>
+                                      <div className="opacity-70 truncate">
+                                        {lesson.start_time.slice(0, 5)} - {lesson.end_time.slice(0, 5)}
+                                      </div>
+                                    </div>
+                                  </PopoverTrigger>
+                                  <PopoverContent 
+                                    className="w-64 p-3 z-50" 
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <div className="space-y-3">
+                                      <div>
+                                        <h4 className="font-semibold text-sm">
+                                          {lesson.lesson?.name || lesson.title}
+                                        </h4>
+                                        {lesson.lesson?.code && (
+                                          <p className="text-xs text-muted-foreground">
+                                            Code: {lesson.lesson.code}
+                                          </p>
+                                        )}
+                                      </div>
+                                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                        <DoorOpen className="h-3 w-3" />
+                                        <span>
+                                          {rooms.find(r => r.id === lesson.room_id)?.name}
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                        <Clock className="h-3 w-3" />
+                                        <span>
+                                          {lesson.start_time.slice(0, 5)} - {lesson.end_time.slice(0, 5)}
+                                        </span>
+                                      </div>
+                                      {lesson.staff && (
+                                        <div className="text-xs">
+                                          <span className="text-muted-foreground">Teacher: </span>
+                                          <span>{lesson.staff.name}</span>
+                                        </div>
+                                      )}
+                                      <div className="pt-2 border-t">
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          className="w-full"
+                                          onClick={() => navigate(`/rooms/${lesson.room_id}`)}
+                                        >
+                                          <DoorOpen className="h-3 w-3 mr-1" />
+                                          Go to Room
+                                        </Button>
+                                      </div>
+                                    </div>
+                                  </PopoverContent>
+                                </Popover>
+                              );
+                            })}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         )}
 
