@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, DoorOpen } from "lucide-react";
+import { Plus, DoorOpen, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
@@ -10,6 +10,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,7 +32,12 @@ export default function Rooms() {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [roomToEdit, setRoomToEdit] = useState<Room | null>(null);
+  const [roomToDelete, setRoomToDelete] = useState<Room | null>(null);
   const [formData, setFormData] = useState({ name: "", description: "", capacity: 10 });
+  const [editFormData, setEditFormData] = useState({ name: "", description: "", capacity: 10 });
   const { toast } = useToast();
 
   const fetchRooms = async () => {
@@ -48,6 +63,66 @@ export default function Rooms() {
       toast({ title: "Room created successfully" });
       setFormData({ name: "", description: "", capacity: 10 });
       setDialogOpen(false);
+      fetchRooms();
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const handleEditClick = (e: React.MouseEvent, room: Room) => {
+    e.stopPropagation();
+    setRoomToEdit(room);
+    setEditFormData({
+      name: room.name,
+      description: room.description || "",
+      capacity: room.capacity || 10,
+    });
+    setEditDialogOpen(true);
+  };
+
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!roomToEdit) return;
+    
+    try {
+      const { error } = await supabase
+        .from("rooms")
+        .update({
+          name: editFormData.name,
+          description: editFormData.description || null,
+          capacity: editFormData.capacity,
+        })
+        .eq("id", roomToEdit.id);
+      
+      if (error) throw error;
+      toast({ title: "Room updated successfully" });
+      setEditDialogOpen(false);
+      setRoomToEdit(null);
+      fetchRooms();
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const handleDeleteClick = (e: React.MouseEvent, room: Room) => {
+    e.stopPropagation();
+    setRoomToDelete(room);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!roomToDelete) return;
+    
+    try {
+      const { error } = await supabase
+        .from("rooms")
+        .delete()
+        .eq("id", roomToDelete.id);
+      
+      if (error) throw error;
+      toast({ title: "Room deleted successfully" });
+      setDeleteDialogOpen(false);
+      setRoomToDelete(null);
       fetchRooms();
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -80,10 +155,30 @@ export default function Rooms() {
                 onClick={() => navigate(`/rooms/${room.id}`)}
               >
                 <CardHeader className="pb-2 p-4 md:p-6">
-                  <CardTitle className="flex items-center gap-2 text-base md:text-lg">
-                    <DoorOpen className="h-4 w-4 md:h-5 md:w-5 text-primary" />
-                    {room.name}
-                  </CardTitle>
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="flex items-center gap-2 text-base md:text-lg">
+                      <DoorOpen className="h-4 w-4 md:h-5 md:w-5 text-primary" />
+                      {room.name}
+                    </CardTitle>
+                    <div className="flex gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={(e) => handleEditClick(e, room)}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-destructive hover:text-destructive"
+                        onClick={(e) => handleDeleteClick(e, room)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
                 </CardHeader>
                 <CardContent className="p-4 pt-0 md:p-6 md:pt-0">
                   <p className="text-xs md:text-sm text-muted-foreground mb-2">
@@ -98,6 +193,7 @@ export default function Rooms() {
           </div>
         )}
 
+        {/* Add Room Dialog */}
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogContent>
             <DialogHeader>
@@ -139,6 +235,70 @@ export default function Rooms() {
             </form>
           </DialogContent>
         </Dialog>
+
+        {/* Edit Room Dialog */}
+        <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Edit Room</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleEditSubmit} className="space-y-4">
+              <div>
+                <Label htmlFor="edit-name">Room Name *</Label>
+                <Input
+                  id="edit-name"
+                  value={editFormData.name}
+                  onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="edit-description">Description</Label>
+                <Textarea
+                  id="edit-description"
+                  value={editFormData.description}
+                  onChange={(e) => setEditFormData({ ...editFormData, description: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label htmlFor="edit-capacity">Capacity</Label>
+                <Input
+                  id="edit-capacity"
+                  type="number"
+                  value={editFormData.capacity}
+                  onChange={(e) => setEditFormData({ ...editFormData, capacity: parseInt(e.target.value) || 10 })}
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setEditDialogOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit">Save Changes</Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete Confirmation Dialog */}
+        <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete Room</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to delete "{roomToDelete?.name}"? This will also remove all associated lessons and schedules. This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleDeleteConfirm}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </DashboardLayout>
   );
