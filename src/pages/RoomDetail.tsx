@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, ChevronLeft, ChevronRight, Users, Pencil, Trash2, Clock, ClipboardList } from "lucide-react";
+import { ArrowLeft, Plus, ChevronLeft, ChevronRight, Users, Pencil, Trash2, Clock, ClipboardList, Repeat } from "lucide-react";
+import { RecurrenceSelector, RecurrenceConfig } from "@/components/schedule/RecurrenceSelector";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -92,6 +93,7 @@ export default function RoomDetail() {
     end_time: "09:00",
     staff_id: ""
   });
+  const [recurrence, setRecurrence] = useState<RecurrenceConfig>({ type: "none" });
 
   const fetchData = async () => {
     if (!id) return;
@@ -137,6 +139,7 @@ export default function RoomDetail() {
       end_time: "09:00",
       staff_id: ""
     });
+    setRecurrence({ type: "none" });
   };
 
   const openAddDialog = (date: Date, hour?: number) => {
@@ -151,6 +154,7 @@ export default function RoomDetail() {
       end_time: endHour,
       staff_id: ""
     });
+    setRecurrence({ type: "none" });
     setDialogOpen(true);
   };
 
@@ -164,6 +168,7 @@ export default function RoomDetail() {
       end_time: roomLesson.end_time.slice(0, 5),
       staff_id: roomLesson.staff_id || ""
     });
+    setRecurrence({ type: "none" }); // Reset recurrence for edit mode
     setDialogOpen(true);
   };
 
@@ -638,6 +643,21 @@ export default function RoomDetail() {
                   </SelectContent>
                 </Select>
               </div>
+
+              {/* Recurrence - only show when adding new lesson */}
+              {!editingLesson && (
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <Repeat className="h-4 w-4" />
+                    Repeat
+                  </Label>
+                  <RecurrenceSelector
+                    selectedDate={selectedDate}
+                    value={recurrence}
+                    onChange={setRecurrence}
+                  />
+                </div>
+              )}
 
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
