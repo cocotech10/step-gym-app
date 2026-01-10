@@ -49,6 +49,12 @@ interface Staff {
   role: string;
 }
 
+interface RoomStaff {
+  id: string;
+  name: string;
+  role: string;
+}
+
 interface Lesson {
   id: string;
   name: string;
@@ -75,7 +81,8 @@ export default function RoomDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [room, setRoom] = useState<Room | null>(null);
-  const [staff, setStaff] = useState<Staff[]>([]);
+  const [roomStaff, setRoomStaff] = useState<RoomStaff[]>([]);
+  const [allStaff, setAllStaff] = useState<Staff[]>([]);
   const [roomLessons, setRoomLessons] = useState<RoomLesson[]>([]);
   const [availableLessons, setAvailableLessons] = useState<Lesson[]>([]);
   const [loading, setLoading] = useState(true);
@@ -98,12 +105,17 @@ export default function RoomDetail() {
   const fetchData = async () => {
     if (!id) return;
     
-    const [roomRes, staffRes, roomLessonsRes, lessonsRes] = await Promise.all([
+    const [roomRes, roomStaffRes, allStaffRes, roomLessonsRes, lessonsRes] = await Promise.all([
       supabase.from("rooms").select("*").eq("id", id).maybeSingle(),
       supabase
         .from("staff_rooms")
         .select("staff:staff_id(id, name, role)")
         .eq("room_id", id),
+      supabase
+        .from("staff")
+        .select("id, name, role")
+        .eq("status", "active")
+        .order("name"),
       supabase
         .from("room_lessons")
         .select("*, staff:staff_id(id, name, role), lesson:lesson_id(id, name, code)")
@@ -116,12 +128,13 @@ export default function RoomDetail() {
     ]);
 
     if (roomRes.data) setRoom(roomRes.data as Room);
-    if (staffRes.data) {
-      const staffList = staffRes.data
+    if (roomStaffRes.data) {
+      const staffList = roomStaffRes.data
         .map((sr: any) => sr.staff)
-        .filter(Boolean) as Staff[];
-      setStaff(staffList);
+        .filter(Boolean) as RoomStaff[];
+      setRoomStaff(staffList);
     }
+    if (allStaffRes.data) setAllStaff(allStaffRes.data as Staff[]);
     if (roomLessonsRes.data) setRoomLessons(roomLessonsRes.data as RoomLesson[]);
     if (lessonsRes.data) setAvailableLessons(lessonsRes.data as Lesson[]);
     setLoading(false);
@@ -376,16 +389,16 @@ export default function RoomDetail() {
                   </SelectTrigger>
                   <SelectContent className="bg-popover z-50">
                     <SelectItem value="all">All Staff</SelectItem>
-                    {staff.map((s) => (
+                    {roomStaff.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
                         {s.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                {staff.length > 0 && (
+                {roomStaff.length > 0 && (
                   <div className="mt-3 space-y-1">
-                    {staff.map((s) => (
+                    {roomStaff.map((s) => (
                       <div key={s.id} className="flex items-center gap-2 text-xs text-muted-foreground">
                         <div className="w-2 h-2 rounded-full bg-primary" />
                         <span>{s.name}</span>
@@ -635,7 +648,7 @@ export default function RoomDetail() {
                   </SelectTrigger>
                   <SelectContent className="bg-popover z-50">
                     <SelectItem value="none">No teacher assigned</SelectItem>
-                    {staff.map((s) => (
+                    {allStaff.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
                         {s.name} ({s.role})
                       </SelectItem>
