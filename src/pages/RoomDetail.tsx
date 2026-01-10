@@ -254,18 +254,43 @@ export default function RoomDetail() {
     }
   };
 
-  const handleDeleteLesson = async () => {
+  const handleDeleteLesson = async (deleteAll: boolean = false) => {
     if (!lessonToDelete) return;
     
-    const { error } = await supabase.from("room_lessons").delete().eq("id", lessonToDelete.id);
-    if (error) {
-      toast.error("Failed to delete lesson");
+    if (deleteAll && lessonToDelete.lesson_id) {
+      // Delete all lessons with the same lesson_id in this room
+      const { error } = await supabase
+        .from("room_lessons")
+        .delete()
+        .eq("room_id", id)
+        .eq("lesson_id", lessonToDelete.lesson_id);
+      
+      if (error) {
+        toast.error("Failed to delete lessons");
+      } else {
+        toast.success("All scheduled lessons deleted");
+        setDeleteDialogOpen(false);
+        setLessonToDelete(null);
+        fetchData();
+      }
     } else {
-      toast.success("Lesson deleted");
-      setDeleteDialogOpen(false);
-      setLessonToDelete(null);
-      fetchData();
+      // Delete only this specific lesson
+      const { error } = await supabase.from("room_lessons").delete().eq("id", lessonToDelete.id);
+      if (error) {
+        toast.error("Failed to delete lesson");
+      } else {
+        toast.success("Lesson deleted");
+        setDeleteDialogOpen(false);
+        setLessonToDelete(null);
+        fetchData();
+      }
     }
+  };
+
+  // Count how many lessons with the same lesson_id exist
+  const getRelatedLessonsCount = () => {
+    if (!lessonToDelete?.lesson_id) return 0;
+    return roomLessons.filter(l => l.lesson_id === lessonToDelete.lesson_id).length;
   };
 
   const getLessonsForDay = (date: Date) => {
@@ -710,15 +735,33 @@ export default function RoomDetail() {
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Delete Scheduled Lesson</AlertDialogTitle>
-              <AlertDialogDescription>
-                Are you sure you want to remove "{lessonToDelete?.lesson?.name || lessonToDelete?.title}" from the schedule? This action cannot be undone.
+              <AlertDialogDescription className="space-y-2">
+                <span className="block">
+                  You are about to remove "{lessonToDelete?.lesson?.name || lessonToDelete?.title}" scheduled on {lessonToDelete?.lesson_date ? format(new Date(lessonToDelete.lesson_date), "dd MMMM yyyy") : ""}.
+                </span>
+                {getRelatedLessonsCount() > 1 && (
+                  <span className="block text-muted-foreground">
+                    There are {getRelatedLessonsCount()} scheduled instances of this lesson in this room.
+                  </span>
+                )}
               </AlertDialogDescription>
             </AlertDialogHeader>
-            <AlertDialogFooter>
+            <AlertDialogFooter className="flex-col sm:flex-row gap-2">
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={handleDeleteLesson} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                Delete
+              <AlertDialogAction 
+                onClick={() => handleDeleteLesson(false)} 
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                Delete This Only
               </AlertDialogAction>
+              {getRelatedLessonsCount() > 1 && (
+                <AlertDialogAction 
+                  onClick={() => handleDeleteLesson(true)} 
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  Delete All ({getRelatedLessonsCount()})
+                </AlertDialogAction>
+              )}
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
