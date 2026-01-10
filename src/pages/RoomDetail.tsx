@@ -34,11 +34,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { Room } from "@/types/database";
 import { toast } from "sonner";
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek } from "date-fns";
+import { format, isSameDay, addMonths, subMonths } from "date-fns";
 import { getLessonColorClasses } from "@/lib/lessonColors";
 
 interface Staff {
@@ -66,6 +67,9 @@ interface RoomLesson {
   lesson?: Lesson;
 }
 
+// Generate hours from 6 AM to 10 PM
+const HOURS = Array.from({ length: 17 }, (_, i) => i + 6);
+
 export default function RoomDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -75,7 +79,7 @@ export default function RoomDetail() {
   const [availableLessons, setAvailableLessons] = useState<Lesson[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentMonth, setCurrentMonth] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedStaffFilter, setSelectedStaffFilter] = useState<string>("all");
   const [editingLesson, setEditingLesson] = useState<RoomLesson | null>(null);
@@ -135,14 +139,16 @@ export default function RoomDetail() {
     });
   };
 
-  const openAddDialog = (date: Date) => {
+  const openAddDialog = (date: Date, hour?: number) => {
     setSelectedDate(date);
     setEditingLesson(null);
+    const startHour = hour !== undefined ? `${hour.toString().padStart(2, '0')}:00` : "08:00";
+    const endHour = hour !== undefined ? `${(hour + 1).toString().padStart(2, '0')}:00` : "09:00";
     setFormData({
       lesson_id: "",
       lesson_date: format(date, "yyyy-MM-dd"),
-      start_time: "08:00",
-      end_time: "09:00",
+      start_time: startHour,
+      end_time: endHour,
       staff_id: ""
     });
     setDialogOpen(true);
@@ -233,13 +239,6 @@ export default function RoomDetail() {
     }
   };
 
-  // Calendar helpers
-  const monthStart = startOfMonth(currentMonth);
-  const monthEnd = endOfMonth(currentMonth);
-  const calendarStart = startOfWeek(monthStart, { weekStartsOn: 1 });
-  const calendarEnd = endOfWeek(monthEnd, { weekStartsOn: 1 });
-  const calendarDays = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
-
   const getLessonsForDay = (date: Date) => {
     const dateStr = format(date, "yyyy-MM-dd");
     return roomLessons.filter(l => {
@@ -247,6 +246,25 @@ export default function RoomDetail() {
       const matchesStaff = selectedStaffFilter === "all" || l.staff_id === selectedStaffFilter;
       return matchesDate && matchesStaff;
     });
+  };
+
+  // Get lessons for the selected date
+  const selectedDayLessons = getLessonsForDay(selectedDate);
+
+  // Calculate position and height for a lesson block based on time
+  const getLessonStyle = (lesson: RoomLesson) => {
+    const startParts = lesson.start_time.split(':').map(Number);
+    const endParts = lesson.end_time.split(':').map(Number);
+    const startHour = startParts[0] + startParts[1] / 60;
+    const endHour = endParts[0] + endParts[1] / 60;
+    
+    const top = (startHour - 6) * 60; // 60px per hour, starting from 6 AM
+    const height = (endHour - startHour) * 60;
+    
+    return {
+      top: `${top}px`,
+      height: `${Math.max(height, 30)}px`, // Minimum 30px height
+    };
   };
 
   if (loading) {
@@ -277,199 +295,256 @@ export default function RoomDetail() {
             <h1 className="text-2xl font-bold">{room.name}</h1>
             <p className="text-muted-foreground">{room.description || "Room Schedule"}</p>
           </div>
+          <Button onClick={() => openAddDialog(selectedDate)}>
+            <Plus className="h-4 w-4 mr-2" />
+            Add Lesson
+          </Button>
         </div>
 
-        {/* Staff Filter Dropdown */}
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Users className="h-4 w-4" />
-                Staff in this Room
-              </CardTitle>
-              <Select value={selectedStaffFilter} onValueChange={setSelectedStaffFilter}>
-                <SelectTrigger className="w-[220px] bg-background">
-                  <SelectValue placeholder="Filter by staff" />
-                </SelectTrigger>
-                <SelectContent className="bg-popover z-50">
-                  <SelectItem value="all">All Staff</SelectItem>
-                  {staff.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.name} ({s.role})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {staff.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No staff assigned to this room</p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {staff.map((s) => (
-                  <Badge key={s.id} variant="secondary">
-                    {s.name} - {s.role}
-                  </Badge>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Calendar */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>Lesson Schedule</CardTitle>
-              <div className="flex items-center gap-2">
-                <Button variant="outline" size="icon" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}>
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <span className="font-semibold min-w-[140px] text-center">
-                  {format(currentMonth, "MMMM yyyy")}
-                </span>
-                <Button variant="outline" size="icon" onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}>
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {/* Weekday Headers */}
-            <div className="grid grid-cols-7 gap-1 mb-2">
-              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
-                <div key={day} className="text-center text-sm font-medium text-muted-foreground py-2">
-                  {day}
-                </div>
-              ))}
-            </div>
-
-            {/* Calendar Grid */}
-            <div className="grid grid-cols-7 gap-1">
-              {calendarDays.map((day) => {
-                const dayLessons = getLessonsForDay(day);
-                const isCurrentMonth = isSameMonth(day, currentMonth);
-                const isToday = isSameDay(day, new Date());
-
-                return (
-                  <div
-                    key={day.toISOString()}
-                    className={`min-h-[100px] border rounded-lg p-1 transition-colors ${
-                      isCurrentMonth ? "bg-background" : "bg-muted/30"
-                    } ${isToday ? "border-primary border-2" : "border-border"} hover:bg-accent/50 cursor-pointer`}
-                    onClick={() => openAddDialog(day)}
+        {/* Main Layout: Sidebar + Day View */}
+        <div className="flex gap-6">
+          {/* Left Sidebar */}
+          <div className="w-[280px] flex-shrink-0 space-y-4">
+            {/* Mini Calendar */}
+            <Card>
+              <CardContent className="p-3">
+                <div className="flex items-center justify-between mb-2">
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-7 w-7"
+                    onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
                   >
-                    <div className={`text-sm font-medium mb-1 ${
-                      isCurrentMonth ? "text-foreground" : "text-muted-foreground"
-                    }`}>
-                      {format(day, "d")}
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <span className="text-sm font-medium">
+                    {format(currentMonth, "MMMM yyyy")}
+                  </span>
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-7 w-7"
+                    onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+                <Calendar
+                  mode="single"
+                  selected={selectedDate}
+                  onSelect={(date) => date && setSelectedDate(date)}
+                  month={currentMonth}
+                  onMonthChange={setCurrentMonth}
+                  className="p-0 pointer-events-auto"
+                  classNames={{
+                    months: "flex flex-col",
+                    month: "space-y-2",
+                    caption: "hidden",
+                    caption_label: "text-sm font-medium",
+                    nav: "hidden",
+                    table: "w-full border-collapse",
+                    head_row: "flex",
+                    head_cell: "text-muted-foreground rounded-md w-8 font-normal text-[0.7rem] flex-1 text-center",
+                    row: "flex w-full",
+                    cell: "flex-1 text-center text-sm relative p-0",
+                    day: "h-8 w-8 p-0 font-normal mx-auto rounded-full hover:bg-accent flex items-center justify-center",
+                    day_selected: "bg-primary text-primary-foreground hover:bg-primary",
+                    day_today: "border border-primary",
+                    day_outside: "text-muted-foreground opacity-50",
+                  }}
+                />
+              </CardContent>
+            </Card>
+
+            {/* Staff Filter */}
+            <Card>
+              <CardHeader className="pb-3 pt-4 px-4">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <Users className="h-4 w-4" />
+                  Filter by Staff
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="px-4 pb-4">
+                <Select value={selectedStaffFilter} onValueChange={setSelectedStaffFilter}>
+                  <SelectTrigger className="bg-background">
+                    <SelectValue placeholder="All Staff" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-popover z-50">
+                    <SelectItem value="all">All Staff</SelectItem>
+                    {staff.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {staff.length > 0 && (
+                  <div className="mt-3 space-y-1">
+                    {staff.map((s) => (
+                      <div key={s.id} className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <div className="w-2 h-2 rounded-full bg-primary" />
+                        <span>{s.name}</span>
+                        <span className="text-muted-foreground/60">({s.role})</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Right: Day View */}
+          <Card className="flex-1">
+            <CardHeader className="pb-3 border-b">
+              <div className="flex items-center gap-4">
+                <div className="text-center">
+                  <div className="text-xs font-medium text-primary uppercase">
+                    {format(selectedDate, "EEE")}
+                  </div>
+                  <div className={`text-2xl font-bold w-10 h-10 rounded-full flex items-center justify-center ${
+                    isSameDay(selectedDate, new Date()) ? "bg-primary text-primary-foreground" : ""
+                  }`}>
+                    {format(selectedDate, "d")}
+                  </div>
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  {format(selectedDate, "MMMM yyyy")}
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="relative h-[calc(17*60px)] overflow-y-auto">
+                {/* Hour Grid */}
+                {HOURS.map((hour) => (
+                  <div 
+                    key={hour} 
+                    className="flex border-b border-border/50 h-[60px] group cursor-pointer hover:bg-accent/30"
+                    onClick={() => openAddDialog(selectedDate, hour)}
+                  >
+                    <div className="w-16 flex-shrink-0 text-xs text-muted-foreground py-1 px-2 text-right border-r">
+                      {hour === 0 ? '12 AM' : hour < 12 ? `${hour} AM` : hour === 12 ? '12 PM' : `${hour - 12} PM`}
                     </div>
-                    <div className="space-y-1">
-                      {dayLessons.slice(0, 3).map((roomLesson) => (
-                        <Popover key={roomLesson.id}>
-                          <PopoverTrigger asChild>
-                            <div
-                              className={`text-xs rounded px-1 py-0.5 truncate cursor-pointer transition-colors ${
-                                roomLesson.lesson_id 
-                                  ? getLessonColorClasses(roomLesson.lesson_id)
-                                  : "bg-primary/10 text-primary hover:bg-primary/20"
-                              }`}
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <span className="font-medium">{roomLesson.start_time.slice(0, 5)}</span>{" "}
-                              {roomLesson.lesson?.code || roomLesson.title}
-                            </div>
-                          </PopoverTrigger>
-                          <PopoverContent 
-                            className="w-64 p-3" 
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <div className="space-y-3">
-                              <div>
-                                <h4 className="font-semibold text-sm">
-                                  {roomLesson.lesson?.name || roomLesson.title}
-                                </h4>
-                                {roomLesson.lesson?.code && (
-                                  <p className="text-xs text-muted-foreground">
-                                    Code: {roomLesson.lesson.code}
-                                  </p>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                <Clock className="h-3 w-3" />
-                                <span>
-                                  {roomLesson.start_time.slice(0, 5)} - {roomLesson.end_time.slice(0, 5)}
-                                </span>
-                              </div>
-                              {roomLesson.staff && (
-                                <div className="text-xs">
-                                  <span className="text-muted-foreground">Teacher: </span>
-                                  <span>{roomLesson.staff.name}</span>
-                                </div>
-                              )}
-                              <div className="flex flex-col gap-2 pt-2 border-t">
-                                <Button
-                                  variant="default"
-                                  size="sm"
-                                  className="w-full"
-                                  onClick={() => {
-                                    const params = new URLSearchParams({
-                                      room_lesson_id: roomLesson.id,
-                                      lesson_name: roomLesson.lesson?.name || roomLesson.title || "",
-                                      lesson_code: roomLesson.lesson?.code || "",
-                                      lesson_date: roomLesson.lesson_date,
-                                      start_time: roomLesson.start_time.slice(0, 5),
-                                      end_time: roomLesson.end_time.slice(0, 5),
-                                      teacher_name: roomLesson.staff?.name || "",
-                                    });
-                                    navigate(`/progress/create?${params.toString()}`);
-                                  }}
-                                >
-                                  <ClipboardList className="h-3 w-3 mr-1" />
-                                  Add Evaluation
-                                </Button>
-                                <div className="flex items-center gap-2">
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="flex-1"
-                                    onClick={() => {
-                                      openEditDialog(roomLesson);
-                                    }}
-                                  >
-                                    <Pencil className="h-3 w-3 mr-1" />
-                                    Edit
-                                  </Button>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="flex-1 text-destructive hover:text-destructive"
-                                    onClick={() => {
-                                      openDeleteDialog(roomLesson);
-                                    }}
-                                  >
-                                    <Trash2 className="h-3 w-3 mr-1" />
-                                    Remove
-                                  </Button>
-                                </div>
-                              </div>
-                            </div>
-                          </PopoverContent>
-                        </Popover>
-                      ))}
-                      {dayLessons.length > 3 && (
-                        <div className="text-xs text-muted-foreground">
-                          +{dayLessons.length - 3} more
-                        </div>
-                      )}
+                    <div className="flex-1 relative">
+                      {/* Plus icon on hover */}
+                      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Plus className="h-4 w-4 text-muted-foreground" />
+                      </div>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
+                ))}
+                
+                {/* Lesson Blocks */}
+                <div className="absolute top-0 left-16 right-0 bottom-0 pointer-events-none">
+                  {selectedDayLessons.map((roomLesson) => {
+                    const style = getLessonStyle(roomLesson);
+                    return (
+                      <Popover key={roomLesson.id}>
+                        <PopoverTrigger asChild>
+                          <div
+                            className={`absolute left-1 right-1 rounded-md px-2 py-1 cursor-pointer pointer-events-auto overflow-hidden ${
+                              roomLesson.lesson_id 
+                                ? getLessonColorClasses(roomLesson.lesson_id)
+                                : "bg-primary/10 text-primary hover:bg-primary/20"
+                            }`}
+                            style={style}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="text-xs font-medium truncate">
+                              {roomLesson.lesson?.name || roomLesson.title}
+                            </div>
+                            <div className="text-[10px] opacity-80">
+                              {roomLesson.start_time.slice(0, 5)} - {roomLesson.end_time.slice(0, 5)}
+                            </div>
+                            {roomLesson.staff && (
+                              <div className="text-[10px] opacity-70 truncate">
+                                {roomLesson.staff.name}
+                              </div>
+                            )}
+                          </div>
+                        </PopoverTrigger>
+                        <PopoverContent 
+                          className="w-64 p-3" 
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="space-y-3">
+                            <div>
+                              <h4 className="font-semibold text-sm">
+                                {roomLesson.lesson?.name || roomLesson.title}
+                              </h4>
+                              {roomLesson.lesson?.code && (
+                                <p className="text-xs text-muted-foreground">
+                                  Code: {roomLesson.lesson.code}
+                                </p>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                              <Clock className="h-3 w-3" />
+                              <span>
+                                {roomLesson.start_time.slice(0, 5)} - {roomLesson.end_time.slice(0, 5)}
+                              </span>
+                            </div>
+                            {roomLesson.staff && (
+                              <div className="text-xs">
+                                <span className="text-muted-foreground">Teacher: </span>
+                                <span>{roomLesson.staff.name}</span>
+                              </div>
+                            )}
+                            <div className="flex flex-col gap-2 pt-2 border-t">
+                              <Button
+                                variant="default"
+                                size="sm"
+                                className="w-full"
+                                onClick={() => {
+                                  const params = new URLSearchParams({
+                                    room_lesson_id: roomLesson.id,
+                                    lesson_name: roomLesson.lesson?.name || roomLesson.title || "",
+                                    lesson_code: roomLesson.lesson?.code || "",
+                                    lesson_date: roomLesson.lesson_date,
+                                    start_time: roomLesson.start_time.slice(0, 5),
+                                    end_time: roomLesson.end_time.slice(0, 5),
+                                    teacher_name: roomLesson.staff?.name || "",
+                                  });
+                                  navigate(`/progress/create?${params.toString()}`);
+                                }}
+                              >
+                                <ClipboardList className="h-3 w-3 mr-1" />
+                                Add Evaluation
+                              </Button>
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="flex-1"
+                                  onClick={() => {
+                                    openEditDialog(roomLesson);
+                                  }}
+                                >
+                                  <Pencil className="h-3 w-3 mr-1" />
+                                  Edit
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="flex-1 text-destructive hover:text-destructive"
+                                  onClick={() => {
+                                    openDeleteDialog(roomLesson);
+                                  }}
+                                >
+                                  <Trash2 className="h-3 w-3 mr-1" />
+                                  Remove
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                    );
+                  })}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
 
         {/* Add/Edit Lesson Dialog */}
         <Dialog open={dialogOpen} onOpenChange={(open) => {
