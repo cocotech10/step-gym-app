@@ -115,6 +115,7 @@ export default function RoomDetail() {
         .from("staff")
         .select("id, name, role")
         .eq("status", "active")
+        .eq("role", "teacher")
         .order("name"),
       supabase
         .from("room_lessons")
