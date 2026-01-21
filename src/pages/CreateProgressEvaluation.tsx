@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Save, Star, Search, X, Building2, Info, ChevronDown, Clock, Calendar, User, BookOpen } from "lucide-react";
+import { ArrowLeft, Save, Star, Search, X, Building2, Info, ChevronDown, Clock, Calendar, User, BookOpen, Zap, Hand, CheckSquare, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -35,6 +35,8 @@ interface RelevantSubAspect {
   category: string;
   sub_aspect_key: string;
 }
+
+type EvaluationMode = "automatic" | "manual";
 
 // Define aspects matching the 4 database tables
 const ASPECTS_DATA = [
@@ -147,6 +149,12 @@ export default function CreateProgressEvaluation() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   
+  // Evaluation mode: automatic (from lessons) or manual (select sub-aspects)
+  const [evaluationMode, setEvaluationMode] = useState<EvaluationMode>("automatic");
+  
+  // Manual mode: selected sub-aspects
+  const [manualSelectedSubAspects, setManualSelectedSubAspects] = useState<RelevantSubAspect[]>([]);
+  
   // Lesson info from URL params (when coming from room schedule)
   const roomLessonId = searchParams.get("room_lesson_id");
   const lessonName = searchParams.get("lesson_name") || "";
@@ -162,7 +170,7 @@ export default function CreateProgressEvaluation() {
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [loadingRooms, setLoadingRooms] = useState(true);
   
-  // Relevant sub-aspects based on room's scheduled lessons
+  // Relevant sub-aspects based on room's scheduled lessons (automatic mode)
   const [relevantSubAspects, setRelevantSubAspects] = useState<RelevantSubAspect[]>([]);
   const [loadingRelevantSubAspects, setLoadingRelevantSubAspects] = useState(false);
   
@@ -176,6 +184,51 @@ export default function CreateProgressEvaluation() {
   
   // Expanded students (accordion state)
   const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
+
+  // Toggle manual sub-aspect selection
+  const toggleManualSubAspect = (category: string, subAspectKey: string) => {
+    setManualSelectedSubAspects((prev) => {
+      const exists = prev.some(
+        (sa) => sa.category === category && sa.sub_aspect_key === subAspectKey
+      );
+      if (exists) {
+        return prev.filter(
+          (sa) => !(sa.category === category && sa.sub_aspect_key === subAspectKey)
+        );
+      } else {
+        return [...prev, { category, sub_aspect_key: subAspectKey }];
+      }
+    });
+  };
+
+  // Toggle all sub-aspects in a category
+  const toggleCategory = (categoryKey: string) => {
+    const aspectData = ASPECTS_DATA.find((a) => a.categoryKey === categoryKey);
+    if (!aspectData) return;
+
+    const allSelected = aspectData.subAspects.every((sub) =>
+      manualSelectedSubAspects.some(
+        (sa) => sa.category === categoryKey && sa.sub_aspect_key === sub.subAspectKey
+      )
+    );
+
+    if (allSelected) {
+      // Deselect all in this category
+      setManualSelectedSubAspects((prev) =>
+        prev.filter((sa) => sa.category !== categoryKey)
+      );
+    } else {
+      // Select all in this category
+      const newSubAspects = aspectData.subAspects.map((sub) => ({
+        category: categoryKey,
+        sub_aspect_key: sub.subAspectKey,
+      }));
+      setManualSelectedSubAspects((prev) => {
+        const filtered = prev.filter((sa) => sa.category !== categoryKey);
+        return [...filtered, ...newSubAspects];
+      });
+    }
+  };
 
   // Initialize empty evaluation for a student
   const createEmptyEvaluation = (): { evaluations: AspectEvaluation; aspectNotes: AspectNotes } => {
@@ -191,13 +244,18 @@ export default function CreateProgressEvaluation() {
     return { evaluations, aspectNotes };
   };
 
-  // Filter ASPECTS_DATA based on relevant sub-aspects from scheduled lessons
+  // Get active sub-aspects based on mode
+  const activeSubAspects = useMemo(() => {
+    return evaluationMode === "automatic" ? relevantSubAspects : manualSelectedSubAspects;
+  }, [evaluationMode, relevantSubAspects, manualSelectedSubAspects]);
+
+  // Filter ASPECTS_DATA based on active sub-aspects
   const filteredAspectsData = useMemo(() => {
-    if (relevantSubAspects.length === 0) return [];
+    if (activeSubAspects.length === 0) return [];
     
     return ASPECTS_DATA.map((aspect) => {
       const filteredSubAspects = aspect.subAspects.filter((sub) =>
-        relevantSubAspects.some(
+        activeSubAspects.some(
           (rel) => rel.category === aspect.categoryKey && rel.sub_aspect_key === sub.subAspectKey
         )
       );
@@ -209,7 +267,7 @@ export default function CreateProgressEvaluation() {
         subAspects: filteredSubAspects,
       };
     }).filter(Boolean) as typeof ASPECTS_DATA;
-  }, [relevantSubAspects]);
+  }, [activeSubAspects]);
 
   // Calculate student progress (rated count / total)
   const getStudentProgress = (studentId: string) => {
@@ -688,7 +746,122 @@ export default function CreateProgressEvaluation() {
           </CardContent>
         </Card>
 
-        {/* Room Selection Section */}
+        {/* Evaluation Mode Selection */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base md:text-lg">Evaluation Mode *</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div
+                className={cn(
+                  "flex items-start gap-3 p-4 rounded-lg cursor-pointer transition-all border-2",
+                  evaluationMode === "automatic"
+                    ? "bg-primary/10 border-primary shadow-sm"
+                    : "border-transparent bg-muted/50 hover:bg-muted hover:border-muted-foreground/20"
+                )}
+                onClick={() => setEvaluationMode("automatic")}
+              >
+                <Zap className={cn("h-5 w-5 mt-0.5", evaluationMode === "automatic" ? "text-primary" : "text-muted-foreground")} />
+                <div>
+                  <p className={cn("font-medium text-sm", evaluationMode === "automatic" && "text-primary")}>
+                    Automatic
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    FMS criteria are detected from scheduled lessons & objectives in the selected room
+                  </p>
+                </div>
+              </div>
+              <div
+                className={cn(
+                  "flex items-start gap-3 p-4 rounded-lg cursor-pointer transition-all border-2",
+                  evaluationMode === "manual"
+                    ? "bg-primary/10 border-primary shadow-sm"
+                    : "border-transparent bg-muted/50 hover:bg-muted hover:border-muted-foreground/20"
+                )}
+                onClick={() => setEvaluationMode("manual")}
+              >
+                <Hand className={cn("h-5 w-5 mt-0.5", evaluationMode === "manual" ? "text-primary" : "text-muted-foreground")} />
+                <div>
+                  <p className={cn("font-medium text-sm", evaluationMode === "manual" && "text-primary")}>
+                    Manual
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Manually select which FMS criteria you want to evaluate
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Manual Sub-Aspect Selection */}
+            {evaluationMode === "manual" && (
+              <div className="space-y-4 pt-4 border-t">
+                <div className="flex items-center justify-between">
+                  <Label className="text-sm font-medium">Select FMS Criteria</Label>
+                  <Badge variant="outline">{manualSelectedSubAspects.length} selected</Badge>
+                </div>
+                <div className="space-y-4">
+                  {ASPECTS_DATA.map((aspect) => {
+                    const allSelected = aspect.subAspects.every((sub) =>
+                      manualSelectedSubAspects.some(
+                        (sa) => sa.category === aspect.categoryKey && sa.sub_aspect_key === sub.subAspectKey
+                      )
+                    );
+                    const someSelected = aspect.subAspects.some((sub) =>
+                      manualSelectedSubAspects.some(
+                        (sa) => sa.category === aspect.categoryKey && sa.sub_aspect_key === sub.subAspectKey
+                      )
+                    );
+
+                    return (
+                      <div key={aspect.categoryKey} className="space-y-2">
+                        <div
+                          className="flex items-center gap-2 cursor-pointer hover:text-primary transition-colors"
+                          onClick={() => toggleCategory(aspect.categoryKey)}
+                        >
+                          {allSelected ? (
+                            <CheckSquare className="h-4 w-4 text-primary" />
+                          ) : someSelected ? (
+                            <div className="h-4 w-4 border-2 border-primary rounded-sm bg-primary/20" />
+                          ) : (
+                            <Square className="h-4 w-4 text-muted-foreground" />
+                          )}
+                          <span className="font-medium text-sm">{aspect.aspect}</span>
+                        </div>
+                        <div className="ml-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                          {aspect.subAspects.map((sub) => {
+                            const isSelected = manualSelectedSubAspects.some(
+                              (sa) => sa.category === aspect.categoryKey && sa.sub_aspect_key === sub.subAspectKey
+                            );
+                            return (
+                              <div
+                                key={sub.subAspectKey}
+                                className={cn(
+                                  "flex items-center gap-2 p-2 rounded-md cursor-pointer transition-colors text-sm",
+                                  isSelected
+                                    ? "bg-primary/10 text-primary"
+                                    : "hover:bg-muted text-muted-foreground"
+                                )}
+                                onClick={() => toggleManualSubAspect(aspect.categoryKey, sub.subAspectKey)}
+                              >
+                                {isSelected ? (
+                                  <CheckSquare className="h-4 w-4 flex-shrink-0" />
+                                ) : (
+                                  <Square className="h-4 w-4 flex-shrink-0" />
+                                )}
+                                <span className="truncate">{sub.name}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base md:text-lg">Select Room *</CardTitle>
@@ -758,7 +931,7 @@ export default function CreateProgressEvaluation() {
                 )}
               </div>
 
-              {loadingStudents || loadingRelevantSubAspects ? (
+              {loadingStudents || (evaluationMode === "automatic" && loadingRelevantSubAspects) ? (
                 <div className="text-center py-8 text-muted-foreground">Loading...</div>
               ) : filteredStudents.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
@@ -767,8 +940,17 @@ export default function CreateProgressEvaluation() {
               ) : filteredAspectsData.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
                   <Info className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p>No evaluation criteria available for this room.</p>
-                  <p className="text-xs mt-1">Please ensure lessons with objectives are scheduled for this room.</p>
+                  {evaluationMode === "automatic" ? (
+                    <>
+                      <p>No evaluation criteria available for this room.</p>
+                      <p className="text-xs mt-1">Please ensure lessons with objectives are scheduled for this room.</p>
+                    </>
+                  ) : (
+                    <>
+                      <p>No FMS criteria selected.</p>
+                      <p className="text-xs mt-1">Please select at least one FMS criteria above to start evaluating.</p>
+                    </>
+                  )}
                 </div>
               ) : (
                 <ScrollArea className="h-[500px]">
