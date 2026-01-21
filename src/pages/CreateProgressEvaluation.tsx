@@ -746,122 +746,7 @@ export default function CreateProgressEvaluation() {
           </CardContent>
         </Card>
 
-        {/* Evaluation Mode Selection */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base md:text-lg">Evaluation Mode *</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div
-                className={cn(
-                  "flex items-start gap-3 p-4 rounded-lg cursor-pointer transition-all border-2",
-                  evaluationMode === "automatic"
-                    ? "bg-primary/10 border-primary shadow-sm"
-                    : "border-transparent bg-muted/50 hover:bg-muted hover:border-muted-foreground/20"
-                )}
-                onClick={() => setEvaluationMode("automatic")}
-              >
-                <Zap className={cn("h-5 w-5 mt-0.5", evaluationMode === "automatic" ? "text-primary" : "text-muted-foreground")} />
-                <div>
-                  <p className={cn("font-medium text-sm", evaluationMode === "automatic" && "text-primary")}>
-                    Automatic
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    FMS criteria are detected from scheduled lessons & objectives in the selected room
-                  </p>
-                </div>
-              </div>
-              <div
-                className={cn(
-                  "flex items-start gap-3 p-4 rounded-lg cursor-pointer transition-all border-2",
-                  evaluationMode === "manual"
-                    ? "bg-primary/10 border-primary shadow-sm"
-                    : "border-transparent bg-muted/50 hover:bg-muted hover:border-muted-foreground/20"
-                )}
-                onClick={() => setEvaluationMode("manual")}
-              >
-                <Hand className={cn("h-5 w-5 mt-0.5", evaluationMode === "manual" ? "text-primary" : "text-muted-foreground")} />
-                <div>
-                  <p className={cn("font-medium text-sm", evaluationMode === "manual" && "text-primary")}>
-                    Manual
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Manually select which FMS criteria you want to evaluate
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Manual Sub-Aspect Selection */}
-            {evaluationMode === "manual" && (
-              <div className="space-y-4 pt-4 border-t">
-                <div className="flex items-center justify-between">
-                  <Label className="text-sm font-medium">Select FMS Criteria</Label>
-                  <Badge variant="outline">{manualSelectedSubAspects.length} selected</Badge>
-                </div>
-                <div className="space-y-4">
-                  {ASPECTS_DATA.map((aspect) => {
-                    const allSelected = aspect.subAspects.every((sub) =>
-                      manualSelectedSubAspects.some(
-                        (sa) => sa.category === aspect.categoryKey && sa.sub_aspect_key === sub.subAspectKey
-                      )
-                    );
-                    const someSelected = aspect.subAspects.some((sub) =>
-                      manualSelectedSubAspects.some(
-                        (sa) => sa.category === aspect.categoryKey && sa.sub_aspect_key === sub.subAspectKey
-                      )
-                    );
-
-                    return (
-                      <div key={aspect.categoryKey} className="space-y-2">
-                        <div
-                          className="flex items-center gap-2 cursor-pointer hover:text-primary transition-colors"
-                          onClick={() => toggleCategory(aspect.categoryKey)}
-                        >
-                          {allSelected ? (
-                            <CheckSquare className="h-4 w-4 text-primary" />
-                          ) : someSelected ? (
-                            <div className="h-4 w-4 border-2 border-primary rounded-sm bg-primary/20" />
-                          ) : (
-                            <Square className="h-4 w-4 text-muted-foreground" />
-                          )}
-                          <span className="font-medium text-sm">{aspect.aspect}</span>
-                        </div>
-                        <div className="ml-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                          {aspect.subAspects.map((sub) => {
-                            const isSelected = manualSelectedSubAspects.some(
-                              (sa) => sa.category === aspect.categoryKey && sa.sub_aspect_key === sub.subAspectKey
-                            );
-                            return (
-                              <div
-                                key={sub.subAspectKey}
-                                className={cn(
-                                  "flex items-center gap-2 p-2 rounded-md cursor-pointer transition-colors text-sm",
-                                  isSelected
-                                    ? "bg-primary/10 text-primary"
-                                    : "hover:bg-muted text-muted-foreground"
-                                )}
-                                onClick={() => toggleManualSubAspect(aspect.categoryKey, sub.subAspectKey)}
-                              >
-                                {isSelected ? (
-                                  <CheckSquare className="h-4 w-4 flex-shrink-0" />
-                                ) : (
-                                  <Square className="h-4 w-4 flex-shrink-0" />
-                                )}
-                                <span className="truncate">{sub.name}</span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        {/* Room Selection Section */}
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base md:text-lg">Select Room *</CardTitle>
@@ -897,6 +782,125 @@ export default function CreateProgressEvaluation() {
             )}
           </CardContent>
         </Card>
+
+        {/* Evaluation Mode Selection - Only show after room is selected */}
+        {selectedRoomId && (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base md:text-lg">Evaluation Mode *</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div
+                  className={cn(
+                    "flex items-start gap-3 p-4 rounded-lg cursor-pointer transition-all border-2",
+                    evaluationMode === "automatic"
+                      ? "bg-primary/10 border-primary shadow-sm"
+                      : "border-transparent bg-muted/50 hover:bg-muted hover:border-muted-foreground/20"
+                  )}
+                  onClick={() => setEvaluationMode("automatic")}
+                >
+                  <Zap className={cn("h-5 w-5 mt-0.5", evaluationMode === "automatic" ? "text-primary" : "text-muted-foreground")} />
+                  <div>
+                    <p className={cn("font-medium text-sm", evaluationMode === "automatic" && "text-primary")}>
+                      Automatic
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      FMS criteria are detected from scheduled lessons & objectives in the selected room
+                    </p>
+                  </div>
+                </div>
+                <div
+                  className={cn(
+                    "flex items-start gap-3 p-4 rounded-lg cursor-pointer transition-all border-2",
+                    evaluationMode === "manual"
+                      ? "bg-primary/10 border-primary shadow-sm"
+                      : "border-transparent bg-muted/50 hover:bg-muted hover:border-muted-foreground/20"
+                  )}
+                  onClick={() => setEvaluationMode("manual")}
+                >
+                  <Hand className={cn("h-5 w-5 mt-0.5", evaluationMode === "manual" ? "text-primary" : "text-muted-foreground")} />
+                  <div>
+                    <p className={cn("font-medium text-sm", evaluationMode === "manual" && "text-primary")}>
+                      Manual
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Manually select which FMS criteria you want to evaluate
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Manual Sub-Aspect Selection */}
+              {evaluationMode === "manual" && (
+                <div className="space-y-4 pt-4 border-t">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm font-medium">Select FMS Criteria</Label>
+                    <Badge variant="outline">{manualSelectedSubAspects.length} selected</Badge>
+                  </div>
+                  <div className="space-y-4">
+                    {ASPECTS_DATA.map((aspect) => {
+                      const allSelected = aspect.subAspects.every((sub) =>
+                        manualSelectedSubAspects.some(
+                          (sa) => sa.category === aspect.categoryKey && sa.sub_aspect_key === sub.subAspectKey
+                        )
+                      );
+                      const someSelected = aspect.subAspects.some((sub) =>
+                        manualSelectedSubAspects.some(
+                          (sa) => sa.category === aspect.categoryKey && sa.sub_aspect_key === sub.subAspectKey
+                        )
+                      );
+
+                      return (
+                        <div key={aspect.categoryKey} className="space-y-2">
+                          <div
+                            className="flex items-center gap-2 cursor-pointer hover:text-primary transition-colors"
+                            onClick={() => toggleCategory(aspect.categoryKey)}
+                          >
+                            {allSelected ? (
+                              <CheckSquare className="h-4 w-4 text-primary" />
+                            ) : someSelected ? (
+                              <div className="h-4 w-4 border-2 border-primary rounded-sm bg-primary/20" />
+                            ) : (
+                              <Square className="h-4 w-4 text-muted-foreground" />
+                            )}
+                            <span className="font-medium text-sm">{aspect.aspect}</span>
+                          </div>
+                          <div className="ml-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                            {aspect.subAspects.map((sub) => {
+                              const isSelected = manualSelectedSubAspects.some(
+                                (sa) => sa.category === aspect.categoryKey && sa.sub_aspect_key === sub.subAspectKey
+                              );
+                              return (
+                                <div
+                                  key={sub.subAspectKey}
+                                  className={cn(
+                                    "flex items-center gap-2 p-2 rounded-md cursor-pointer transition-colors text-sm",
+                                    isSelected
+                                      ? "bg-primary/10 text-primary"
+                                      : "hover:bg-muted text-muted-foreground"
+                                  )}
+                                  onClick={() => toggleManualSubAspect(aspect.categoryKey, sub.subAspectKey)}
+                                >
+                                  {isSelected ? (
+                                    <CheckSquare className="h-4 w-4 flex-shrink-0" />
+                                  ) : (
+                                    <Square className="h-4 w-4 flex-shrink-0" />
+                                  )}
+                                  <span className="truncate">{sub.name}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {/* Student List with Accordion Evaluation - Only show when room is selected */}
         {selectedRoomId && (
