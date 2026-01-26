@@ -69,7 +69,7 @@ interface ReportData {
   futurePlanning: string;
 }
 
-const STAR_LABELS = ["★", "★★", "★★★", "★★★★", "★★★★★"];
+const STAR_LABELS = ["⭐", "⭐⭐", "⭐⭐⭐", "⭐⭐⭐⭐", "⭐⭐⭐⭐⭐"];
 
 function getRatingStars(rating: number): string {
   if (rating === 0) return "-";
