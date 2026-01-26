@@ -343,9 +343,41 @@ export default function CreateProgressReport() {
     setGeneratingPDF(true);
     
     try {
-      await saveReport();
+      // Save report first
+      const latestPeriodId = periodIds[periodIds.length - 1];
+      const reportData = {
+        progress_period_id: latestPeriodId,
+        student_id: studentId!,
+        development_feedback_raw: developmentFeedback,
+        development_feedback_enhanced: developmentFeedback,
+        future_planning_raw: futurePlanning,
+        future_planning_enhanced: futurePlanning,
+      };
+      
+      let reportId: string;
+      
+      if (existingReport) {
+        const { error } = await supabase
+          .from("student_progress_reports")
+          .update(reportData)
+          .eq("id", existingReport.id);
+        
+        if (error) throw error;
+        reportId = existingReport.id;
+      } else {
+        const { data, error } = await supabase
+          .from("student_progress_reports")
+          .insert(reportData)
+          .select()
+          .single();
+        
+        if (error) throw error;
+        setExistingReport(data);
+        reportId = data.id;
+      }
 
-      await generateProgressReportPDF({
+      // Generate PDF and get URL from storage
+      const pdfUrl = await generateProgressReportPDF({
         student: student!,
         periods,
         allPeriodSkillData,
@@ -356,7 +388,15 @@ export default function CreateProgressReport() {
         futurePlanning,
       });
       
-      toast.success("PDF report generated and downloaded!");
+      // Update report with PDF URL if upload was successful
+      if (pdfUrl) {
+        await supabase
+          .from("student_progress_reports")
+          .update({ pdf_url: pdfUrl })
+          .eq("id", reportId);
+      }
+      
+      toast.success("PDF report generated, downloaded, and saved to storage!");
     } catch (error) {
       console.error("Error generating PDF:", error);
       toast.error("Failed to generate PDF report");
