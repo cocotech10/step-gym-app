@@ -69,11 +69,10 @@ interface ReportData {
   futurePlanning: string;
 }
 
-const STAR_LABELS = ["⭐", "⭐⭐", "⭐⭐⭐", "⭐⭐⭐⭐", "⭐⭐⭐⭐⭐"];
-
 function getRatingStars(rating: number): string {
   if (rating === 0) return "-";
-  return STAR_LABELS[Math.min(Math.max(rating - 1, 0), 4)];
+  const starCount = Math.min(Math.max(rating, 1), 5);
+  return Array(starCount).fill("*").join("");
 }
 
 function getFieldValue(data: ProgressSkillData | null, fieldName: string): number {
