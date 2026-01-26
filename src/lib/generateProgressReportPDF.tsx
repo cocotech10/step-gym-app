@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import { format } from "date-fns";
+import { supabase } from "@/integrations/supabase/client";
 import { id as idLocale } from "date-fns/locale";
 
 interface Student {
@@ -117,7 +118,7 @@ function getFieldValue(data: ProgressSkillData | null, fieldName: string): numbe
   return (data as Record<string, number | string | null | undefined>)[fieldName] as number || 0;
 }
 
-export async function generateProgressReportPDF(data: ReportData) {
+export async function generateProgressReportPDF(data: ReportData): Promise<string | null> {
   const pdf = new jsPDF("p", "mm", "a4");
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
@@ -487,9 +488,39 @@ export async function generateProgressReportPDF(data: ReportData) {
     pdf.text(`Page ${i} of ${totalPages}`, pageWidth / 2, pageHeight - 10, { align: "center" });
   }
 
-  // Download
-  const fileName = `Progress_Report_${data.student.student_name.replace(/\s+/g, "_")}_${format(new Date(firstPeriod.period_start_date), "yyyy-MM-dd")}.pdf`;
+  // Generate file name
+  const timestamp = Date.now();
+  const fileName = `Progress_Report_${data.student.student_name.replace(/\s+/g, "_")}_${format(new Date(firstPeriod.period_start_date), "yyyy-MM-dd")}_${timestamp}.pdf`;
+  const storagePath = `${data.student.id}/${fileName}`;
+
+  // Convert PDF to blob and upload to Supabase storage
+  const pdfBlob = pdf.output("blob");
+  
+  const { error: uploadError } = await supabase.storage
+    .from("progress-reports")
+    .upload(storagePath, pdfBlob, {
+      contentType: "application/pdf",
+      upsert: true,
+    });
+
+  if (uploadError) {
+    console.error("Error uploading PDF to storage:", uploadError);
+    // Still download locally even if upload fails
+    pdf.save(fileName);
+    return null;
+  }
+
+  // Get public URL
+  const { data: urlData } = supabase.storage
+    .from("progress-reports")
+    .getPublicUrl(storagePath);
+
+  const pdfUrl = urlData.publicUrl;
+
+  // Also download locally
   pdf.save(fileName);
+
+  return pdfUrl;
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {
