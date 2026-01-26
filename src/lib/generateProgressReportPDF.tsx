@@ -69,45 +69,34 @@ interface ReportData {
   futurePlanning: string;
 }
 
-// Draw a 5-point star using vector graphics
-function drawStar(pdf: jsPDF, cx: number, cy: number, size: number): void {
-  const outerRadius = size / 2;
-  const innerRadius = outerRadius * 0.4;
-  const points: [number, number][] = [];
+// Cache for the star image
+let starImageBase64: string | null = null;
+
+async function loadStarImage(): Promise<string> {
+  if (starImageBase64) return starImageBase64;
   
-  for (let i = 0; i < 10; i++) {
-    const radius = i % 2 === 0 ? outerRadius : innerRadius;
-    const angle = (Math.PI / 2) + (i * Math.PI / 5);
-    points.push([
-      cx + radius * Math.cos(angle),
-      cy - radius * Math.sin(angle)
-    ]);
-  }
-  
-  // Draw filled star with gold color
-  pdf.setFillColor(255, 193, 7); // Gold color
-  pdf.setDrawColor(218, 165, 32); // Darker gold border
-  
-  // Move to first point and draw polygon
-  const [startX, startY] = points[0];
-  let path = `${startX} ${startY} m `;
-  for (let i = 1; i < points.length; i++) {
-    path += `${points[i][0]} ${points[i][1]} l `;
-  }
-  path += "h f";
-  
-  // Use lines array approach for compatibility
-  pdf.triangle(points[0][0], points[0][1], points[1][0], points[1][1], points[2][0], points[2][1], "F");
-  pdf.triangle(points[0][0], points[0][1], points[2][0], points[2][1], points[3][0], points[3][1], "F");
-  pdf.triangle(points[0][0], points[0][1], points[3][0], points[3][1], points[4][0], points[4][1], "F");
-  pdf.triangle(points[0][0], points[0][1], points[4][0], points[4][1], points[5][0], points[5][1], "F");
-  pdf.triangle(points[0][0], points[0][1], points[5][0], points[5][1], points[6][0], points[6][1], "F");
-  pdf.triangle(points[0][0], points[0][1], points[6][0], points[6][1], points[7][0], points[7][1], "F");
-  pdf.triangle(points[0][0], points[0][1], points[7][0], points[7][1], points[8][0], points[8][1], "F");
-  pdf.triangle(points[0][0], points[0][1], points[8][0], points[8][1], points[9][0], points[9][1], "F");
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.drawImage(img, 0, 0);
+        starImageBase64 = canvas.toDataURL("image/png");
+        resolve(starImageBase64);
+      } else {
+        reject(new Error("Could not get canvas context"));
+      }
+    };
+    img.onerror = reject;
+    img.src = "/images/star-icon.png";
+  });
 }
 
-function drawStarRating(pdf: jsPDF, rating: number, x: number, y: number): void {
+function drawStarRating(pdf: jsPDF, rating: number, x: number, y: number, starBase64: string): void {
   if (rating === 0) {
     pdf.setFontSize(10);
     pdf.text("-", x, y);
@@ -115,11 +104,11 @@ function drawStarRating(pdf: jsPDF, rating: number, x: number, y: number): void 
   }
   
   const starCount = Math.min(Math.max(rating, 1), 5);
-  const starSize = 4;
-  const spacing = 1;
+  const starSize = 3.5;
+  const spacing = 0.5;
   
   for (let i = 0; i < starCount; i++) {
-    drawStar(pdf, x + (starSize / 2) + i * (starSize + spacing), y - 1.5, starSize);
+    pdf.addImage(starBase64, "PNG", x + i * (starSize + spacing), y - starSize + 0.5, starSize, starSize);
   }
 }
 
@@ -134,6 +123,9 @@ export async function generateProgressReportPDF(data: ReportData) {
   const pageHeight = pdf.internal.pageSize.getHeight();
   const margin = 20;
   const contentWidth = pageWidth - margin * 2;
+  
+  // Load star image for ratings
+  const starBase64 = await loadStarImage();
   
   const firstPeriod = data.periods[0];
   const lastPeriod = data.periods[data.periods.length - 1];
@@ -414,8 +406,8 @@ export async function generateProgressReportPDF(data: ReportData) {
       const endRating = getFieldValue(lastSkillData?.[category], item.field);
       
       pdf.text(item.label, margin + 5, y + 5.5);
-      drawStarRating(pdf, startRating, margin + col1W + 5, y + 5.5);
-      drawStarRating(pdf, endRating, margin + col1W + col2W + 5, y + 5.5);
+      drawStarRating(pdf, startRating, margin + col1W + 5, y + 5.5, starBase64);
+      drawStarRating(pdf, endRating, margin + col1W + col2W + 5, y + 5.5, starBase64);
       y += 8;
     });
     
