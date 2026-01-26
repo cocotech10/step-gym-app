@@ -69,10 +69,23 @@ interface ReportData {
   futurePlanning: string;
 }
 
-function getRatingStars(rating: number): string {
-  if (rating === 0) return "-";
+// Gold star icon as base64 PNG (16x16)
+const STAR_BASE64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAAAbwAAAG8B8aLcQwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAADSSURBVDiNpZOxDcIwEEXfJRQsQJkBMgJswAgMwAiMwAawARuwARuwARvACJQpQNBQnM5yYidQ8KXTxf++/uc7A/+GCkgBC3C9kwBeQF5oAnpAG+gAbaDpg19A4oOvwAiY+N1mLnwMJALvQNenZ8ANCP3swwLPQC7wDAwTgQmQVgQuQJoIXIC0ELgAqRe4AKkXuACpFwD0vMDOkQZOQOyDb0DLS/wB3oGZ360FhoF94AUYAWlgHFgFHoGxl7gDQ+9tAzogBizwEzBcOPwPKNVX4AujHlSZcrf0VAAAAABJRU5ErkJggg==";
+
+function drawStarRating(pdf: jsPDF, rating: number, x: number, y: number): void {
+  if (rating === 0) {
+    pdf.setFontSize(10);
+    pdf.text("-", x, y);
+    return;
+  }
+  
   const starCount = Math.min(Math.max(rating, 1), 5);
-  return Array(starCount).fill("*").join("");
+  const starSize = 3.5;
+  const spacing = 0.5;
+  
+  for (let i = 0; i < starCount; i++) {
+    pdf.addImage(STAR_BASE64, "PNG", x + i * (starSize + spacing), y - starSize + 0.5, starSize, starSize);
+  }
 }
 
 function getFieldValue(data: ProgressSkillData | null, fieldName: string): number {
@@ -366,8 +379,8 @@ export async function generateProgressReportPDF(data: ReportData) {
       const endRating = getFieldValue(lastSkillData?.[category], item.field);
       
       pdf.text(item.label, margin + 5, y + 5.5);
-      pdf.text(getRatingStars(startRating), margin + col1W + 5, y + 5.5);
-      pdf.text(getRatingStars(endRating), margin + col1W + col2W + 5, y + 5.5);
+      drawStarRating(pdf, startRating, margin + col1W + 5, y + 5.5);
+      drawStarRating(pdf, endRating, margin + col1W + col2W + 5, y + 5.5);
       y += 8;
     });
     
