@@ -447,28 +447,31 @@ export async function generateProgressReportPDF(data: ReportData) {
     { label: "Relationship Skills", field: "relationship_skills_rating" },
   ], "socialEmotional");
 
-  // ========== PAGE 3: Development Feedback ==========
+  // ========== PAGE 3: Development Feedback & Future Planning ==========
   pdf.addPage();
   y = margin;
   
   pdf.setFontSize(18);
   pdf.setFont("helvetica", "bold");
   pdf.text("Development Area Feedback", pageWidth / 2, y, { align: "center" });
-  y += 15;
+  y += 12;
   
   pdf.setFontSize(11);
   pdf.setFont("helvetica", "normal");
   const feedbackLines = pdf.splitTextToSize(data.developmentFeedback, contentWidth);
   pdf.text(feedbackLines, margin, y);
-
-  // ========== PAGE 4: Future Planning ==========
-  pdf.addPage();
-  y = margin;
+  y += feedbackLines.length * 5 + 20;
+  
+  // Check if we need a new page for Future Planning
+  if (y > pageHeight - 60) {
+    pdf.addPage();
+    y = margin;
+  }
   
   pdf.setFontSize(18);
   pdf.setFont("helvetica", "bold");
   pdf.text("Future Planning", pageWidth / 2, y, { align: "center" });
-  y += 15;
+  y += 12;
   
   pdf.setFontSize(11);
   pdf.setFont("helvetica", "normal");
