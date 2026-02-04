@@ -624,6 +624,10 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   addBackground(3);
   y = topMargin;
   
+  // Center the notes content with symmetric margins
+  const notesMargin = margin + rightOffset;
+  const notesWidth = contentWidth - rightOffset * 2;
+  
   pdf.setFontSize(18);
   pdf.setFont(fontFamily, "bold");
   pdf.text("Development Area Feedback", pageWidth / 2, y, { align: "center" });
@@ -631,8 +635,8 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   
   pdf.setFontSize(11);
   pdf.setFont(fontFamily, "normal");
-  const feedbackLines = pdf.splitTextToSize(data.developmentFeedback, contentWidth);
-  pdf.text(feedbackLines, margin, y);
+  const feedbackLines = pdf.splitTextToSize(data.developmentFeedback, notesWidth);
+  pdf.text(feedbackLines, notesMargin, y);
   y += feedbackLines.length * 5 + 20;
   
   // Check if we need a new page for Future Planning
@@ -649,8 +653,8 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   
   pdf.setFontSize(11);
   pdf.setFont(fontFamily, "normal");
-  const planningLines = pdf.splitTextToSize(data.futurePlanning, contentWidth);
-  pdf.text(planningLines, margin, y);
+  const planningLines = pdf.splitTextToSize(data.futurePlanning, notesWidth);
+  pdf.text(planningLines, notesMargin, y);
 
 
   // Generate file name
