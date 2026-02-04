@@ -502,14 +502,14 @@ export default function Rooms() {
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <Label htmlFor="category">Category *</Label>
+                <Label htmlFor="category">Class *</Label>
                 <Select
                   value={formData.category}
                   onValueChange={(value) => setFormData({ ...formData, category: value })}
                   required
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select a category" />
+                    <SelectValue placeholder="Select a class" />
                   </SelectTrigger>
                   <SelectContent>
                     {ROOM_CATEGORIES.map((category) => (
@@ -578,14 +578,14 @@ export default function Rooms() {
             </DialogHeader>
             <form onSubmit={handleEditSubmit} className="space-y-4">
               <div>
-                <Label htmlFor="edit-category">Category *</Label>
+                <Label htmlFor="edit-category">Class *</Label>
                 <Select
                   value={editFormData.category}
                   onValueChange={(value) => setEditFormData({ ...editFormData, category: value })}
                   required
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select a category" />
+                    <SelectValue placeholder="Select a class" />
                   </SelectTrigger>
                   <SelectContent>
                     {ROOM_CATEGORIES.map((category) => (
