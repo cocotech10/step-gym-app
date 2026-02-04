@@ -123,6 +123,8 @@ let babyBgPage1Base64: string | null = null;
 let babyBgPage2Base64: string | null = null;
 let toddlerBgPage1Base64: string | null = null;
 let toddlerBgPage2Base64: string | null = null;
+let kidsBgPage1Base64: string | null = null;
+let kidsBgPage2Base64: string | null = null;
 
 async function loadStarImage(): Promise<string> {
   if (starImageBase64) return starImageBase64;
@@ -211,6 +213,27 @@ async function loadToddlerBackgrounds(): Promise<{ page1: string; page2: string 
   }
 }
 
+async function loadKidsBackgrounds(): Promise<{ page1: string; page2: string } | null> {
+  try {
+    if (kidsBgPage1Base64 && kidsBgPage2Base64) {
+      return { page1: kidsBgPage1Base64, page2: kidsBgPage2Base64 };
+    }
+    
+    const [page1, page2] = await Promise.all([
+      loadBgImage("/images/kids-bg-page1.png"),
+      loadBgImage("/images/kids-bg-page2.png"),
+    ]);
+    
+    kidsBgPage1Base64 = page1;
+    kidsBgPage2Base64 = page2;
+    
+    return { page1, page2 };
+  } catch (error) {
+    console.error("Failed to load kids backgrounds:", error);
+    return null;
+  }
+}
+
 function drawStarRating(pdf: jsPDF, rating: number, x: number, y: number, starBase64: string): void {
   if (rating === 0) {
     pdf.setFontSize(10);
@@ -247,15 +270,18 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   // Load star image for ratings
   const starBase64 = await loadStarImage();
   
-  // Check if student is in a BABY or TODDLER category room
+  // Check if student is in a BABY, TODDLER, or KIDS category room
   const isBabyCategory = data.student.room?.name?.startsWith("BABY ") || false;
   const isToddlerCategory = data.student.room?.name?.startsWith("TODDLER ") || false;
+  const isKidsCategory = data.student.room?.name?.startsWith("KIDS ") || false;
   let categoryBackgrounds: { page1: string; page2: string } | null = null;
   
   if (isBabyCategory) {
     categoryBackgrounds = await loadBabyBackgrounds();
   } else if (isToddlerCategory) {
     categoryBackgrounds = await loadToddlerBackgrounds();
+  } else if (isKidsCategory) {
+    categoryBackgrounds = await loadKidsBackgrounds();
   }
   
   // Helper function to add background to current page
