@@ -214,6 +214,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
   const margin = 20;
+  const topMargin = 45; // Extra top margin to push content lower
   const contentWidth = pageWidth - margin * 2;
   
   // Load custom fonts
@@ -245,7 +246,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
 
   // ========== PAGE 1: Student Info ==========
   addBackgroundIfBaby(1);
-  let y = margin;
+  let y = topMargin;
   
   // Header
   pdf.setFontSize(24);
@@ -448,7 +449,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   // ========== PAGE 2: Aspects Table with Start/End Period Comparison ==========
   pdf.addPage();
   addBackgroundIfBaby(2);
-  y = margin;
+  y = topMargin;
   
   pdf.setFontSize(18);
   pdf.setFont(fontFamily, "bold");
@@ -487,7 +488,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
     if (y + tableHeight > pageHeight - margin) {
       pdf.addPage();
       addBackgroundIfBaby(pdf.getNumberOfPages());
-      y = margin;
+      y = topMargin;
     }
     
     pdf.setFontSize(12);
@@ -565,7 +566,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   // ========== PAGE 3: Development Feedback & Future Planning ==========
   pdf.addPage();
   addBackgroundIfBaby(3);
-  y = margin;
+  y = topMargin;
   
   pdf.setFontSize(18);
   pdf.setFont(fontFamily, "bold");
@@ -582,7 +583,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   if (y > pageHeight - 60) {
     pdf.addPage();
     addBackgroundIfBaby(pdf.getNumberOfPages());
-    y = margin;
+    y = topMargin;
   }
   
   pdf.setFontSize(18);
