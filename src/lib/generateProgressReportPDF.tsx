@@ -372,10 +372,11 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   }
 
   const colWidth = contentWidth / 2;
+  const rightOffset = 15; // Shift all info items to the right
   infoItems.forEach((item, index) => {
     const col = index % 2;
     const row = Math.floor(index / 2);
-    const x = margin + col * colWidth;
+    const x = margin + rightOffset + col * colWidth;
     const itemY = y + row * 12;
     
     pdf.setFont(fontFamily, "bold");
