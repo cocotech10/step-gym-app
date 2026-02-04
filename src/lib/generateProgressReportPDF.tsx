@@ -2,7 +2,6 @@ import jsPDF from "jspdf";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { id as idLocale } from "date-fns/locale";
-import { loadCustomFonts, registerFontsWithPDF, setFont } from "./pdfFonts";
 
 interface Student {
   id: string;
@@ -126,10 +125,6 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   const margin = 20;
   const contentWidth = pageWidth - margin * 2;
   
-  // Load and register custom fonts
-  await loadCustomFonts();
-  registerFontsWithPDF(pdf);
-  
   // Load star image for ratings
   const starBase64 = await loadStarImage();
   
@@ -142,12 +137,12 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   
   // Header
   pdf.setFontSize(24);
-  setFont(pdf, "bold");
+  pdf.setFont("helvetica", "bold");
   pdf.text("Student Progress Report", pageWidth / 2, y, { align: "center" });
   y += 15;
   
   pdf.setFontSize(12);
-  setFont(pdf, "normal");
+  pdf.setFont("helvetica", "normal");
   pdf.text(periodDates, pageWidth / 2, y, { align: "center" });
   y += 6;
   pdf.setFontSize(10);
@@ -181,13 +176,13 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
 
   // Student name
   pdf.setFontSize(18);
-  setFont(pdf, "bold");
+  pdf.setFont("helvetica", "bold");
   pdf.text(data.student.student_name, pageWidth / 2, y, { align: "center" });
   y += 8;
   
   if (data.student.preferred_name) {
     pdf.setFontSize(12);
-    setFont(pdf, "thin");
+    pdf.setFont("helvetica", "italic");
     pdf.text(`"${data.student.preferred_name}"`, pageWidth / 2, y, { align: "center" });
     y += 8;
   }
@@ -195,7 +190,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
 
   // Info cards
   pdf.setFontSize(11);
-  setFont(pdf, "normal");
+  pdf.setFont("helvetica", "normal");
   
   const infoItems = [
     { label: "Date of Birth", value: data.student.date_of_birth ? format(new Date(data.student.date_of_birth), "d MMMM yyyy", { locale: idLocale }) : "Not recorded" },
@@ -218,9 +213,9 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
     const x = margin + col * colWidth;
     const itemY = y + row * 12;
     
-    setFont(pdf, "bold");
+    pdf.setFont("helvetica", "bold");
     pdf.text(`${item.label}:`, x, itemY);
-    setFont(pdf, "normal");
+    pdf.setFont("helvetica", "normal");
     pdf.text(item.value, x + 40, itemY);
   });
   
@@ -285,7 +280,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
     ];
     
     pdf.setFontSize(14);
-    setFont(pdf, "bold");
+    pdf.setFont("helvetica", "bold");
     pdf.text("Growth Development", margin, y);
     y += 8;
     
@@ -293,7 +288,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
     pdf.setFillColor(240, 240, 240);
     pdf.rect(margin, y, contentWidth, 8, "F");
     pdf.setFontSize(10);
-    setFont(pdf, "bold");
+    pdf.setFont("helvetica", "bold");
     const colW = contentWidth / 4;
     pdf.text("Metric", margin + 5, y + 5.5);
     pdf.text("First", margin + colW + 5, y + 5.5);
@@ -302,7 +297,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
     y += 8;
     
     // Table rows
-    setFont(pdf, "normal");
+    pdf.setFont("helvetica", "normal");
     growthData.forEach((row, idx) => {
       if (idx % 2 === 1) {
         pdf.setFillColor(250, 250, 250);
@@ -343,7 +338,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   y = margin;
   
   pdf.setFontSize(18);
-  setFont(pdf, "bold");
+  pdf.setFont("helvetica", "bold");
   pdf.text("Progress Evaluation", pageWidth / 2, y, { align: "center" });
   y += 10;
   
@@ -355,7 +350,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   const endDateLabel = format(new Date(lastSkillData?.periodCreatedAt), "d MMM yyyy", { locale: idLocale });
   
   pdf.setFontSize(10);
-  setFont(pdf, "normal");
+  pdf.setFont("helvetica", "normal");
   pdf.text(`Start Period: ${startDateLabel}`, pageWidth / 4, y, { align: "center" });
   pdf.text(`End Period: ${endDateLabel}`, (pageWidth / 4) * 3, y, { align: "center" });
   y += 12;
@@ -382,7 +377,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
     }
     
     pdf.setFontSize(12);
-    setFont(pdf, "bold");
+    pdf.setFont("helvetica", "bold");
     pdf.text(title, margin, y);
     y += 6;
     
@@ -390,7 +385,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
     pdf.setFillColor(240, 240, 240);
     pdf.rect(margin, y, contentWidth, 8, "F");
     pdf.setFontSize(9);
-    setFont(pdf, "bold");
+    pdf.setFont("helvetica", "bold");
     const col1W = contentWidth * 0.4;
     const col2W = contentWidth * 0.3;
     const col3W = contentWidth * 0.3;
@@ -400,7 +395,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
     y += 8;
     
     // Table rows (no period labels row)
-    setFont(pdf, "normal");
+    pdf.setFont("helvetica", "normal");
     pdf.setFontSize(10);
     ratedItems.forEach((item, idx) => {
       if (idx % 2 === 1) {
@@ -458,12 +453,12 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   y = margin;
   
   pdf.setFontSize(18);
-  setFont(pdf, "bold");
+  pdf.setFont("helvetica", "bold");
   pdf.text("Development Area Feedback", pageWidth / 2, y, { align: "center" });
   y += 12;
   
   pdf.setFontSize(11);
-  setFont(pdf, "normal");
+  pdf.setFont("helvetica", "normal");
   const feedbackLines = pdf.splitTextToSize(data.developmentFeedback, contentWidth);
   pdf.text(feedbackLines, margin, y);
   y += feedbackLines.length * 5 + 20;
@@ -475,12 +470,12 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   }
   
   pdf.setFontSize(18);
-  setFont(pdf, "bold");
+  pdf.setFont("helvetica", "bold");
   pdf.text("Future Planning", pageWidth / 2, y, { align: "center" });
   y += 12;
   
   pdf.setFontSize(11);
-  setFont(pdf, "normal");
+  pdf.setFont("helvetica", "normal");
   const planningLines = pdf.splitTextToSize(data.futurePlanning, contentWidth);
   pdf.text(planningLines, margin, y);
 
@@ -489,7 +484,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   for (let i = 1; i <= totalPages; i++) {
     pdf.setPage(i);
     pdf.setFontSize(9);
-    setFont(pdf, "thin");
+    pdf.setFont("helvetica", "normal");
     pdf.text(`Page ${i} of ${totalPages}`, pageWidth / 2, pageHeight - 10, { align: "center" });
   }
 
