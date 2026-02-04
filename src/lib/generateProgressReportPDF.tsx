@@ -371,25 +371,17 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
     );
   }
 
-  // Calculate total width needed for centered layout
-  const labelValueGap = 3; // Gap between label and value
-  const columnGap = 20; // Gap between two columns
-  const labelWidth = 35; // Fixed width for labels
-  const valueWidth = 40; // Fixed width for values
-  const singleColWidth = labelWidth + labelValueGap + valueWidth;
-  const totalTableWidth = singleColWidth * 2 + columnGap;
-  const startX = (pageWidth - totalTableWidth) / 2;
-  
+  const colWidth = contentWidth / 2;
   infoItems.forEach((item, index) => {
     const col = index % 2;
     const row = Math.floor(index / 2);
-    const colX = startX + col * (singleColWidth + columnGap);
+    const x = margin + col * colWidth;
     const itemY = y + row * 12;
     
     pdf.setFont(fontFamily, "bold");
-    pdf.text(`${item.label}:`, colX, itemY);
+    pdf.text(`${item.label}:`, x, itemY);
     pdf.setFont(fontFamily, "normal");
-    pdf.text(item.value, colX + labelWidth + labelValueGap, itemY);
+    pdf.text(item.value, x + 40, itemY);
   });
   
   y += Math.ceil(infoItems.length / 2) * 12 + 6;
