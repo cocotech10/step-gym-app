@@ -637,7 +637,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   pdf.setFont(fontFamily, "normal");
   const feedbackLines = pdf.splitTextToSize(data.developmentFeedback, notesWidth);
   pdf.text(feedbackLines, notesMargin, y);
-  y += feedbackLines.length * 5 + 20;
+  y += feedbackLines.length * 5 + 10;
   
   // Check if we need a new page for Future Planning
   if (y > pageHeight - 60) {
