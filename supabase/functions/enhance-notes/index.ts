@@ -43,14 +43,16 @@ serve(async (req) => {
          - Specific and actionable
          - Parent-friendly and encouraging
          - Based on the provided observations
-         Keep the enhanced version around 150-200 words.`
+         Keep the enhanced version around 150-200 words.
+         IMPORTANT: Do not use any markdown formatting such as **bold**, *italic*, or bullet points. Write in plain text only.`
       : `You are an expert early childhood education specialist. Your task is to enhance and expand future planning notes for a student's skill development.
          Make the planning:
          - Goal-oriented with specific milestones
          - Age-appropriate activities
          - Parent-friendly with suggestions for home practice
          - Actionable and measurable
-         Keep the enhanced version around 150-200 words.`;
+         Keep the enhanced version around 150-200 words.
+         IMPORTANT: Do not use any markdown formatting such as **bold**, *italic*, or bullet points. Write in plain text only.`;
 
     const userPrompt = `Student: ${studentName}
 Progress Period: ${periodDates}
