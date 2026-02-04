@@ -50,6 +50,10 @@ interface Student {
   preferred_name: string | null;
   photo_url: string | null;
   date_of_birth: string | null;
+  room?: {
+    id: string;
+    name: string;
+  } | null;
 }
 
 interface ProgressPeriod {
@@ -114,6 +118,10 @@ interface ReportData {
 // Cache for the star image
 let starImageBase64: string | null = null;
 
+// Cache for background images
+let babyBgPage1Base64: string | null = null;
+let babyBgPage2Base64: string | null = null;
+
 async function loadStarImage(): Promise<string> {
   if (starImageBase64) return starImageBase64;
   
@@ -136,6 +144,48 @@ async function loadStarImage(): Promise<string> {
     img.onerror = reject;
     img.src = "/images/star-icon.png";
   });
+}
+
+async function loadBabyBackgrounds(): Promise<{ page1: string; page2: string } | null> {
+  try {
+    if (babyBgPage1Base64 && babyBgPage2Base64) {
+      return { page1: babyBgPage1Base64, page2: babyBgPage2Base64 };
+    }
+    
+    const loadBgImage = (src: string): Promise<string> => {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            ctx.drawImage(img, 0, 0);
+            resolve(canvas.toDataURL("image/png"));
+          } else {
+            reject(new Error("Could not get canvas context"));
+          }
+        };
+        img.onerror = reject;
+        img.src = src;
+      });
+    };
+    
+    const [page1, page2] = await Promise.all([
+      loadBgImage("/images/baby-bg-page1.png"),
+      loadBgImage("/images/baby-bg-page2.png"),
+    ]);
+    
+    babyBgPage1Base64 = page1;
+    babyBgPage2Base64 = page2;
+    
+    return { page1, page2 };
+  } catch (error) {
+    console.error("Failed to load baby backgrounds:", error);
+    return null;
+  }
 }
 
 function drawStarRating(pdf: jsPDF, rating: number, x: number, y: number, starBase64: string): void {
@@ -173,11 +223,28 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   // Load star image for ratings
   const starBase64 = await loadStarImage();
   
+  // Check if student is in a BABY category room
+  const isBabyCategory = data.student.room?.name?.startsWith("BABY ") || false;
+  let babyBackgrounds: { page1: string; page2: string } | null = null;
+  
+  if (isBabyCategory) {
+    babyBackgrounds = await loadBabyBackgrounds();
+  }
+  
+  // Helper function to add background to current page
+  const addBackgroundIfBaby = (pageNum: number) => {
+    if (!babyBackgrounds) return;
+    
+    const bgImage = pageNum === 1 ? babyBackgrounds.page1 : babyBackgrounds.page2;
+    pdf.addImage(bgImage, "PNG", 0, 0, pageWidth, pageHeight);
+  };
+  
   const firstPeriod = data.periods[0];
   const lastPeriod = data.periods[data.periods.length - 1];
   const periodDates = `${format(new Date(firstPeriod.period_start_date), "d MMMM yyyy", { locale: idLocale })} - ${format(new Date(lastPeriod.period_end_date), "d MMMM yyyy", { locale: idLocale })}`;
 
   // ========== PAGE 1: Student Info ==========
+  addBackgroundIfBaby(1);
   let y = margin;
   
   // Header
@@ -380,6 +447,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
 
   // ========== PAGE 2: Aspects Table with Start/End Period Comparison ==========
   pdf.addPage();
+  addBackgroundIfBaby(2);
   y = margin;
   
   pdf.setFontSize(18);
@@ -418,6 +486,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
     const tableHeight = 14 + ratedItems.length * 8;
     if (y + tableHeight > pageHeight - margin) {
       pdf.addPage();
+      addBackgroundIfBaby(pdf.getNumberOfPages());
       y = margin;
     }
     
@@ -495,6 +564,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
 
   // ========== PAGE 3: Development Feedback & Future Planning ==========
   pdf.addPage();
+  addBackgroundIfBaby(3);
   y = margin;
   
   pdf.setFontSize(18);
@@ -511,6 +581,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   // Check if we need a new page for Future Planning
   if (y > pageHeight - 60) {
     pdf.addPage();
+    addBackgroundIfBaby(pdf.getNumberOfPages());
     y = margin;
   }
   

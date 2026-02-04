@@ -37,6 +37,10 @@ interface Student {
   preferred_name: string | null;
   photo_url: string | null;
   date_of_birth: string | null;
+  room?: {
+    id: string;
+    name: string;
+  } | null;
 }
 
 interface BodyMeasurement {
@@ -121,14 +125,19 @@ export default function CreateProgressReport() {
     const fetchData = async () => {
       setLoading(true);
       
-      // Fetch student data
+      // Fetch student data with room info
       const { data: studentData } = await supabase
         .from("students")
-        .select("id, student_name, preferred_name, photo_url, date_of_birth")
+        .select("id, student_name, preferred_name, photo_url, date_of_birth, room:rooms(id, name)")
         .eq("id", studentId)
         .single();
       
-      if (studentData) setStudent(studentData);
+      if (studentData) {
+        setStudent({
+          ...studentData,
+          room: studentData.room as { id: string; name: string } | null,
+        });
+      }
 
       // Fetch all selected periods
       const { data: periodsData } = await supabase
