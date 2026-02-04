@@ -14,6 +14,9 @@ let fontCache: {
 
 async function loadFontAsBase64(url: string): Promise<string> {
   const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch font: ${url} (${response.status})`);
+  }
   const blob = await response.blob();
   
   return new Promise((resolve, reject) => {
@@ -51,25 +54,37 @@ export function registerFontsWithPDF(pdf: jsPDF): void {
     return;
   }
 
-  // Register Regular
-  pdf.addFileToVFS("LTSaeada-Regular.otf", fontCache.regular);
-  pdf.addFont("LTSaeada-Regular.otf", "LTSaeada", "normal");
+  try {
+    // Use Identity-H encoding to avoid garbled glyph mapping.
+    // Register Regular (weight 400)
+    pdf.addFileToVFS("LTSaeada-Regular.otf", fontCache.regular);
+    pdf.addFont("LTSaeada-Regular.otf", "LTSaeada", "normal", 400, "Identity-H");
 
-  // Register Bold
-  pdf.addFileToVFS("LTSaeada-Bold.otf", fontCache.bold);
-  pdf.addFont("LTSaeada-Bold.otf", "LTSaeada", "bold");
+    // Register Bold (weight 700)
+    pdf.addFileToVFS("LTSaeada-Bold.otf", fontCache.bold);
+    pdf.addFont("LTSaeada-Bold.otf", "LTSaeada", "normal", 700, "Identity-H");
 
-  // Register Thin
-  pdf.addFileToVFS("LTSaeada-Thin.otf", fontCache.thin);
-  pdf.addFont("LTSaeada-Thin.otf", "LTSaeada", "thin");
+    // Register Thin (weight 200)
+    pdf.addFileToVFS("LTSaeada-Thin.otf", fontCache.thin);
+    pdf.addFont("LTSaeada-Thin.otf", "LTSaeada", "normal", 200, "Identity-H");
+  } catch (e) {
+    console.warn("Custom font registration failed; falling back to default fonts.", e);
+  }
 }
 
 export function setFont(pdf: jsPDF, style: "normal" | "bold" | "thin" = "normal"): void {
   try {
-    pdf.setFont("LTSaeada", style);
+    if (style === "bold") {
+      pdf.setFont("LTSaeada", "normal", 700);
+      return;
+    }
+    if (style === "thin") {
+      pdf.setFont("LTSaeada", "normal", 200);
+      return;
+    }
+    pdf.setFont("LTSaeada", "normal", 400);
   } catch {
     // Fallback to helvetica if custom font fails
-    const helveticaStyle = style === "thin" ? "normal" : style;
-    pdf.setFont("helvetica", helveticaStyle);
+    pdf.setFont("helvetica", style === "bold" ? "bold" : "normal");
   }
 }
