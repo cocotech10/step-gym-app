@@ -596,14 +596,6 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   const planningLines = pdf.splitTextToSize(data.futurePlanning, contentWidth);
   pdf.text(planningLines, margin, y);
 
-  // Add page numbers
-  const totalPages = pdf.getNumberOfPages();
-  for (let i = 1; i <= totalPages; i++) {
-    pdf.setPage(i);
-    pdf.setFontSize(9);
-    pdf.setFont(fontFamily, "normal");
-    pdf.text(`Page ${i} of ${totalPages}`, pageWidth / 2, pageHeight - 10, { align: "center" });
-  }
 
   // Generate file name
   const timestamp = Date.now();
