@@ -214,7 +214,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
   const margin = 20;
-  const topMargin = 45; // Extra top margin to push content lower
+  const topMargin = 55; // Extra top margin to push content lower
   const contentWidth = pageWidth - margin * 2;
   
   // Load custom fonts
