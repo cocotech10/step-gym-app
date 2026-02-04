@@ -445,21 +445,24 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
       },
     ];
     
+    const tableLeft = margin + rightOffset; // Align with info section
+    const tableWidth = contentWidth - rightOffset;
+    
     pdf.setFontSize(14);
     pdf.setFont(fontFamily, "bold");
-    pdf.text("Growth Development", margin, y);
+    pdf.text("Growth Development", tableLeft, y);
     y += 8;
     
     // Table header
     pdf.setFillColor(240, 240, 240);
-    pdf.rect(margin, y, contentWidth, 8, "F");
+    pdf.rect(tableLeft, y, tableWidth, 8, "F");
     pdf.setFontSize(10);
     pdf.setFont(fontFamily, "bold");
-    const colW = contentWidth / 4;
-    pdf.text("Metric", margin + 5, y + 5.5);
-    pdf.text("First", margin + colW + 5, y + 5.5);
-    pdf.text("Latest", margin + colW * 2 + 5, y + 5.5);
-    pdf.text("Result", margin + colW * 3 + 5, y + 5.5);
+    const colW = tableWidth / 4;
+    pdf.text("Metric", tableLeft + 5, y + 5.5);
+    pdf.text("First", tableLeft + colW + 5, y + 5.5);
+    pdf.text("Latest", tableLeft + colW * 2 + 5, y + 5.5);
+    pdf.text("Result", tableLeft + colW * 3 + 5, y + 5.5);
     y += 8;
     
     // Table rows
@@ -467,11 +470,11 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
     growthData.forEach((row, idx) => {
       if (idx % 2 === 1) {
         pdf.setFillColor(250, 250, 250);
-        pdf.rect(margin, y, contentWidth, 8, "F");
+        pdf.rect(tableLeft, y, tableWidth, 8, "F");
       }
-      pdf.text(row.metric, margin + 5, y + 5.5);
-      pdf.text(row.first, margin + colW + 5, y + 5.5);
-      pdf.text(row.latest, margin + colW * 2 + 5, y + 5.5);
+      pdf.text(row.metric, tableLeft + 5, y + 5.5);
+      pdf.text(row.first, tableLeft + colW + 5, y + 5.5);
+      pdf.text(row.latest, tableLeft + colW * 2 + 5, y + 5.5);
       
       // Color the progress based on positive/negative or BMI category
       if (row.isBMI) {
@@ -491,7 +494,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
           pdf.setTextColor(220, 53, 69);
         }
       }
-      pdf.text(row.progress, margin + colW * 3 + 5, y + 5.5);
+      pdf.text(row.progress, tableLeft + colW * 3 + 5, y + 5.5);
       pdf.setTextColor(0, 0, 0);
       y += 8;
     });
