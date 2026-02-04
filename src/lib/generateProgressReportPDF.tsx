@@ -480,8 +480,6 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
     y += 8;
     
     // Table header
-    pdf.setFillColor(240, 240, 240);
-    pdf.rect(tableLeft, y, tableWidth, 8, "F");
     pdf.setFontSize(10);
     pdf.setFont(fontFamily, "bold");
     const colW = tableWidth / 4;
@@ -491,13 +489,14 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
     pdf.text("Result", tableLeft + colW * 3 + 5, y + 5.5);
     y += 8;
     
+    // Draw line below header
+    pdf.setDrawColor(0, 0, 0);
+    pdf.setLineWidth(0.5);
+    pdf.line(tableLeft, y, tableLeft + tableWidth, y);
+    
     // Table rows
     pdf.setFont(fontFamily, "normal");
-    growthData.forEach((row, idx) => {
-      if (idx % 2 === 1) {
-        pdf.setFillColor(250, 250, 250);
-        pdf.rect(tableLeft, y, tableWidth, 8, "F");
-      }
+    growthData.forEach((row) => {
       pdf.text(row.metric, tableLeft + 5, y + 5.5);
       pdf.text(row.first, tableLeft + colW + 5, y + 5.5);
       pdf.text(row.latest, tableLeft + colW * 2 + 5, y + 5.5);
@@ -523,6 +522,11 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
       pdf.text(row.progress, tableLeft + colW * 3 + 5, y + 5.5);
       pdf.setTextColor(0, 0, 0);
       y += 8;
+      
+      // Draw line below each row
+      pdf.setDrawColor(0, 0, 0);
+      pdf.setLineWidth(0.2);
+      pdf.line(tableLeft, y, tableLeft + tableWidth, y);
     });
     
     y += 10;
