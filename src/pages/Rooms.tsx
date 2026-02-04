@@ -20,6 +20,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -63,6 +70,10 @@ interface RoomLesson {
 // Generate hours from 6 AM to 10 PM
 const HOURS = Array.from({ length: 17 }, (_, i) => i + 6);
 
+// Room categories
+const ROOM_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN"] as const;
+type RoomCategory = typeof ROOM_CATEGORIES[number];
+
 export default function Rooms() {
   const navigate = useNavigate();
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -73,7 +84,7 @@ export default function Rooms() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [roomToEdit, setRoomToEdit] = useState<Room | null>(null);
   const [roomToDelete, setRoomToDelete] = useState<Room | null>(null);
-  const [formData, setFormData] = useState({ name: "", description: "", capacity: 10 });
+  const [formData, setFormData] = useState({ category: "", name: "", description: "", capacity: 10 });
   const [editFormData, setEditFormData] = useState({ name: "", description: "", capacity: 10 });
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
@@ -100,14 +111,15 @@ export default function Rooms() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      const fullName = formData.category ? `${formData.category} ${formData.name}` : formData.name;
       const { error } = await supabase.from("rooms").insert({
-        name: formData.name,
+        name: fullName,
         description: formData.description || null,
         capacity: formData.capacity,
       });
       if (error) throw error;
       toast({ title: "Room created successfully" });
-      setFormData({ name: "", description: "", capacity: 10 });
+      setFormData({ category: "", name: "", description: "", capacity: 10 });
       setDialogOpen(false);
       fetchData();
     } catch (error: any) {
@@ -481,13 +493,46 @@ export default function Rooms() {
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <Label htmlFor="name">Room Name *</Label>
-                <Input
-                  id="name"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                <Label htmlFor="category">Category *</Label>
+                <Select
+                  value={formData.category}
+                  onValueChange={(value) => setFormData({ ...formData, category: value })}
                   required
-                />
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ROOM_CATEGORIES.map((category) => (
+                      <SelectItem key={category} value={category}>
+                        {category}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="name">Room Name *</Label>
+                <div className="flex items-center gap-2">
+                  {formData.category && (
+                    <span className="text-sm font-medium text-muted-foreground whitespace-nowrap">
+                      {formData.category}
+                    </span>
+                  )}
+                  <Input
+                    id="name"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    placeholder={formData.category ? "e.g., MSP, Jakarta, etc." : "Select category first"}
+                    disabled={!formData.category}
+                    required
+                  />
+                </div>
+                {formData.category && formData.name && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Full name: <span className="font-medium">{formData.category} {formData.name}</span>
+                  </p>
+                )}
               </div>
               <div>
                 <Label htmlFor="description">Description</Label>
