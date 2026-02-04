@@ -332,7 +332,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
     pdf.text(item.value, x + 40, itemY);
   });
   
-  y += Math.ceil(infoItems.length / 2) * 12 + 15;
+  y += Math.ceil(infoItems.length / 2) * 12 + 6;
 
   // ========== Growth Development Table ==========
   if (data.allMeasurements.length >= 2) {
