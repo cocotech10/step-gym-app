@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Users, Calendar, ChevronRight, Trash2, Pencil } from "lucide-react";
+import { Plus, Users, Calendar, ChevronRight, Trash2, Pencil, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
@@ -34,6 +35,7 @@ export default function Progress() {
   const [evaluationStudents, setEvaluationStudents] = useState<Record<string, EvaluationStudent[]>>({});
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const fetchEvaluations = async () => {
     setLoading(true);
@@ -100,6 +102,18 @@ export default function Progress() {
     setExpandedId(expandedId === id ? null : id);
   };
 
+  // Filter evaluations based on search query
+  const filteredEvaluations = evaluations.filter((evaluation) => {
+    const query = searchQuery.toLowerCase();
+    const matchesName = evaluation.name.toLowerCase().includes(query);
+    const students = evaluationStudents[evaluation.id] || [];
+    const matchesStudent = students.some((es) => 
+      es.student.student_name.toLowerCase().includes(query) ||
+      (es.student.preferred_name && es.student.preferred_name.toLowerCase().includes(query))
+    );
+    return matchesName || matchesStudent;
+  });
+
   return (
     <DashboardLayout>
       <div className="space-y-6">
@@ -114,6 +128,17 @@ export default function Progress() {
           </Button>
         </div>
 
+        {/* Search Bar */}
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by evaluation or student name..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+
         {loading ? (
           <div className="text-center py-8">Loading evaluations...</div>
         ) : evaluations.length === 0 ? (
@@ -126,9 +151,15 @@ export default function Progress() {
               </Button>
             </CardContent>
           </Card>
+        ) : filteredEvaluations.length === 0 ? (
+          <Card>
+            <CardContent className="py-12 text-center">
+              <p className="text-muted-foreground">No evaluations match your search.</p>
+            </CardContent>
+          </Card>
         ) : (
           <div className="space-y-4">
-            {evaluations.map((evaluation) => {
+            {filteredEvaluations.map((evaluation) => {
               const students = evaluationStudents[evaluation.id] || [];
               const isExpanded = expandedId === evaluation.id;
               
