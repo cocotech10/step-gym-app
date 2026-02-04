@@ -85,7 +85,7 @@ export default function Rooms() {
   const [roomToEdit, setRoomToEdit] = useState<Room | null>(null);
   const [roomToDelete, setRoomToDelete] = useState<Room | null>(null);
   const [formData, setFormData] = useState({ category: "", name: "", description: "", capacity: 10 });
-  const [editFormData, setEditFormData] = useState({ name: "", description: "", capacity: 10 });
+  const [editFormData, setEditFormData] = useState({ category: "", name: "", description: "", capacity: 10 });
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const { toast } = useToast();
@@ -130,8 +130,16 @@ export default function Rooms() {
   const handleEditClick = (e: React.MouseEvent, room: Room) => {
     e.stopPropagation();
     setRoomToEdit(room);
+    
+    // Parse category from existing room name
+    const existingCategory = ROOM_CATEGORIES.find(cat => room.name.startsWith(cat + " "));
+    const nameWithoutCategory = existingCategory 
+      ? room.name.substring(existingCategory.length + 1) 
+      : room.name;
+    
     setEditFormData({
-      name: room.name,
+      category: existingCategory || "",
+      name: nameWithoutCategory,
       description: room.description || "",
       capacity: room.capacity || 10,
     });
@@ -143,10 +151,11 @@ export default function Rooms() {
     if (!roomToEdit) return;
     
     try {
+      const fullName = editFormData.category ? `${editFormData.category} ${editFormData.name}` : editFormData.name;
       const { error } = await supabase
         .from("rooms")
         .update({
-          name: editFormData.name,
+          name: fullName,
           description: editFormData.description || null,
           capacity: editFormData.capacity,
         })
@@ -569,13 +578,46 @@ export default function Rooms() {
             </DialogHeader>
             <form onSubmit={handleEditSubmit} className="space-y-4">
               <div>
-                <Label htmlFor="edit-name">Room Name *</Label>
-                <Input
-                  id="edit-name"
-                  value={editFormData.name}
-                  onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
+                <Label htmlFor="edit-category">Category *</Label>
+                <Select
+                  value={editFormData.category}
+                  onValueChange={(value) => setEditFormData({ ...editFormData, category: value })}
                   required
-                />
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ROOM_CATEGORIES.map((category) => (
+                      <SelectItem key={category} value={category}>
+                        {category}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="edit-name">Room Name *</Label>
+                <div className="flex items-center gap-2">
+                  {editFormData.category && (
+                    <span className="text-sm font-medium text-muted-foreground whitespace-nowrap">
+                      {editFormData.category}
+                    </span>
+                  )}
+                  <Input
+                    id="edit-name"
+                    value={editFormData.name}
+                    onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
+                    placeholder={editFormData.category ? "e.g., MSP, Jakarta, etc." : "Select category first"}
+                    disabled={!editFormData.category}
+                    required
+                  />
+                </div>
+                {editFormData.category && editFormData.name && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Full name: <span className="font-medium">{editFormData.category} {editFormData.name}</span>
+                  </p>
+                )}
               </div>
               <div>
                 <Label htmlFor="edit-description">Description</Label>
