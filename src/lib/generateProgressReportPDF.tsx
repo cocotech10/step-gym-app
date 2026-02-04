@@ -446,7 +446,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
     ];
     
     const tableLeft = margin + rightOffset; // Align with info section
-    const tableWidth = contentWidth - rightOffset;
+    const tableWidth = contentWidth - rightOffset * 2; // Apply same offset to right side
     
     pdf.setFontSize(14);
     pdf.setFont(fontFamily, "bold");
