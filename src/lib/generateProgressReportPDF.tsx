@@ -296,6 +296,10 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   const lastPeriod = data.periods[data.periods.length - 1];
   const periodDates = `${format(new Date(firstPeriod.period_start_date), "d MMMM yyyy", { locale: idLocale })} - ${format(new Date(lastPeriod.period_end_date), "d MMMM yyyy", { locale: idLocale })}`;
 
+  // Calculate centered content area for page 1
+  const infoSectionWidth = 140; // Fixed width for consistent alignment
+  const infoSectionMargin = (pageWidth - infoSectionWidth) / 2;
+
   // ========== PAGE 1: Student Info ==========
   addBackground(1);
   let y = topMargin;
@@ -353,7 +357,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   }
   y += 10;
 
-  // Info cards
+  // Info cards - centered with fixed width
   pdf.setFontSize(11);
   pdf.setFont(fontFamily, "normal");
   
@@ -371,11 +375,11 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
     );
   }
 
-  const colWidth = contentWidth / 2;
+  const infoColWidth = infoSectionWidth / 2;
   infoItems.forEach((item, index) => {
     const col = index % 2;
     const row = Math.floor(index / 2);
-    const x = margin + col * colWidth;
+    const x = infoSectionMargin + col * infoColWidth;
     const itemY = y + row * 12;
     
     pdf.setFont(fontFamily, "bold");
@@ -386,7 +390,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   
   y += Math.ceil(infoItems.length / 2) * 12 + 6;
 
-  // ========== Growth Development Table ==========
+  // ========== Growth Development Table (aligned with info section) ==========
   if (data.allMeasurements.length >= 2) {
     const sorted = [...data.allMeasurements].sort((a, b) => 
       new Date(a.measurement_date).getTime() - new Date(b.measurement_date).getTime()
@@ -444,21 +448,22 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
       },
     ];
     
+    // Use same width and margin as info section for alignment
     pdf.setFontSize(14);
     pdf.setFont(fontFamily, "bold");
-    pdf.text("Growth Development", margin, y);
+    pdf.text("Growth Development", infoSectionMargin, y);
     y += 8;
     
-    // Table header
+    // Table header - aligned with info section
     pdf.setFillColor(240, 240, 240);
-    pdf.rect(margin, y, contentWidth, 8, "F");
+    pdf.rect(infoSectionMargin, y, infoSectionWidth, 8, "F");
     pdf.setFontSize(10);
     pdf.setFont(fontFamily, "bold");
-    const colW = contentWidth / 4;
-    pdf.text("Metric", margin + 5, y + 5.5);
-    pdf.text("First", margin + colW + 5, y + 5.5);
-    pdf.text("Latest", margin + colW * 2 + 5, y + 5.5);
-    pdf.text("Result", margin + colW * 3 + 5, y + 5.5);
+    const growthColW = infoSectionWidth / 4;
+    pdf.text("Metric", infoSectionMargin + 5, y + 5.5);
+    pdf.text("First", infoSectionMargin + growthColW + 5, y + 5.5);
+    pdf.text("Latest", infoSectionMargin + growthColW * 2 + 5, y + 5.5);
+    pdf.text("Result", infoSectionMargin + growthColW * 3 + 5, y + 5.5);
     y += 8;
     
     // Table rows
@@ -466,11 +471,11 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
     growthData.forEach((row, idx) => {
       if (idx % 2 === 1) {
         pdf.setFillColor(250, 250, 250);
-        pdf.rect(margin, y, contentWidth, 8, "F");
+        pdf.rect(infoSectionMargin, y, infoSectionWidth, 8, "F");
       }
-      pdf.text(row.metric, margin + 5, y + 5.5);
-      pdf.text(row.first, margin + colW + 5, y + 5.5);
-      pdf.text(row.latest, margin + colW * 2 + 5, y + 5.5);
+      pdf.text(row.metric, infoSectionMargin + 5, y + 5.5);
+      pdf.text(row.first, infoSectionMargin + growthColW + 5, y + 5.5);
+      pdf.text(row.latest, infoSectionMargin + growthColW * 2 + 5, y + 5.5);
       
       // Color the progress based on positive/negative or BMI category
       if (row.isBMI) {
@@ -490,7 +495,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
           pdf.setTextColor(220, 53, 69);
         }
       }
-      pdf.text(row.progress, margin + colW * 3 + 5, y + 5.5);
+      pdf.text(row.progress, infoSectionMargin + growthColW * 3 + 5, y + 5.5);
       pdf.setTextColor(0, 0, 0);
       y += 8;
     });
