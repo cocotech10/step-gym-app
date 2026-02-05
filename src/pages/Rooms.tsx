@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, DoorOpen, Pencil, Trash2, ChevronLeft, ChevronRight, Clock } from "lucide-react";
+import { Plus, DoorOpen, Pencil, Trash2, ChevronLeft, ChevronRight, Clock, CalendarDays, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import {
@@ -246,10 +247,77 @@ export default function Rooms() {
             <p className="text-muted-foreground text-sm md:text-base">No rooms found. Create your first room!</p>
           </Card>
         ) : (
-          <div className="flex gap-6">
-            {/* Left Sidebar - Mini Calendar */}
-            <div className="w-[280px] flex-shrink-0 space-y-4">
-              <Card>
+          <div className="flex flex-col lg:flex-row gap-4 lg:gap-6">
+            {/* Left Sidebar - Mini Calendar & Room List (Collapsible on mobile) */}
+            <div className="lg:w-[280px] lg:flex-shrink-0 space-y-4">
+              {/* Mobile: Collapsible Calendar */}
+              <Collapsible defaultOpen={false} className="lg:hidden">
+                <Card>
+                  <CollapsibleTrigger asChild>
+                    <CardHeader className="pb-3 pt-4 px-4 cursor-pointer hover:bg-accent/50">
+                      <CardTitle className="text-sm flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <CalendarDays className="h-4 w-4" />
+                          <span>{format(selectedDate, "MMM d, yyyy")}</span>
+                        </div>
+                        <ChevronRight className="h-4 w-4 transition-transform [[data-state=open]_&]:rotate-90" />
+                      </CardTitle>
+                    </CardHeader>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <CardContent className="p-3 pt-0">
+                      <div className="flex items-center justify-between mb-2">
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-7 w-7"
+                          onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
+                        >
+                          <ChevronLeft className="h-4 w-4" />
+                        </Button>
+                        <span className="text-sm font-medium">
+                          {format(currentMonth, "MMMM yyyy")}
+                        </span>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-7 w-7"
+                          onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
+                        >
+                          <ChevronRight className="h-4 w-4" />
+                        </Button>
+                      </div>
+                      <Calendar
+                        mode="single"
+                        selected={selectedDate}
+                        onSelect={(date) => date && setSelectedDate(date)}
+                        month={currentMonth}
+                        onMonthChange={setCurrentMonth}
+                        className="p-0 pointer-events-auto"
+                        classNames={{
+                          months: "flex flex-col",
+                          month: "space-y-2",
+                          caption: "hidden",
+                          caption_label: "text-sm font-medium",
+                          nav: "hidden",
+                          table: "w-full border-collapse",
+                          head_row: "flex",
+                          head_cell: "text-muted-foreground rounded-md w-8 font-normal text-[0.7rem] flex-1 text-center",
+                          row: "flex w-full",
+                          cell: "flex-1 text-center text-sm relative p-0",
+                          day: "h-8 w-8 p-0 font-normal mx-auto rounded-full hover:bg-accent flex items-center justify-center",
+                          day_selected: "bg-primary text-primary-foreground hover:bg-primary",
+                          day_today: "border border-primary",
+                          day_outside: "text-muted-foreground opacity-50",
+                        }}
+                      />
+                    </CardContent>
+                  </CollapsibleContent>
+                </Card>
+              </Collapsible>
+
+              {/* Desktop: Always visible calendar */}
+              <Card className="hidden lg:block">
                 <CardContent className="p-3">
                   <div className="flex items-center justify-between mb-2">
                     <Button 
@@ -299,8 +367,59 @@ export default function Rooms() {
                 </CardContent>
               </Card>
 
-              {/* Room List */}
-              <Card>
+              {/* Room List - Collapsible on mobile */}
+              <Collapsible defaultOpen={false} className="lg:hidden">
+                <Card>
+                  <CollapsibleTrigger asChild>
+                    <CardHeader className="pb-3 pt-4 px-4 cursor-pointer hover:bg-accent/50">
+                      <CardTitle className="text-sm flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <List className="h-4 w-4" />
+                          <span>Rooms ({rooms.length})</span>
+                        </div>
+                        <ChevronRight className="h-4 w-4 transition-transform [[data-state=open]_&]:rotate-90" />
+                      </CardTitle>
+                    </CardHeader>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <CardContent className="px-4 pb-4 space-y-2">
+                      {rooms.map((room) => (
+                        <div 
+                          key={room.id}
+                          className="flex items-center justify-between p-2 rounded-md hover:bg-accent/50 cursor-pointer group"
+                          onClick={() => navigate(`/rooms/${room.id}`)}
+                        >
+                          <div className="flex items-center gap-2">
+                            <div className="w-2 h-2 rounded-full bg-primary" />
+                            <span className="text-sm">{room.name}</span>
+                          </div>
+                          <div className="flex gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6"
+                              onClick={(e) => handleEditClick(e, room)}
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6 text-destructive hover:text-destructive"
+                              onClick={(e) => handleDeleteClick(e, room)}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </CardContent>
+                  </CollapsibleContent>
+                </Card>
+              </Collapsible>
+
+              {/* Desktop: Always visible Room List */}
+              <Card className="hidden lg:block">
                 <CardHeader className="pb-3 pt-4 px-4">
                   <CardTitle className="text-sm flex items-center gap-2">
                     <DoorOpen className="h-4 w-4" />
@@ -343,14 +462,14 @@ export default function Rooms() {
             </div>
 
             {/* Right - Schedule Grid */}
-            <Card className="flex-1 overflow-hidden">
-              <CardHeader className="pb-3 border-b">
-                <div className="flex items-center gap-4">
-                  <div className="text-center">
+            <Card className="flex-1 overflow-hidden min-w-0">
+              <CardHeader className="pb-3 border-b px-3 sm:px-6">
+                <div className="flex items-center gap-3 sm:gap-4">
+                  <div className="text-center flex-shrink-0">
                     <div className="text-xs font-medium text-primary uppercase">
                       {format(selectedDate, "EEE")}
                     </div>
-                    <div className={`text-2xl font-bold w-10 h-10 rounded-full flex items-center justify-center ${
+                    <div className={`text-xl sm:text-2xl font-bold w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center ${
                       isSameDay(selectedDate, new Date()) ? "bg-primary text-primary-foreground" : ""
                     }`}>
                       {format(selectedDate, "d")}
@@ -362,20 +481,20 @@ export default function Rooms() {
                 </div>
               </CardHeader>
               <CardContent className="p-0 overflow-x-auto">
-                <div className="min-w-[800px]">
+                <div className="min-w-[600px] sm:min-w-[800px]">
                   {/* Room Headers */}
                   <div className="flex border-b bg-muted/30 sticky top-0 z-10">
-                    <div className="w-16 flex-shrink-0 p-2 text-xs text-muted-foreground border-r">
+                    <div className="w-12 sm:w-16 flex-shrink-0 p-1.5 sm:p-2 text-[10px] sm:text-xs text-muted-foreground border-r">
                       Time
                     </div>
                     {rooms.map((room) => (
                       <div 
                         key={room.id}
-                        className="flex-1 min-w-[120px] p-2 text-center border-r last:border-r-0 cursor-pointer hover:bg-accent/30"
+                        className="flex-1 min-w-[80px] sm:min-w-[120px] p-1.5 sm:p-2 text-center border-r last:border-r-0 cursor-pointer hover:bg-accent/30"
                         onClick={() => navigate(`/rooms/${room.id}`)}
                       >
-                        <div className="text-sm font-medium truncate">{room.name}</div>
-                        <div className="text-xs text-muted-foreground">
+                        <div className="text-[10px] sm:text-sm font-medium truncate">{room.name}</div>
+                        <div className="text-[9px] sm:text-xs text-muted-foreground">
                           {getLessonsForRoomOnDay(room.id, selectedDate).length} lessons
                         </div>
                       </div>
@@ -391,13 +510,13 @@ export default function Rooms() {
                         className="absolute w-full flex border-b border-border/30"
                         style={{ top: `${(hour - 6) * 48}px`, height: '48px' }}
                       >
-                        <div className="w-16 flex-shrink-0 text-xs text-muted-foreground py-1 px-2 text-right border-r bg-background">
+                        <div className="w-12 sm:w-16 flex-shrink-0 text-[10px] sm:text-xs text-muted-foreground py-1 px-1 sm:px-2 text-right border-r bg-background">
                           {hour === 0 ? '12 AM' : hour < 12 ? `${hour} AM` : hour === 12 ? '12 PM' : `${hour - 12} PM`}
                         </div>
                         {rooms.map((room) => (
                           <div 
                             key={room.id}
-                            className="flex-1 min-w-[120px] border-r last:border-r-0 hover:bg-accent/20 cursor-pointer"
+                            className="flex-1 min-w-[80px] sm:min-w-[120px] border-r last:border-r-0 hover:bg-accent/20 cursor-pointer"
                             onClick={() => navigate(`/rooms/${room.id}`)}
                           />
                         ))}
@@ -405,11 +524,11 @@ export default function Rooms() {
                     ))}
 
                     {/* Lesson Blocks */}
-                    <div className="absolute top-0 left-16 right-0 bottom-0 flex pointer-events-none">
+                    <div className="absolute top-0 left-12 sm:left-16 right-0 bottom-0 flex pointer-events-none">
                       {rooms.map((room) => {
                         const roomDayLessons = getLessonsForRoomOnDay(room.id, selectedDate);
                         return (
-                          <div key={room.id} className="flex-1 min-w-[120px] relative border-r last:border-r-0">
+                          <div key={room.id} className="flex-1 min-w-[80px] sm:min-w-[120px] relative border-r last:border-r-0">
                             {roomDayLessons.map((lesson) => {
                               const style = getLessonStyle(lesson);
                               const lessonLabel = lesson.lesson?.name || lesson.title || "Lesson";
