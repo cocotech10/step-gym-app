@@ -251,7 +251,12 @@ export default function Rooms() {
 
         {/* Mobile: Floating Action Button - rendered via portal to stay fixed */}
         {createPortal(
-          <div className="lg:hidden fixed bottom-6 right-6 z-[100]">
+          <div
+            className="lg:hidden fixed bottom-6 z-[100]"
+            style={{
+              right: "calc(1.5rem + var(--removed-body-scroll-bar-size, 0px))",
+            }}
+          >
             <Button 
               onClick={() => setDialogOpen(true)} 
               className="h-14 w-14 rounded-full shadow-lg"
