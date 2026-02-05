@@ -231,14 +231,31 @@ export default function Rooms() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-4 md:space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="space-y-4 md:space-y-6 relative pb-16 lg:pb-0">
+        {/* Mobile: Month/Year header like reference image */}
+        <div className="lg:hidden">
+          <h2 className="text-2xl font-bold text-foreground">
+            {format(selectedDate, "MMMM yyyy")}
+          </h2>
+        </div>
+
+        {/* Desktop: Original header with inline button */}
+        <div className="hidden lg:flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h1 className="text-xl md:text-2xl font-bold">Rooms Schedule</h1>
           <Button onClick={() => setDialogOpen(true)} className="w-full sm:w-auto">
             <Plus className="h-4 w-4 mr-2" />
             Add Room
           </Button>
         </div>
+
+        {/* Mobile: Floating Action Button */}
+        <Button 
+          onClick={() => setDialogOpen(true)} 
+          className="lg:hidden fixed bottom-6 right-6 z-50 h-14 w-14 rounded-full shadow-lg"
+          size="icon"
+        >
+          <Plus className="h-6 w-6" />
+        </Button>
 
         {loading ? (
           <p className="text-muted-foreground">Loading...</p>
