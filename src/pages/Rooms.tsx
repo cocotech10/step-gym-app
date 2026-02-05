@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { Plus, DoorOpen, Pencil, Trash2, ChevronLeft, ChevronRight, Clock, CalendarDays, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -248,16 +249,19 @@ export default function Rooms() {
           </Button>
         </div>
 
-        {/* Mobile: Floating Action Button - uses fixed positioning relative to viewport */}
-        <div className="lg:hidden fixed bottom-6 right-6 z-[100]">
-          <Button 
-            onClick={() => setDialogOpen(true)} 
-            className="h-14 w-14 rounded-full shadow-lg"
-            size="icon"
-          >
-            <Plus className="!h-8 !w-8" />
-          </Button>
-        </div>
+        {/* Mobile: Floating Action Button - rendered via portal to stay fixed */}
+        {createPortal(
+          <div className="lg:hidden fixed bottom-6 right-6 z-[100]">
+            <Button 
+              onClick={() => setDialogOpen(true)} 
+              className="h-14 w-14 rounded-full shadow-lg"
+              size="icon"
+            >
+              <Plus className="!h-8 !w-8" />
+            </Button>
+          </div>,
+          document.body
+        )}
 
         {loading ? (
           <p className="text-muted-foreground">Loading...</p>
