@@ -41,6 +41,8 @@ import { Room } from "@/types/database";
 import { useToast } from "@/hooks/use-toast";
 import { format, addMonths, subMonths, isSameDay } from "date-fns";
 import { getLessonColorClasses } from "@/lib/lessonColors";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { MobileScheduleView } from "@/components/rooms/MobileScheduleView";
 
 interface Staff {
   id: string;
@@ -89,6 +91,7 @@ export default function Rooms() {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const { toast } = useToast();
+  const isMobile = useIsMobile();
 
   const fetchData = async () => {
     setLoading(true);
@@ -233,10 +236,12 @@ export default function Rooms() {
       <div className="space-y-4 md:space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h1 className="text-xl md:text-2xl font-bold">Rooms Schedule</h1>
-          <Button onClick={() => setDialogOpen(true)} className="w-full sm:w-auto">
-            <Plus className="h-4 w-4 mr-2" />
-            Add Room
-          </Button>
+          {!isMobile && (
+            <Button onClick={() => setDialogOpen(true)} className="w-full sm:w-auto">
+              <Plus className="h-4 w-4 mr-2" />
+              Add Room
+            </Button>
+          )}
         </div>
 
         {loading ? (
@@ -245,6 +250,12 @@ export default function Rooms() {
           <Card className="p-6 md:p-8 text-center">
             <p className="text-muted-foreground text-sm md:text-base">No rooms found. Create your first room!</p>
           </Card>
+        ) : isMobile ? (
+          <MobileScheduleView
+            rooms={rooms}
+            roomLessons={roomLessons}
+            onAddRoom={() => setDialogOpen(true)}
+          />
         ) : (
           <div className="flex gap-6">
             {/* Left Sidebar - Mini Calendar */}
