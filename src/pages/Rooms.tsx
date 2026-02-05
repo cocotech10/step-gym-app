@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, DoorOpen, Pencil, Trash2, ChevronLeft, ChevronRight, Clock } from "lucide-react";
+import { Plus, DoorOpen, Pencil, Trash2, ChevronLeft, ChevronRight, Clock, ChevronsUpDown } from "lucide-react";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
@@ -89,6 +90,8 @@ export default function Rooms() {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const { toast } = useToast();
+  const isMobile = useIsMobile();
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
 
   const fetchData = async () => {
     setLoading(true);
@@ -231,12 +234,44 @@ export default function Rooms() {
   return (
     <DashboardLayout>
       <div className="space-y-4 md:space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {/* Header - Different layout for mobile */}
+        <div className="flex items-center justify-between gap-3">
           <h1 className="text-xl md:text-2xl font-bold">Rooms Schedule</h1>
-          <Button onClick={() => setDialogOpen(true)} className="w-full sm:w-auto">
-            <Plus className="h-4 w-4 mr-2" />
-            Add Room
-          </Button>
+          
+          {/* Mobile: Room dropdown selector */}
+          {isMobile && rooms.length > 0 && (
+            <Select
+              value={selectedRoomId || "all"}
+              onValueChange={(value) => {
+                if (value === "all") {
+                  setSelectedRoomId(null);
+                } else {
+                  navigate(`/rooms/${value}`);
+                }
+              }}
+            >
+              <SelectTrigger className="w-[140px]">
+                <ChevronsUpDown className="h-4 w-4 mr-1" />
+                <SelectValue placeholder="Rooms" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Rooms</SelectItem>
+                {rooms.map((room) => (
+                  <SelectItem key={room.id} value={room.id}>
+                    {room.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+
+          {/* Desktop: Add Room button */}
+          {!isMobile && (
+            <Button onClick={() => setDialogOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Add Room
+            </Button>
+          )}
         </div>
 
         {loading ? (
@@ -245,7 +280,116 @@ export default function Rooms() {
           <Card className="p-6 md:p-8 text-center">
             <p className="text-muted-foreground text-sm md:text-base">No rooms found. Create your first room!</p>
           </Card>
+        ) : isMobile ? (
+          /* Mobile Layout - Calendar style list view */
+          <div className="space-y-4">
+            {/* Month Header with Navigation */}
+            <Card>
+              <CardContent className="p-3">
+                <div className="flex items-center justify-between mb-2">
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-7 w-7"
+                    onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <span className="text-sm font-medium">
+                    {format(currentMonth, "MMMM yyyy")}
+                  </span>
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-7 w-7"
+                    onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+                <Calendar
+                  mode="single"
+                  selected={selectedDate}
+                  onSelect={(date) => date && setSelectedDate(date)}
+                  month={currentMonth}
+                  onMonthChange={setCurrentMonth}
+                  className="p-0 pointer-events-auto"
+                  classNames={{
+                    months: "flex flex-col",
+                    month: "space-y-2",
+                    caption: "hidden",
+                    caption_label: "text-sm font-medium",
+                    nav: "hidden",
+                    table: "w-full border-collapse",
+                    head_row: "flex",
+                    head_cell: "text-muted-foreground rounded-md w-8 font-normal text-[0.7rem] flex-1 text-center",
+                    row: "flex w-full",
+                    cell: "flex-1 text-center text-sm relative p-0",
+                    day: "h-8 w-8 p-0 font-normal mx-auto rounded-full hover:bg-accent flex items-center justify-center",
+                    day_selected: "bg-primary text-primary-foreground hover:bg-primary",
+                    day_today: "border border-primary",
+                    day_outside: "text-muted-foreground opacity-50",
+                  }}
+                />
+              </CardContent>
+            </Card>
+
+            {/* Selected Date Display - Like reference image */}
+            <div className="flex items-start gap-4 px-1">
+              <div className="flex flex-col items-center">
+                <span className="text-xs font-medium text-primary uppercase">
+                  {format(selectedDate, "EEE")}
+                </span>
+                <div className={`text-2xl font-bold w-10 h-10 rounded-full flex items-center justify-center ${
+                  isSameDay(selectedDate, new Date()) ? "bg-primary text-primary-foreground" : ""
+                }`}>
+                  {format(selectedDate, "d")}
+                </div>
+              </div>
+              <div className="flex-1 pt-1">
+                {rooms.map((room) => {
+                  const roomDayLessons = getLessonsForRoomOnDay(room.id, selectedDate);
+                  if (roomDayLessons.length === 0) return null;
+                  
+                  return (
+                    <div key={room.id} className="mb-3">
+                      <div 
+                        className="text-xs text-muted-foreground mb-1 cursor-pointer hover:text-primary"
+                        onClick={() => navigate(`/rooms/${room.id}`)}
+                      >
+                        {room.name}
+                      </div>
+                      {roomDayLessons.map((lesson) => {
+                        const lessonLabel = lesson.lesson?.name || lesson.title || "Lesson";
+                        return (
+                          <div
+                            key={lesson.id}
+                            className={`rounded-md px-3 py-2 mb-2 cursor-pointer ${
+                              lesson.lesson_id 
+                                ? getLessonColorClasses(lesson.lesson_id)
+                                : "bg-primary/10 text-primary"
+                            }`}
+                            onClick={() => navigate(`/rooms/${lesson.room_id}`)}
+                          >
+                            <div className="font-medium text-sm">{lessonLabel}</div>
+                            <div className="text-xs opacity-80">
+                              {lesson.start_time.slice(0, 5)} - {lesson.end_time.slice(0, 5)}
+                              {lesson.staff && ` • ${lesson.staff.name}`}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+                {rooms.every(room => getLessonsForRoomOnDay(room.id, selectedDate).length === 0) && (
+                  <p className="text-sm text-muted-foreground">No lessons scheduled for this day.</p>
+                )}
+              </div>
+            </div>
+          </div>
         ) : (
+          /* Desktop Layout */
           <div className="flex gap-6">
             {/* Left Sidebar - Mini Calendar */}
             <div className="w-[280px] flex-shrink-0 space-y-4">
@@ -492,6 +636,17 @@ export default function Rooms() {
               </CardContent>
             </Card>
           </div>
+        )}
+
+        {/* Mobile FAB - Floating Add Room Button */}
+        {isMobile && (
+          <Button
+            onClick={() => setDialogOpen(true)}
+            className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg z-50"
+            size="icon"
+          >
+            <Plus className="h-6 w-6" />
+          </Button>
         )}
 
         {/* Add Room Dialog */}
