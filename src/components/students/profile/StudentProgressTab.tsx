@@ -129,29 +129,40 @@ export function StudentProgressTab({ studentId, studentName }: StudentProgressTa
   return (
     <div className="space-y-6">
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+        <CardHeader className="flex flex-col space-y-3 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
           <CardTitle>Records</CardTitle>
-          <div className="flex items-center gap-2">
-            {periods.length >= 2 && (
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={selectAll}
-                >
-                  {selectedPeriodIds.length === periods.length ? "Deselect All" : "Select All"}
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={handleCreateReport}
-                  disabled={selectedPeriodIds.length < 2}
-                >
-                  <FileText className="h-4 w-4 mr-1" />
-                  Create Report ({selectedPeriodIds.length} selected)
-                </Button>
-              </>
-            )}
-          </div>
+          {periods.length >= 2 && (
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={selectAll}
+                className="flex-shrink-0"
+                title={selectedPeriodIds.length === periods.length ? "Deselect All" : "Select All"}
+              >
+                {selectedPeriodIds.length === periods.length ? (
+                  <>
+                    <Square className="h-4 w-4 sm:mr-1" />
+                    <span className="hidden sm:inline">Deselect All</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckSquare className="h-4 w-4 sm:mr-1" />
+                    <span className="hidden sm:inline">Select All</span>
+                  </>
+                )}
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleCreateReport}
+                disabled={selectedPeriodIds.length < 2}
+                className="flex-1 sm:flex-initial"
+              >
+                <FileText className="h-4 w-4 mr-1" />
+                <span className="truncate">Create Report ({selectedPeriodIds.length})</span>
+              </Button>
+            </div>
+          )}
         </CardHeader>
         <CardContent>
           {periods.length === 0 ? (
