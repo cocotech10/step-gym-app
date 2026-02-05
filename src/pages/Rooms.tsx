@@ -248,14 +248,16 @@ export default function Rooms() {
           </Button>
         </div>
 
-        {/* Mobile: Floating Action Button */}
-        <Button 
-          onClick={() => setDialogOpen(true)} 
-          className="lg:hidden fixed bottom-6 right-6 z-50 h-14 w-14 rounded-full shadow-lg"
-          size="icon"
-        >
-          <Plus className="h-6 w-6" />
-        </Button>
+        {/* Mobile: Floating Action Button - uses fixed positioning relative to viewport */}
+        <div className="lg:hidden fixed bottom-6 right-6 z-[100]">
+          <Button 
+            onClick={() => setDialogOpen(true)} 
+            className="h-14 w-14 rounded-full shadow-lg"
+            size="icon"
+          >
+            <Plus className="!h-8 !w-8" />
+          </Button>
+        </div>
 
         {loading ? (
           <p className="text-muted-foreground">Loading...</p>
