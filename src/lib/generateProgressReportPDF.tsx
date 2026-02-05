@@ -3,11 +3,22 @@ import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { id as idLocale } from "date-fns/locale";
 
-// Font cache
-let fontsLoaded = false;
+// Font cache - stores base64 data for reuse across PDF generations
+let fontCache: {
+  regular: string | null;
+  bold: string | null;
+  thin: string | null;
+} = {
+  regular: null,
+  bold: null,
+  thin: null,
+};
 
 async function loadFontAsBase64(url: string): Promise<string> {
   const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch font: ${url}`);
+  }
   const blob = await response.blob();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -20,27 +31,34 @@ async function loadFontAsBase64(url: string): Promise<string> {
   });
 }
 
-async function loadCustomFonts(pdf: jsPDF): Promise<void> {
-  if (fontsLoaded) return;
-  
+async function loadCustomFonts(pdf: jsPDF): Promise<boolean> {
   try {
-    const [regularFont, boldFont, thinFont] = await Promise.all([
-      loadFontAsBase64("/fonts/LTSaeada-Regular.ttf"),
-      loadFontAsBase64("/fonts/LTSaeada-Bold.ttf"),
-      loadFontAsBase64("/fonts/LTSaeada-Thin.ttf"),
-    ]);
+    // Load fonts into cache if not already loaded
+    if (!fontCache.regular || !fontCache.bold || !fontCache.thin) {
+      const [regularFont, boldFont, thinFont] = await Promise.all([
+        loadFontAsBase64("/fonts/LTSaeada-Regular.ttf"),
+        loadFontAsBase64("/fonts/LTSaeada-Bold.ttf"),
+        loadFontAsBase64("/fonts/LTSaeada-Thin.ttf"),
+      ]);
+      
+      fontCache.regular = regularFont;
+      fontCache.bold = boldFont;
+      fontCache.thin = thinFont;
+    }
     
-    pdf.addFileToVFS("LTSaeada-Regular.ttf", regularFont);
-    pdf.addFileToVFS("LTSaeada-Bold.ttf", boldFont);
-    pdf.addFileToVFS("LTSaeada-Thin.ttf", thinFont);
+    // Always add fonts to the current PDF instance
+    pdf.addFileToVFS("LTSaeada-Regular.ttf", fontCache.regular);
+    pdf.addFileToVFS("LTSaeada-Bold.ttf", fontCache.bold);
+    pdf.addFileToVFS("LTSaeada-Thin.ttf", fontCache.thin);
     
     pdf.addFont("LTSaeada-Regular.ttf", "LTSaeada", "normal");
     pdf.addFont("LTSaeada-Bold.ttf", "LTSaeada", "bold");
     pdf.addFont("LTSaeada-Thin.ttf", "LTSaeada", "thin");
     
-    fontsLoaded = true;
+    return true;
   } catch (error) {
     console.error("Failed to load custom fonts, falling back to helvetica:", error);
+    return false;
   }
 }
 
@@ -287,7 +305,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   const contentWidth = pageWidth - margin * 2;
   
   // Load custom fonts
-  await loadCustomFonts(pdf);
+  const fontsLoaded = await loadCustomFonts(pdf);
   const fontFamily = fontsLoaded ? "LTSaeada" : "helvetica";
   
   // Load star image for ratings
