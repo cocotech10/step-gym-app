@@ -14,6 +14,9 @@ let fontCache: {
   thin: null,
 };
 
+// Pre-load all resources cache
+let resourcesPreloaded = false;
+
 async function loadFontAsBase64(url: string): Promise<string> {
   const response = await fetch(url);
   if (!response.ok) {
@@ -31,35 +34,42 @@ async function loadFontAsBase64(url: string): Promise<string> {
   });
 }
 
-async function loadCustomFonts(pdf: jsPDF): Promise<boolean> {
+async function loadFontsToCache(): Promise<boolean> {
+  if (fontCache.regular && fontCache.bold && fontCache.thin) {
+    return true;
+  }
+  
   try {
-    // Load fonts into cache if not already loaded
-    if (!fontCache.regular || !fontCache.bold || !fontCache.thin) {
-      const [regularFont, boldFont, thinFont] = await Promise.all([
-        loadFontAsBase64("/fonts/LTSaeada-Regular.ttf"),
-        loadFontAsBase64("/fonts/LTSaeada-Bold.ttf"),
-        loadFontAsBase64("/fonts/LTSaeada-Thin.ttf"),
-      ]);
-      
-      fontCache.regular = regularFont;
-      fontCache.bold = boldFont;
-      fontCache.thin = thinFont;
-    }
+    const [regularFont, boldFont, thinFont] = await Promise.all([
+      loadFontAsBase64("/fonts/LTSaeada-Regular.ttf"),
+      loadFontAsBase64("/fonts/LTSaeada-Bold.ttf"),
+      loadFontAsBase64("/fonts/LTSaeada-Thin.ttf"),
+    ]);
     
-    // Always add fonts to the current PDF instance
-    pdf.addFileToVFS("LTSaeada-Regular.ttf", fontCache.regular);
-    pdf.addFileToVFS("LTSaeada-Bold.ttf", fontCache.bold);
-    pdf.addFileToVFS("LTSaeada-Thin.ttf", fontCache.thin);
-    
-    pdf.addFont("LTSaeada-Regular.ttf", "LTSaeada", "normal");
-    pdf.addFont("LTSaeada-Bold.ttf", "LTSaeada", "bold");
-    pdf.addFont("LTSaeada-Thin.ttf", "LTSaeada", "thin");
-    
+    fontCache.regular = regularFont;
+    fontCache.bold = boldFont;
+    fontCache.thin = thinFont;
     return true;
   } catch (error) {
     console.error("Failed to load custom fonts, falling back to helvetica:", error);
     return false;
   }
+}
+
+function applyFontsToPdf(pdf: jsPDF): boolean {
+  if (!fontCache.regular || !fontCache.bold || !fontCache.thin) {
+    return false;
+  }
+  
+  pdf.addFileToVFS("LTSaeada-Regular.ttf", fontCache.regular);
+  pdf.addFileToVFS("LTSaeada-Bold.ttf", fontCache.bold);
+  pdf.addFileToVFS("LTSaeada-Thin.ttf", fontCache.thin);
+  
+  pdf.addFont("LTSaeada-Regular.ttf", "LTSaeada", "normal");
+  pdf.addFont("LTSaeada-Bold.ttf", "LTSaeada", "bold");
+  pdf.addFont("LTSaeada-Thin.ttf", "LTSaeada", "thin");
+  
+  return true;
 }
 
 interface Student {
@@ -170,11 +180,16 @@ async function loadStarImage(): Promise<string> {
   });
 }
 
-const loadBgImage = (src: string): Promise<string> => {
+const loadBgImage = (src: string, timeout = 5000): Promise<string> => {
   return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`Timeout loading image: ${src}`));
+    }, timeout);
+    
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => {
+      clearTimeout(timer);
       const canvas = document.createElement("canvas");
       canvas.width = img.width;
       canvas.height = img.height;
@@ -186,7 +201,10 @@ const loadBgImage = (src: string): Promise<string> => {
         reject(new Error("Could not get canvas context"));
       }
     };
-    img.onerror = reject;
+    img.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error(`Failed to load image: ${src}`));
+    };
     img.src = src;
   });
 };
@@ -275,6 +293,58 @@ async function loadPreteenBackgrounds(): Promise<{ page1: string; page2: string 
   }
 }
 
+// Pre-load all static resources (fonts, star image, all backgrounds)
+async function preloadAllResources(): Promise<void> {
+  if (resourcesPreloaded) return;
+  
+  try {
+    // Load all resources in parallel
+    await Promise.all([
+      loadFontsToCache(),
+      loadStarImage(),
+      // Pre-load all background images
+      loadBabyBackgrounds().catch(() => null),
+      loadToddlerBackgrounds().catch(() => null),
+      loadKidsBackgrounds().catch(() => null),
+      loadPreteenBackgrounds().catch(() => null),
+    ]);
+    
+    resourcesPreloaded = true;
+  } catch (error) {
+    console.error("Failed to preload some resources:", error);
+  }
+}
+
+// Fast image loader with timeout
+async function loadImage(url: string, timeout = 3000): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error("Image load timeout"));
+    }, timeout);
+    
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      clearTimeout(timer);
+      const canvas = document.createElement("canvas");
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.drawImage(img, 0, 0);
+        resolve(canvas.toDataURL("image/jpeg", 0.8)); // Use JPEG with compression for photos
+      } else {
+        reject(new Error("Could not get canvas context"));
+      }
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error("Image load failed"));
+    };
+    img.src = url;
+  });
+}
+
 function drawStarRating(pdf: jsPDF, rating: number, x: number, y: number, starBase64: string): void {
   if (rating === 0) {
     pdf.setFontSize(10);
@@ -297,6 +367,9 @@ function getFieldValue(data: ProgressSkillData | null, fieldName: string): numbe
 }
 
 export async function generateProgressReportPDF(data: ReportData): Promise<string | null> {
+  // Pre-load all resources in parallel on first call
+  await preloadAllResources();
+  
   const pdf = new jsPDF("p", "mm", "a4");
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
@@ -304,14 +377,14 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   const topMargin = 55; // Extra top margin to push content lower
   const contentWidth = pageWidth - margin * 2;
   
-  // Load custom fonts
-  const fontsLoaded = await loadCustomFonts(pdf);
+  // Apply fonts to PDF (already cached from preload)
+  const fontsLoaded = applyFontsToPdf(pdf);
   const fontFamily = fontsLoaded ? "LTSaeada" : "helvetica";
   
-  // Load star image for ratings
-  const starBase64 = await loadStarImage();
+  // Get star image from cache
+  const starBase64 = starImageBase64 || await loadStarImage();
   
-  // Check if student is in a BABY, TODDLER, KIDS, or PRETEEN category room
+  // Get background from cache (already preloaded)
   const isBabyCategory = data.student.room?.name?.startsWith("BABY ") || false;
   const isToddlerCategory = data.student.room?.name?.startsWith("TODDLER ") || false;
   const isKidsCategory = data.student.room?.name?.startsWith("KIDS ") || false;
@@ -319,13 +392,21 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   let categoryBackgrounds: { page1: string; page2: string } | null = null;
   
   if (isBabyCategory) {
-    categoryBackgrounds = await loadBabyBackgrounds();
+    categoryBackgrounds = babyBgPage1Base64 && babyBgPage2Base64 
+      ? { page1: babyBgPage1Base64, page2: babyBgPage2Base64 }
+      : null;
   } else if (isToddlerCategory) {
-    categoryBackgrounds = await loadToddlerBackgrounds();
+    categoryBackgrounds = toddlerBgPage1Base64 && toddlerBgPage2Base64
+      ? { page1: toddlerBgPage1Base64, page2: toddlerBgPage2Base64 }
+      : null;
   } else if (isKidsCategory) {
-    categoryBackgrounds = await loadKidsBackgrounds();
+    categoryBackgrounds = kidsBgPage1Base64 && kidsBgPage2Base64
+      ? { page1: kidsBgPage1Base64, page2: kidsBgPage2Base64 }
+      : null;
   } else if (isPreteenCategory) {
-    categoryBackgrounds = await loadPreteenBackgrounds();
+    categoryBackgrounds = preteenBgPage1Base64 && preteenBgPage2Base64
+      ? { page1: preteenBgPage1Base64, page2: preteenBgPage2Base64 }
+      : null;
   }
   
   // Helper function to add background to current page
@@ -364,8 +445,8 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   
   if (data.student.photo_url) {
     try {
-      const img = await loadImage(data.student.photo_url);
-      pdf.addImage(img, "JPEG", photoX, y, photoSize, photoSize);
+      const imgBase64 = await loadImage(data.student.photo_url);
+      pdf.addImage(imgBase64, "JPEG", photoX, y, photoSize, photoSize);
     } catch {
       // Draw placeholder
       pdf.setDrawColor(200);
@@ -738,14 +819,4 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   pdf.save(fileName);
 
   return pdfUrl;
-}
-
-function loadImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => resolve(img);
-    img.onerror = reject;
-    img.src = url;
-  });
 }
