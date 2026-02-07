@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Plus, Pencil, Trash2, Scale, TrendingUp, TrendingDown, ChevronDown, Ruler, Activity } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -50,6 +50,22 @@ export function BodyMeasurementSection({ studentId, dateOfBirth, gender }: BodyM
     height_sitting_cm: "",
     arm_length_cm: ""
   });
+
+  // Use refs to prevent stale closures in callbacks
+  const dateOfBirthRef = useRef(dateOfBirth);
+  const genderRef = useRef(gender);
+
+  // Keep refs in sync with props
+  useEffect(() => {
+    dateOfBirthRef.current = dateOfBirth;
+  }, [dateOfBirth]);
+
+  useEffect(() => {
+    genderRef.current = gender;
+  }, [gender]);
+
+  // Force recalculation key when dateOfBirth or gender changes
+  const recalcKey = `${dateOfBirth}-${gender}`;
 
   const fetchMeasurements = async () => {
     const { data, error } = await supabase
@@ -151,20 +167,56 @@ export function BodyMeasurementSection({ studentId, dateOfBirth, gender }: BodyM
     }
   };
 
-  // Calculate BMI preview for form
-  const getPreviewBMI = () => {
+  // Calculate BMI preview for form - uses refs for current values
+  const getPreviewBMI = useCallback(() => {
     const height = formData.height_cm ? parseFloat(formData.height_cm) : null;
     const weight = formData.weight_kg ? parseFloat(formData.weight_kg) : null;
+    const currentDOB = dateOfBirthRef.current;
+    const currentGender = genderRef.current;
     
-    if (dateOfBirth && gender) {
-      const result = calculateBMIPercentile(height, weight, dateOfBirth, formData.measurement_date, gender);
+    if (currentDOB && currentGender) {
+      const result = calculateBMIPercentile(height, weight, currentDOB, formData.measurement_date, currentGender);
       if (result) return result;
       // Fallback to basic BMI if percentile calculation fails (age out of 2-19 range)
     }
     
     const bmi = calculateBMI(height, weight);
     return bmi ? { bmi, percentile: null, category: null } : null;
-  };
+  }, [formData.height_cm, formData.weight_kg, formData.measurement_date, recalcKey]);
+
+  // Use refs for current values to prevent stale closures
+  const getLatestBMIData = useCallback((): BMIPercentileResult | { bmi: number; percentile: null; category: null } | null => {
+    const sorted = [...measurements].sort((a, b) => 
+      new Date(a.measurement_date).getTime() - new Date(b.measurement_date).getTime()
+    );
+    const latest = sorted[sorted.length - 1];
+    if (!latest) return null;
+    
+    const currentDOB = dateOfBirthRef.current;
+    const currentGender = genderRef.current;
+    
+    if (currentDOB && currentGender) {
+      const result = calculateBMIPercentile(latest.height_cm, latest.weight_kg, currentDOB, latest.measurement_date, currentGender);
+      if (result) return result;
+      // Fallback to basic BMI if percentile calculation fails (age out of 2-19 range)
+    }
+    const bmi = calculateBMI(latest.height_cm, latest.weight_kg);
+    return bmi ? { bmi, percentile: null, category: null } : null;
+  }, [measurements, recalcKey]);
+
+  // Get BMI data for a measurement - uses refs for current values
+  const getMeasurementBMI = useCallback((m: BodyMeasurement): BMIPercentileResult | { bmi: number; percentile: null; category: null } | null => {
+    const currentDOB = dateOfBirthRef.current;
+    const currentGender = genderRef.current;
+    
+    if (currentDOB && currentGender) {
+      const result = calculateBMIPercentile(m.height_cm, m.weight_kg, currentDOB, m.measurement_date, currentGender);
+      if (result) return result;
+      // Fallback to basic BMI if percentile calculation fails (age out of 2-19 range)
+    }
+    const bmi = calculateBMI(m.height_cm, m.weight_kg);
+    return bmi ? { bmi, percentile: null, category: null } : null;
+  }, [recalcKey]);
 
   const previewBMI = getPreviewBMI();
 
@@ -187,22 +239,6 @@ export function BodyMeasurementSection({ studentId, dateOfBirth, gender }: BodyM
     const latest = sorted[sorted.length - 1]?.[key];
     if (!first || !latest || first === 0) return null;
     return ((latest - first) / first) * 100;
-  };
-
-  const getLatestBMIData = (): BMIPercentileResult | { bmi: number; percentile: null; category: null } | null => {
-    const sorted = [...measurements].sort((a, b) => 
-      new Date(a.measurement_date).getTime() - new Date(b.measurement_date).getTime()
-    );
-    const latest = sorted[sorted.length - 1];
-    if (!latest) return null;
-    
-    if (dateOfBirth && gender) {
-      const result = calculateBMIPercentile(latest.height_cm, latest.weight_kg, dateOfBirth, latest.measurement_date, gender);
-      if (result) return result;
-      // Fallback to basic BMI if percentile calculation fails (age out of 2-19 range)
-    }
-    const bmi = calculateBMI(latest.height_cm, latest.weight_kg);
-    return bmi ? { bmi, percentile: null, category: null } : null;
   };
 
   const heightProgress = calculateProgress('height_cm');
@@ -245,17 +281,6 @@ export function BodyMeasurementSection({ studentId, dateOfBirth, gender }: BodyM
         </Badge>
       </div>
     );
-  };
-
-  // Get BMI data for a measurement
-  const getMeasurementBMI = (m: BodyMeasurement): BMIPercentileResult | { bmi: number; percentile: null; category: null } | null => {
-    if (dateOfBirth && gender) {
-      const result = calculateBMIPercentile(m.height_cm, m.weight_kg, dateOfBirth, m.measurement_date, gender);
-      if (result) return result;
-      // Fallback to basic BMI if percentile calculation fails (age out of 2-19 range)
-    }
-    const bmi = calculateBMI(m.height_cm, m.weight_kg);
-    return bmi ? { bmi, percentile: null, category: null } : null;
   };
 
   return (
