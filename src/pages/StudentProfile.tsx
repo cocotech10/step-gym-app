@@ -94,7 +94,11 @@ export default function StudentProfile() {
           </TabsContent>
 
           <TabsContent value="body-measurement">
-            <BodyMeasurementSection studentId={student.id} />
+            <BodyMeasurementSection 
+              studentId={student.id} 
+              dateOfBirth={student.date_of_birth}
+              gender={student.gender}
+            />
           </TabsContent>
 
           <TabsContent value="attendance">

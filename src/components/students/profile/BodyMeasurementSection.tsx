@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, Pencil, Trash2, Scale, TrendingUp, TrendingDown, ChevronDown } from "lucide-react";
+import { Plus, Pencil, Trash2, Scale, TrendingUp, TrendingDown, ChevronDown, Ruler, Activity } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -7,10 +7,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Separator } from "@/components/ui/separator";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import { 
+  calculateBMIPercentile, 
+  calculateBMI, 
+  getAdultBMICategory,
+  getBMICategoryStyle,
+  type BMIPercentileResult 
+} from "@/lib/bmiPercentile";
 
 interface BodyMeasurement {
   id: string;
@@ -26,26 +34,11 @@ interface BodyMeasurement {
 
 interface BodyMeasurementSectionProps {
   studentId: string;
+  dateOfBirth?: string | null;
+  gender?: string | null;
 }
 
-const calculateBMI = (heightCm: number | null, weightKg: number | null): number | null => {
-  if (!heightCm || !weightKg || heightCm <= 0) return null;
-  const heightM = heightCm / 100;
-  return weightKg / (heightM * heightM);
-};
-
-const getBMICategory = (bmi: number | null): {
-  label: string;
-  variant: "default" | "secondary" | "destructive" | "outline";
-} => {
-  if (bmi === null) return { label: "-", variant: "outline" };
-  if (bmi < 18.5) return { label: "Underweight", variant: "secondary" };
-  if (bmi < 25) return { label: "Normal weight", variant: "default" };
-  if (bmi < 30) return { label: "Overweight", variant: "destructive" };
-  return { label: "Obese", variant: "destructive" };
-};
-
-export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProps) {
+export function BodyMeasurementSection({ studentId, dateOfBirth, gender }: BodyMeasurementSectionProps) {
   const [measurements, setMeasurements] = useState<BodyMeasurement[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -158,11 +151,20 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
     }
   };
 
-  const previewBMI = calculateBMI(
-    formData.height_cm ? parseFloat(formData.height_cm) : null,
-    formData.weight_kg ? parseFloat(formData.weight_kg) : null
-  );
-  const previewBMICategory = getBMICategory(previewBMI);
+  // Calculate BMI preview for form
+  const getPreviewBMI = () => {
+    const height = formData.height_cm ? parseFloat(formData.height_cm) : null;
+    const weight = formData.weight_kg ? parseFloat(formData.weight_kg) : null;
+    
+    if (dateOfBirth && gender) {
+      return calculateBMIPercentile(height, weight, dateOfBirth, formData.measurement_date, gender);
+    }
+    
+    const bmi = calculateBMI(height, weight);
+    return bmi ? { bmi, percentile: null, category: null } : null;
+  };
+
+  const previewBMI = getPreviewBMI();
 
   if (loading) {
     return (
@@ -185,17 +187,22 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
     return ((latest - first) / first) * 100;
   };
 
-  const getLatestBMICategory = () => {
+  const getLatestBMIData = (): BMIPercentileResult | null => {
     const sorted = [...measurements].sort((a, b) => 
       new Date(a.measurement_date).getTime() - new Date(b.measurement_date).getTime()
     );
-    const latestBMI = calculateBMI(sorted[sorted.length - 1]?.height_cm, sorted[sorted.length - 1]?.weight_kg);
-    return getBMICategory(latestBMI);
+    const latest = sorted[sorted.length - 1];
+    if (!latest) return null;
+    
+    if (dateOfBirth && gender) {
+      return calculateBMIPercentile(latest.height_cm, latest.weight_kg, dateOfBirth, latest.measurement_date, gender);
+    }
+    return null;
   };
 
   const heightProgress = calculateProgress('height_cm');
   const weightProgress = calculateProgress('weight_kg');
-  const latestBMICategory = getLatestBMICategory();
+  const latestBMIData = getLatestBMIData();
 
   const ProgressBadge = ({ value }: { value: number | null }) => {
     if (value === null) return null;
@@ -212,15 +219,25 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
     );
   };
 
-  const BMICategoryBadge = ({ category }: { category: { label: string; variant: "default" | "secondary" | "destructive" | "outline" } }) => {
-    if (category.label === "-") return null;
+  const BMICategoryBadge = ({ data }: { data: BMIPercentileResult | null }) => {
+    if (!data) return null;
+    const style = getBMICategoryStyle(data.category);
     return (
       <div className="flex items-center justify-center gap-2 mt-2">
-        <Badge variant={category.variant} className="text-xs">
-          {category.label}
+        <Badge variant={style.variant} className={`text-xs ${style.className || ''}`}>
+          {data.category}
         </Badge>
       </div>
     );
+  };
+
+  // Get BMI data for a measurement
+  const getMeasurementBMI = (m: BodyMeasurement): BMIPercentileResult | { bmi: number; percentile: null; category: null } | null => {
+    if (dateOfBirth && gender) {
+      return calculateBMIPercentile(m.height_cm, m.weight_kg, dateOfBirth, m.measurement_date, gender);
+    }
+    const bmi = calculateBMI(m.height_cm, m.weight_kg);
+    return bmi ? { bmi, percentile: null, category: null } : null;
   };
 
   return (
@@ -320,7 +337,7 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
-                <BMICategoryBadge category={latestBMICategory} />
+                <BMICategoryBadge data={latestBMIData} />
               </div>
             </div>
           </CardContent>
@@ -409,11 +426,27 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
                 <div className="rounded-lg bg-muted p-4 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium">BMI</span>
-                    <span className="font-semibold">{previewBMI ? previewBMI.toFixed(1) : "-"}</span>
+                    <span className="font-semibold">{previewBMI ? previewBMI.bmi.toFixed(1) : "-"}</span>
                   </div>
+                  {previewBMI && previewBMI.percentile !== null && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium">BMI Percentile</span>
+                      <span className="font-semibold">{previewBMI.percentile.toFixed(1)}%</span>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium">BMI Category</span>
-                    <Badge variant={previewBMICategory.variant}>{previewBMICategory.label}</Badge>
+                    {previewBMI && previewBMI.category ? (
+                      <Badge variant={getBMICategoryStyle(previewBMI.category).variant} className={getBMICategoryStyle(previewBMI.category).className}>
+                        {previewBMI.category}
+                      </Badge>
+                    ) : previewBMI ? (
+                      <Badge variant={getAdultBMICategory(previewBMI.bmi).variant}>
+                        {getAdultBMICategory(previewBMI.bmi).label}
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline">-</Badge>
+                    )}
                   </div>
                 </div>
 
@@ -436,8 +469,9 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
           ) : (
             <div className="space-y-2">
               {measurements.map((m) => {
-                const bmi = calculateBMI(m.height_cm, m.weight_kg);
-                const bmiCategory = getBMICategory(bmi);
+                const bmiData = getMeasurementBMI(m);
+                const hasBMIPercentile = bmiData && 'percentile' in bmiData && bmiData.percentile !== null;
+                
                 return (
                   <Collapsible key={m.id} className="border rounded-lg bg-card">
                     <div className="flex items-center justify-between p-3">
@@ -459,44 +493,89 @@ export function BodyMeasurementSection({ studentId }: BodyMeasurementSectionProp
                       </div>
                     </div>
                     <CollapsibleContent>
-                      <div className="px-3 pb-3 pt-1">
-                        <div className="grid grid-cols-2 gap-x-4 md:gap-x-8 gap-y-3 md:gap-y-4">
-                          <div className="space-y-1">
-                            <p className="text-xs md:text-sm font-medium text-muted-foreground">Height (cm)</p>
-                            <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
-                              <span className="text-xs md:text-sm">{m.height_cm ?? "-"}</span>
+                      <div className="px-3 pb-3 pt-1 space-y-4">
+                        {/* Section 1: Measurements */}
+                        <div>
+                          <div className="flex items-center gap-2 mb-3">
+                            <Ruler className="h-4 w-4 text-primary" />
+                            <h4 className="text-sm font-semibold text-primary">Measurements</h4>
+                          </div>
+                          <div className="grid grid-cols-2 gap-x-4 md:gap-x-8 gap-y-3">
+                            <div className="space-y-1">
+                              <p className="text-xs md:text-sm font-medium text-muted-foreground">Height (cm)</p>
+                              <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                                <span className="text-xs md:text-sm">{m.height_cm ?? "-"}</span>
+                              </div>
+                            </div>
+                            <div className="space-y-1">
+                              <p className="text-xs md:text-sm font-medium text-muted-foreground">Weight (kg)</p>
+                              <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                                <span className="text-xs md:text-sm">{m.weight_kg ?? "-"}</span>
+                              </div>
+                            </div>
+                            <div className="space-y-1">
+                              <p className="text-xs md:text-sm font-medium text-muted-foreground">Height Sitting (cm)</p>
+                              <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                                <span className="text-xs md:text-sm">{m.height_sitting_cm ?? "-"}</span>
+                              </div>
+                            </div>
+                            <div className="space-y-1">
+                              <p className="text-xs md:text-sm font-medium text-muted-foreground">Arm Length (cm)</p>
+                              <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                                <span className="text-xs md:text-sm">{m.arm_length_cm ?? "-"}</span>
+                              </div>
                             </div>
                           </div>
-                          <div className="space-y-1">
-                            <p className="text-xs md:text-sm font-medium text-muted-foreground">Weight (kg)</p>
-                            <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
-                              <span className="text-xs md:text-sm">{m.weight_kg ?? "-"}</span>
+                        </div>
+
+                        <Separator />
+
+                        {/* Section 2: BMI */}
+                        <div>
+                          <div className="flex items-center gap-2 mb-3">
+                            <Activity className="h-4 w-4 text-primary" />
+                            <h4 className="text-sm font-semibold text-primary">BMI (Body Mass Index)</h4>
+                          </div>
+                          <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4 md:gap-x-8 gap-y-3">
+                            <div className="space-y-1">
+                              <p className="text-xs md:text-sm font-medium text-muted-foreground">BMI</p>
+                              <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                                <span className="text-xs md:text-sm">{bmiData ? bmiData.bmi.toFixed(1) : "-"}</span>
+                              </div>
+                            </div>
+                            <div className="space-y-1">
+                              <p className="text-xs md:text-sm font-medium text-muted-foreground">BMI Percentile</p>
+                              <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                                <span className="text-xs md:text-sm">
+                                  {hasBMIPercentile ? `${(bmiData as BMIPercentileResult).percentile.toFixed(1)}%` : "-"}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="space-y-1 col-span-2 md:col-span-1">
+                              <p className="text-xs md:text-sm font-medium text-muted-foreground">BMI Category</p>
+                              <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
+                                {hasBMIPercentile ? (
+                                  <Badge 
+                                    variant={getBMICategoryStyle((bmiData as BMIPercentileResult).category).variant} 
+                                    className={`text-xs ${getBMICategoryStyle((bmiData as BMIPercentileResult).category).className || ''}`}
+                                  >
+                                    {(bmiData as BMIPercentileResult).category}
+                                  </Badge>
+                                ) : bmiData ? (
+                                  <Badge variant={getAdultBMICategory(bmiData.bmi).variant} className="text-xs">
+                                    {getAdultBMICategory(bmiData.bmi).label}
+                                  </Badge>
+                                ) : (
+                                  <span className="text-xs md:text-sm">-</span>
+                                )}
+                              </div>
                             </div>
                           </div>
-                          <div className="space-y-1">
-                            <p className="text-xs md:text-sm font-medium text-muted-foreground">Height Sitting (cm)</p>
-                            <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
-                              <span className="text-xs md:text-sm">{m.height_sitting_cm ?? "-"}</span>
-                            </div>
-                          </div>
-                          <div className="space-y-1">
-                            <p className="text-xs md:text-sm font-medium text-muted-foreground">Arm Length (cm)</p>
-                            <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
-                              <span className="text-xs md:text-sm">{m.arm_length_cm ?? "-"}</span>
-                            </div>
-                          </div>
-                          <div className="space-y-1">
-                            <p className="text-xs md:text-sm font-medium text-muted-foreground">BMI</p>
-                            <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
-                              <span className="text-xs md:text-sm">{bmi ? bmi.toFixed(1) : "-"}</span>
-                            </div>
-                          </div>
-                          <div className="space-y-1">
-                            <p className="text-xs md:text-sm font-medium text-muted-foreground">BMI Category</p>
-                            <div className="h-9 md:h-10 px-2 md:px-3 py-2 rounded-md border bg-muted/50 flex items-center">
-                              <Badge variant={bmiCategory.variant} className="text-xs">{bmiCategory.label}</Badge>
-                            </div>
-                          </div>
+                          {!dateOfBirth || !gender ? (
+                            <p className="text-xs text-muted-foreground mt-2">
+                              Note: Add date of birth and gender in the profile to see WHO BMI percentile.
+                            </p>
+                          ) : null}
                         </div>
                       </div>
                     </CollapsibleContent>
