@@ -2,6 +2,7 @@ import jsPDF from "jspdf";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { id as idLocale } from "date-fns/locale";
+import { calculateBMIPercentile, getBMICategoryFromPercentile } from "@/lib/bmiPercentile";
 
 // Font cache - stores base64 data for reuse across PDF generations
 let fontCache: {
@@ -78,6 +79,7 @@ interface Student {
   preferred_name: string | null;
   photo_url: string | null;
   date_of_birth: string | null;
+  gender: string | null;
   room?: {
     id: string;
     name: string;
@@ -568,17 +570,31 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
       return weight / (heightM * heightM);
     };
     
-    const getBMICategory = (bmi: number | null): string => {
-      if (bmi === null) return "N/A";
-      if (bmi < 18.5) return "Underweight";
-      if (bmi < 25) return "Normal weight";
-      if (bmi < 30) return "Overweight";
-      return "Obese";
-    };
-    
     const firstBMI = calculateBMI(first.height_cm, first.weight_kg);
     const latestBMI = calculateBMI(latest.height_cm, latest.weight_kg);
-    const latestBMICategory = getBMICategory(latestBMI);
+    
+    // Calculate BMI percentile for latest measurement
+    const latestBMIPercentileData = calculateBMIPercentile(
+      latest.height_cm,
+      latest.weight_kg,
+      data.student.date_of_birth,
+      latest.measurement_date,
+      data.student.gender
+    );
+    
+    // Format BMI result: "0.7th (Underweight)" or just category if no percentile
+    const formatBMIResult = (): string => {
+      if (latestBMIPercentileData && latestBMIPercentileData.percentile !== null) {
+        const percentileStr = latestBMIPercentileData.percentile.toFixed(1).replace('.', ',');
+        return `${percentileStr}th (${latestBMIPercentileData.category})`;
+      }
+      // Fallback to adult BMI category if no percentile available
+      if (latestBMI === null) return "N/A";
+      if (latestBMI < 18.5) return "Underweight";
+      if (latestBMI < 25) return "Normal weight";
+      if (latestBMI < 30) return "Overweight";
+      return "Obese";
+    };
     
     const growthData = [
       { 
@@ -599,7 +615,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
         metric: "BMI", 
         first: firstBMI ? firstBMI.toFixed(1) : "N/A",
         latest: latestBMI ? latestBMI.toFixed(1) : "N/A",
-        progress: latestBMICategory,
+        progress: formatBMIResult(),
         isBMI: true
       },
     ];
@@ -636,9 +652,9 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
       
       // Color the progress based on positive/negative or BMI category
       if (row.isBMI) {
-        if (row.progress === "Normal weight") {
+        if (row.progress.includes("Healthy Weight") || row.progress === "Normal weight") {
           pdf.setTextColor(34, 139, 34);
-        } else if (row.progress === "Underweight") {
+        } else if (row.progress.includes("Underweight") || row.progress === "Underweight") {
           pdf.setTextColor(100, 100, 100);
         } else {
           pdf.setTextColor(220, 53, 69);

@@ -37,6 +37,7 @@ interface Student {
   preferred_name: string | null;
   photo_url: string | null;
   date_of_birth: string | null;
+  gender: string | null;
   room?: {
     id: string;
     name: string;
@@ -128,7 +129,7 @@ export default function CreateProgressReport() {
       // Fetch student data with room info
       const { data: studentData } = await supabase
         .from("students")
-        .select("id, student_name, preferred_name, photo_url, date_of_birth, room:rooms(id, name)")
+        .select("id, student_name, preferred_name, photo_url, date_of_birth, gender, room:rooms(id, name)")
         .eq("id", studentId)
         .single();
       
