@@ -576,7 +576,7 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
     pdf.setFontSize(14);
     pdf.setFont(fontFamily, "bold");
     pdf.text("Growth Development", tableLeft, y);
-    y += 8;
+    y += 5;
     
     // Table header
     pdf.setFontSize(10);
