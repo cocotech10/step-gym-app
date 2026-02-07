@@ -11,7 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
-import { generateProgressReportPDF } from "@/lib/generateProgressReportPDF";
+import { generateProgressReportPDF, preloadResourcesForStudent } from "@/lib/generateProgressReportPDF";
 import { ReportPreview } from "@/components/progress/ReportPreview";
 import {
   Dialog,
@@ -133,10 +133,14 @@ export default function CreateProgressReport() {
         .single();
       
       if (studentData) {
-        setStudent({
+        const studentWithRoom = {
           ...studentData,
           room: studentData.room as { id: string; name: string } | null,
-        });
+        };
+        setStudent(studentWithRoom);
+        
+        // Start preloading PDF resources eagerly based on room category
+        preloadResourcesForStudent(studentWithRoom.room?.name);
       }
 
       // Fetch all selected periods
@@ -146,20 +150,21 @@ export default function CreateProgressReport() {
         .in("id", periodIds)
         .order("created_at", { ascending: true });
 
-      // Fetch evaluation names for each period
-      const periodsWithNames: ProgressPeriod[] = [];
-      for (const period of periodsData || []) {
+      // Fetch evaluation names for each period in parallel
+      const periodsWithNamesPromises = (periodsData || []).map(async (period) => {
         const { data: evalData } = await supabase
           .from("progress_evaluation_students")
           .select("progress_evaluations(name)")
           .eq("progress_period_id", period.id)
           .maybeSingle();
         
-        periodsWithNames.push({
+        return {
           ...period,
           evaluation_name: (evalData?.progress_evaluations as { name: string } | null)?.name || null,
-        });
-      }
+        };
+      });
+      
+      const periodsWithNames = await Promise.all(periodsWithNamesPromises);
       setPeriods(periodsWithNames);
 
       // Fetch skill data for all periods

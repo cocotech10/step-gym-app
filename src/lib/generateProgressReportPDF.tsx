@@ -293,30 +293,61 @@ async function loadPreteenBackgrounds(): Promise<{ page1: string; page2: string 
   }
 }
 
-// Pre-load all static resources (fonts, star image, all backgrounds)
-async function preloadAllResources(): Promise<void> {
-  if (resourcesPreloaded) return;
-  
+type RoomCategory = "baby" | "toddler" | "kids" | "preteen" | null;
+
+// Determine room category from room name
+function getRoomCategory(roomName: string | null | undefined): RoomCategory {
+  if (!roomName) return null;
+  const upper = roomName.toUpperCase();
+  if (upper.startsWith("BABY ")) return "baby";
+  if (upper.startsWith("TODDLER ")) return "toddler";
+  if (upper.startsWith("KIDS ")) return "kids";
+  if (upper.startsWith("PRETEEN ")) return "preteen";
+  return null;
+}
+
+// Pre-load static resources (fonts, star image, and specific background based on category)
+async function preloadAllResources(category?: RoomCategory): Promise<void> {
   try {
-    // Load all resources in parallel
-    await Promise.all([
+    const baseLoads: Promise<unknown>[] = [
       loadFontsToCache(),
       loadStarImage(),
-      // Pre-load all background images
-      loadBabyBackgrounds().catch(() => null),
-      loadToddlerBackgrounds().catch(() => null),
-      loadKidsBackgrounds().catch(() => null),
-      loadPreteenBackgrounds().catch(() => null),
-    ]);
+    ];
     
+    // Only load the specific background images needed
+    if (category === "baby") {
+      baseLoads.push(loadBabyBackgrounds().catch(() => null));
+    } else if (category === "toddler") {
+      baseLoads.push(loadToddlerBackgrounds().catch(() => null));
+    } else if (category === "kids") {
+      baseLoads.push(loadKidsBackgrounds().catch(() => null));
+    } else if (category === "preteen") {
+      baseLoads.push(loadPreteenBackgrounds().catch(() => null));
+    }
+    
+    await Promise.all(baseLoads);
     resourcesPreloaded = true;
   } catch (error) {
     console.error("Failed to preload some resources:", error);
   }
 }
 
-// Fast image loader with timeout
-async function loadImage(url: string, timeout = 3000): Promise<string> {
+// Export for eager preloading from page components
+export async function preloadResourcesForStudent(roomName: string | null | undefined): Promise<void> {
+  const category = getRoomCategory(roomName);
+  await preloadAllResources(category);
+}
+
+// Photo cache for same-session reuse
+const photoCache: Record<string, string> = {};
+
+// Fast image loader with timeout and caching
+async function loadImage(url: string, timeout = 2000): Promise<string> {
+  // Check cache first
+  if (photoCache[url]) {
+    return photoCache[url];
+  }
+  
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       reject(new Error("Image load timeout"));
@@ -332,7 +363,9 @@ async function loadImage(url: string, timeout = 3000): Promise<string> {
       const ctx = canvas.getContext("2d");
       if (ctx) {
         ctx.drawImage(img, 0, 0);
-        resolve(canvas.toDataURL("image/jpeg", 0.8)); // Use JPEG with compression for photos
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+        photoCache[url] = dataUrl; // Cache for reuse
+        resolve(dataUrl);
       } else {
         reject(new Error("Could not get canvas context"));
       }
@@ -367,8 +400,9 @@ function getFieldValue(data: ProgressSkillData | null, fieldName: string): numbe
 }
 
 export async function generateProgressReportPDF(data: ReportData): Promise<string | null> {
-  // Pre-load all resources in parallel on first call
-  await preloadAllResources();
+  // Pre-load resources for this specific student's room category
+  const category = getRoomCategory(data.student.room?.name);
+  await preloadAllResources(category);
   
   const pdf = new jsPDF("p", "mm", "a4");
   const pageWidth = pdf.internal.pageSize.getWidth();
@@ -791,32 +825,29 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   const fileName = `Progress_Report_${data.student.student_name.replace(/\s+/g, "_")}_${format(new Date(firstPeriod.period_start_date), "yyyy-MM-dd")}_${timestamp}.pdf`;
   const storagePath = `${data.student.id}/${fileName}`;
 
-  // Convert PDF to blob and upload to Supabase storage
+  // Download locally first (non-blocking user experience)
+  pdf.save(fileName);
+  
+  // Convert PDF to blob for upload
   const pdfBlob = pdf.output("blob");
   
-  const { error: uploadError } = await supabase.storage
+  // Upload to Supabase storage in the background (fire-and-forget)
+  supabase.storage
     .from("progress-reports")
     .upload(storagePath, pdfBlob, {
       contentType: "application/pdf",
       upsert: true,
+    })
+    .then(({ error: uploadError }) => {
+      if (uploadError) {
+        console.error("Background PDF upload failed:", uploadError);
+      }
     });
 
-  if (uploadError) {
-    console.error("Error uploading PDF to storage:", uploadError);
-    // Still download locally even if upload fails
-    pdf.save(fileName);
-    return null;
-  }
-
-  // Get public URL
+  // Return the public URL immediately (file will be there shortly)
   const { data: urlData } = supabase.storage
     .from("progress-reports")
     .getPublicUrl(storagePath);
 
-  const pdfUrl = urlData.publicUrl;
-
-  // Also download locally
-  pdf.save(fileName);
-
-  return pdfUrl;
+  return urlData.publicUrl;
 }
