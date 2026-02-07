@@ -157,7 +157,9 @@ export function BodyMeasurementSection({ studentId, dateOfBirth, gender }: BodyM
     const weight = formData.weight_kg ? parseFloat(formData.weight_kg) : null;
     
     if (dateOfBirth && gender) {
-      return calculateBMIPercentile(height, weight, dateOfBirth, formData.measurement_date, gender);
+      const result = calculateBMIPercentile(height, weight, dateOfBirth, formData.measurement_date, gender);
+      if (result) return result;
+      // Fallback to basic BMI if percentile calculation fails (age out of 2-19 range)
     }
     
     const bmi = calculateBMI(height, weight);
@@ -187,7 +189,7 @@ export function BodyMeasurementSection({ studentId, dateOfBirth, gender }: BodyM
     return ((latest - first) / first) * 100;
   };
 
-  const getLatestBMIData = (): BMIPercentileResult | null => {
+  const getLatestBMIData = (): BMIPercentileResult | { bmi: number; percentile: null; category: null } | null => {
     const sorted = [...measurements].sort((a, b) => 
       new Date(a.measurement_date).getTime() - new Date(b.measurement_date).getTime()
     );
@@ -195,9 +197,12 @@ export function BodyMeasurementSection({ studentId, dateOfBirth, gender }: BodyM
     if (!latest) return null;
     
     if (dateOfBirth && gender) {
-      return calculateBMIPercentile(latest.height_cm, latest.weight_kg, dateOfBirth, latest.measurement_date, gender);
+      const result = calculateBMIPercentile(latest.height_cm, latest.weight_kg, dateOfBirth, latest.measurement_date, gender);
+      if (result) return result;
+      // Fallback to basic BMI if percentile calculation fails (age out of 2-19 range)
     }
-    return null;
+    const bmi = calculateBMI(latest.height_cm, latest.weight_kg);
+    return bmi ? { bmi, percentile: null, category: null } : null;
   };
 
   const heightProgress = calculateProgress('height_cm');
@@ -219,13 +224,24 @@ export function BodyMeasurementSection({ studentId, dateOfBirth, gender }: BodyM
     );
   };
 
-  const BMICategoryBadge = ({ data }: { data: BMIPercentileResult | null }) => {
+  const BMICategoryBadge = ({ data }: { data: BMIPercentileResult | { bmi: number; percentile: null; category: null } | null }) => {
     if (!data) return null;
-    const style = getBMICategoryStyle(data.category);
+    if (data.category) {
+      const style = getBMICategoryStyle(data.category);
+      return (
+        <div className="flex items-center justify-center gap-2 mt-2">
+          <Badge variant={style.variant} className={`text-xs ${style.className || ''}`}>
+            {data.category}
+          </Badge>
+        </div>
+      );
+    }
+    // Fallback for adult BMI when age is out of range
+    const adultCategory = getAdultBMICategory(data.bmi);
     return (
       <div className="flex items-center justify-center gap-2 mt-2">
-        <Badge variant={style.variant} className={`text-xs ${style.className || ''}`}>
-          {data.category}
+        <Badge variant={adultCategory.variant} className="text-xs">
+          {adultCategory.label}
         </Badge>
       </div>
     );
@@ -234,7 +250,9 @@ export function BodyMeasurementSection({ studentId, dateOfBirth, gender }: BodyM
   // Get BMI data for a measurement
   const getMeasurementBMI = (m: BodyMeasurement): BMIPercentileResult | { bmi: number; percentile: null; category: null } | null => {
     if (dateOfBirth && gender) {
-      return calculateBMIPercentile(m.height_cm, m.weight_kg, dateOfBirth, m.measurement_date, gender);
+      const result = calculateBMIPercentile(m.height_cm, m.weight_kg, dateOfBirth, m.measurement_date, gender);
+      if (result) return result;
+      // Fallback to basic BMI if percentile calculation fails (age out of 2-19 range)
     }
     const bmi = calculateBMI(m.height_cm, m.weight_kg);
     return bmi ? { bmi, percentile: null, category: null } : null;
