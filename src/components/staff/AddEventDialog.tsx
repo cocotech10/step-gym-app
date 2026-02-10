@@ -66,19 +66,21 @@ export function AddEventDialog({ open, onOpenChange, onAdded, timeSlots }: AddEv
     }
     setSaving(true);
     try {
-      const { error } = await (supabase as any).from("schedule_events").insert({
-        name: name.trim(),
+      // Insert one row per selected class category
+      const rows = selectedCategories.map((cat) => ({
+        event_name: name.trim(),
+        event_color: color,
         day_of_week: dayOfWeek,
         start_time: selectedSlot.start_time,
         end_time: selectedSlot.end_time,
-        class_categories: selectedCategories,
-        color,
-      });
+        class_category: cat,
+        // staff_id is null for events
+      }));
+      const { error } = await supabase.from("staff_schedules").insert(rows as any);
       if (error) throw error;
       toast({ title: "Event added" });
       onAdded();
       onOpenChange(false);
-      // Reset
       setName("");
       setSelectedCategories([]);
       setSelectedSlotId("");

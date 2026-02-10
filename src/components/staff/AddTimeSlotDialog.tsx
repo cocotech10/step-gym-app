@@ -23,11 +23,13 @@ export function AddTimeSlotDialog({ open, onOpenChange, onAdded, nextSortOrder }
     if (!startTime || !endTime) return;
     setSaving(true);
     try {
-      const { error } = await (supabase as any).from("schedule_time_slots").insert({
+      const { error } = await supabase.from("staff_schedules").insert({
         start_time: startTime,
         end_time: endTime,
         sort_order: nextSortOrder,
-      });
+        is_time_slot_marker: true,
+        // These are nullable now, no need to set staff_id, day_of_week, class_category
+      } as any);
       if (error) throw error;
       toast({ title: "Time slot added" });
       onAdded();
