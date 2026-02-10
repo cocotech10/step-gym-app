@@ -151,31 +151,16 @@ export interface StaffRoom {
 
 export interface StaffSchedule {
   id: string;
-  staff_id: string;
-  day_of_week: number;
+  staff_id: string | null;
+  day_of_week: number | null;
   start_time: string;
   end_time: string;
-  class_category: 'BABY' | 'TODDLER' | 'KIDS' | 'PRETEEN';
+  class_category: string | null;
   notes: string | null;
+  event_name: string | null;
+  event_color: string | null;
+  sort_order: number;
+  is_time_slot_marker: boolean;
   created_at: string;
   staff?: Staff;
-}
-
-export interface ScheduleTimeSlot {
-  id: string;
-  start_time: string;
-  end_time: string;
-  sort_order: number;
-  created_at: string;
-}
-
-export interface ScheduleEvent {
-  id: string;
-  name: string;
-  day_of_week: number;
-  start_time: string;
-  end_time: string;
-  class_categories: string[];
-  color: string;
-  created_at: string;
 }

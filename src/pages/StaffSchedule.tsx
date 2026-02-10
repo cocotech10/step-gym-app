@@ -56,7 +56,7 @@ interface ScheduleEvent {
   day_of_week: number;
   start_time: string;
   end_time: string;
-  class_categories: string[];
+  class_category: string;
   color: string;
 }
 
@@ -80,27 +80,50 @@ export default function StaffSchedule() {
   const { toast } = useToast();
 
   const fetchData = useCallback(async () => {
-    const [slotsRes, schedRes, eventsRes] = await Promise.all([
-      (supabase as any).from("schedule_time_slots").select("*").order("sort_order"),
-      supabase.from("staff_schedules").select("*, staff:staff_id(name)"),
-      (supabase as any).from("schedule_events").select("*"),
-    ]);
-    if (slotsRes.data) setTimeSlots(slotsRes.data as TimeSlot[]);
-    if (schedRes.data) {
-      setScheduleEntries(
-        schedRes.data.map((r: any) => ({
-          staff_id: r.staff_id,
-          staff_name: (r.staff as any)?.name ?? "Unknown",
-          day_of_week: r.day_of_week,
-          start_time: r.start_time,
-          end_time: r.end_time,
-          class_category: r.class_category,
-        }))
-      );
-    }
-    if (eventsRes.data) {
-      setScheduleEvents(eventsRes.data as ScheduleEvent[]);
-    }
+    const { data } = await supabase
+      .from("staff_schedules")
+      .select("*, staff:staff_id(name)")
+      .order("sort_order");
+
+    if (!data) return;
+
+    // Derive time slots: rows where is_time_slot_marker = true
+    const slots: TimeSlot[] = data
+      .filter((r: any) => r.is_time_slot_marker === true)
+      .map((r: any) => ({
+        id: r.id,
+        start_time: r.start_time,
+        end_time: r.end_time,
+        sort_order: r.sort_order ?? 0,
+      }));
+    setTimeSlots(slots);
+
+    // Derive events: rows where event_name is set and not a time slot marker
+    const events: ScheduleEvent[] = data
+      .filter((r: any) => r.event_name && !r.is_time_slot_marker)
+      .map((r: any) => ({
+        id: r.id,
+        name: r.event_name,
+        day_of_week: r.day_of_week,
+        start_time: r.start_time,
+        end_time: r.end_time,
+        class_category: r.class_category,
+        color: r.event_color || "#F59E0B",
+      }));
+    setScheduleEvents(events);
+
+    // Derive staff assignments: rows where staff_id is set and no event_name
+    const entries: ScheduleEntry[] = data
+      .filter((r: any) => r.staff_id && !r.event_name && !r.is_time_slot_marker)
+      .map((r: any) => ({
+        staff_id: r.staff_id,
+        staff_name: (r.staff as any)?.name ?? "Unknown",
+        day_of_week: r.day_of_week,
+        start_time: r.start_time,
+        end_time: r.end_time,
+        class_category: r.class_category,
+      }));
+    setScheduleEntries(entries);
   }, []);
 
   useEffect(() => {
@@ -114,7 +137,7 @@ export default function StaffSchedule() {
 
   const getEventForCell = (startTime: string, endTime: string, category: string, day: number) =>
     scheduleEvents.find(
-      (e) => e.start_time === startTime && e.end_time === endTime && e.day_of_week === day && e.class_categories.includes(category)
+      (e) => e.start_time === startTime && e.end_time === endTime && e.day_of_week === day && e.class_category === category
     );
 
   const openCell = (startTime: string, endTime: string, category: string, day: number) => {
@@ -142,18 +165,18 @@ export default function StaffSchedule() {
   };
 
   const removeEvent = async (eventId: string) => {
-    await (supabase as any).from("schedule_events").delete().eq("id", eventId);
+    await supabase.from("staff_schedules").delete().eq("id", eventId);
     toast({ title: "Event removed" });
     fetchData();
   };
 
   const deleteTimeSlot = async (slot: TimeSlot) => {
+    // Delete all rows with this time range (assignments, events, and the marker)
     await supabase
       .from("staff_schedules")
       .delete()
       .eq("start_time", slot.start_time)
       .eq("end_time", slot.end_time);
-    await (supabase as any).from("schedule_time_slots").delete().eq("id", slot.id);
     toast({ title: "Time slot removed" });
     fetchData();
   };

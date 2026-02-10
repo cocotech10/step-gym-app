@@ -641,39 +641,6 @@ export type Database = {
         }
         Relationships: []
       }
-      schedule_events: {
-        Row: {
-          class_categories: string[]
-          color: string
-          created_at: string
-          day_of_week: number
-          end_time: string
-          id: string
-          name: string
-          start_time: string
-        }
-        Insert: {
-          class_categories?: string[]
-          color?: string
-          created_at?: string
-          day_of_week: number
-          end_time: string
-          id?: string
-          name: string
-          start_time: string
-        }
-        Update: {
-          class_categories?: string[]
-          color?: string
-          created_at?: string
-          day_of_week?: number
-          end_time?: string
-          id?: string
-          name?: string
-          start_time?: string
-        }
-        Relationships: []
-      }
       staff: {
         Row: {
           address: string | null
@@ -763,33 +730,45 @@ export type Database = {
       }
       staff_schedules: {
         Row: {
-          class_category: string
+          class_category: string | null
           created_at: string
-          day_of_week: number
+          day_of_week: number | null
           end_time: string
+          event_color: string | null
+          event_name: string | null
           id: string
+          is_time_slot_marker: boolean | null
           notes: string | null
-          staff_id: string
+          sort_order: number | null
+          staff_id: string | null
           start_time: string
         }
         Insert: {
-          class_category: string
+          class_category?: string | null
           created_at?: string
-          day_of_week: number
+          day_of_week?: number | null
           end_time: string
+          event_color?: string | null
+          event_name?: string | null
           id?: string
+          is_time_slot_marker?: boolean | null
           notes?: string | null
-          staff_id: string
+          sort_order?: number | null
+          staff_id?: string | null
           start_time: string
         }
         Update: {
-          class_category?: string
+          class_category?: string | null
           created_at?: string
-          day_of_week?: number
+          day_of_week?: number | null
           end_time?: string
+          event_color?: string | null
+          event_name?: string | null
           id?: string
+          is_time_slot_marker?: boolean | null
           notes?: string | null
-          staff_id?: string
+          sort_order?: number | null
+          staff_id?: string | null
           start_time?: string
         }
         Relationships: [
