@@ -19,6 +19,8 @@ interface ScheduleAssignDialogProps {
   classCategory: string;
   assignedStaffIds: string[];
   onSaved: () => void;
+  scheduleMonth: number;
+  scheduleYear: number;
 }
 
 const dayNames = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -32,6 +34,8 @@ export function ScheduleAssignDialog({
   classCategory,
   assignedStaffIds,
   onSaved,
+  scheduleMonth,
+  scheduleYear,
 }: ScheduleAssignDialogProps) {
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -61,14 +65,18 @@ export function ScheduleAssignDialog({
   const handleSave = async () => {
     setSaving(true);
     try {
-      // Remove all current assignments for this cell
+      // Remove all current assignments for this cell in this month
       await supabase
         .from("staff_schedules")
         .delete()
         .eq("day_of_week", dayOfWeek)
         .eq("start_time", startTime)
         .eq("end_time", endTime)
-        .eq("class_category", classCategory);
+        .eq("class_category", classCategory)
+        .eq("schedule_month", scheduleMonth)
+        .eq("schedule_year", scheduleYear)
+        .is("event_name", null)
+        .not("staff_id", "is", null);
 
       // Insert new assignments
       if (selectedIds.length > 0) {
@@ -78,8 +86,10 @@ export function ScheduleAssignDialog({
           start_time: startTime,
           end_time: endTime,
           class_category: classCategory,
+          schedule_month: scheduleMonth,
+          schedule_year: scheduleYear,
         }));
-        const { error } = await supabase.from("staff_schedules").insert(rows);
+        const { error } = await supabase.from("staff_schedules").insert(rows as any);
         if (error) throw error;
       }
 

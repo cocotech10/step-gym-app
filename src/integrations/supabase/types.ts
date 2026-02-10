@@ -739,6 +739,8 @@ export type Database = {
           id: string
           is_time_slot_marker: boolean | null
           notes: string | null
+          schedule_month: number | null
+          schedule_year: number | null
           sort_order: number | null
           staff_id: string | null
           start_time: string
@@ -753,6 +755,8 @@ export type Database = {
           id?: string
           is_time_slot_marker?: boolean | null
           notes?: string | null
+          schedule_month?: number | null
+          schedule_year?: number | null
           sort_order?: number | null
           staff_id?: string | null
           start_time: string
@@ -767,6 +771,8 @@ export type Database = {
           id?: string
           is_time_slot_marker?: boolean | null
           notes?: string | null
+          schedule_month?: number | null
+          schedule_year?: number | null
           sort_order?: number | null
           staff_id?: string | null
           start_time?: string
