@@ -1,81 +1,69 @@
 
-# Plan: Optimize Progress Report PDF Generation Speed
+# Plan: Add Staff Schedule Submenu
 
 ## Overview
-The current report generation takes about a minute due to multiple bottlenecks. This plan will reduce generation time to approximately 5-15 seconds by implementing smarter resource loading and parallel operations.
+Add a new "Schedule" submenu under Staff Menu that displays a weekly teaching schedule grid. Admins can assign staff members to specific time slots and classes (BABY, TODDLER, KIDS, PRETEEN) for each day of the week (Monday-Saturday), similar to the reference table you shared.
 
 ---
 
-## Performance Improvements
+## What Gets Built
 
-### 1. Load Only Required Background Images
-Currently, all 8 background images (Baby, Toddler, Kids, Preteen - 2 each) are loaded upfront, even though only 2 are needed based on the student's room category.
+### The Schedule Page
+A table-based view showing:
+- **Rows**: Time slots + Class combinations (e.g., 10.00-11.00 / TODDLER)
+- **Columns**: Days of the week (Monday through Saturday)
+- **Cells**: List of assigned staff names
+- Admins can click any cell to add/remove staff assignments
+- A dialog will appear allowing selection of active staff members (with checkboxes)
 
-**Change**: Pass the room category to `preloadAllResources()` and only load the specific backgrounds needed.
+### Adding/Editing Assignments
+- Click on any cell in the grid to open an assignment dialog
+- The dialog shows all active staff with checkboxes
+- Already-assigned staff are pre-checked
+- Save updates the assignments for that time slot + class + day combination
 
-### 2. Eager Preloading on Page Load
-Instead of waiting until the "Generate PDF" button is clicked, start preloading fonts, star icon, and the student-specific backgrounds as soon as the CreateProgressReport page loads.
-
-**Change**: Add a `useEffect` hook that calls a new `preloadResourcesForStudent()` function when the student data is available.
-
-### 3. Parallel Data Fetching
-The current code fetches evaluation names in a sequential loop. This should be parallelized.
-
-**Change**: Use `Promise.all()` for fetching evaluation names for all periods simultaneously.
-
-### 4. Upload PDF in Background (Non-blocking)
-The Supabase storage upload blocks the UI completion. The local download should happen immediately, and the upload can continue in the background.
-
-**Change**: Trigger the local download first, then upload asynchronously without waiting.
-
-### 5. Optimize Student Photo Loading
-Add a smaller timeout and use a cached version if available.
-
-**Change**: Reduce timeout from 3 seconds to 2 seconds, and use URL caching if the same photo was recently loaded.
+### Managing Time Slots
+- A button to "Add Time Slot" (e.g., 10.00-11.00, 11.00-12.00)
+- Ability to remove unused time slots
 
 ---
 
 ## Technical Details
 
-### File: `src/lib/generateProgressReportPDF.tsx`
+### 1. New Database Table: `staff_schedules`
 
-1. **Modify `preloadAllResources()`** to accept an optional `roomCategory` parameter:
-   - Only load the specific 2 background images for that category
-   - Always load fonts and star icon
+| Column | Type | Description |
+|--------|------|-------------|
+| id | uuid (PK) | Auto-generated |
+| staff_id | uuid (FK -> staff) | The staff member |
+| day_of_week | integer | 1=Monday, 2=Tuesday, ... 6=Saturday |
+| start_time | text | e.g., "10:00" |
+| end_time | text | e.g., "11:00" |
+| class_category | text | BABY, TODDLER, KIDS, or PRETEEN |
+| notes | text (nullable) | Optional notes like "(Trial)" |
+| created_at | timestamptz | Default now() |
 
-2. **Export a new function `preloadResourcesForStudent()`**:
-   - Accepts `roomName: string | null`
-   - Determines category and calls preload with the right parameter
-   - Can be called early from the page component
+### 2. New Files
+- `src/pages/StaffSchedule.tsx` - Main schedule page with the weekly grid
+- `src/components/staff/ScheduleAssignDialog.tsx` - Dialog for assigning staff to a cell
+- `src/components/staff/AddTimeSlotDialog.tsx` - Dialog for adding new time slots
 
-3. **Modify `generateProgressReportPDF()`**:
-   - Download PDF immediately with `pdf.save()`
-   - Return a promise that resolves right after download
-   - Run Supabase upload in the background (fire-and-forget with error logging)
+### 3. Modified Files
+- `src/App.tsx` - Add route `/staff-schedule`
+- `src/components/layout/AppSidebar.tsx` - Add "Schedule" item under Staff Menu
+- `src/types/database.ts` - Add `StaffSchedule` interface
+- Supabase migration for the new table
 
-### File: `src/pages/CreateProgressReport.tsx`
+### 4. Page Layout
+- Header with "Staff Schedule" title
+- Grid/table displaying the schedule:
+  - First column: Row number
+  - Second column: Time slot (e.g., "10.00-11.00")
+  - Third column: Class category (BABY, TODDLER, etc.)
+  - Remaining columns: Monday through Saturday
+- Each day cell shows comma-separated staff names
+- Clicking a cell opens the assignment dialog
+- "Add Time Slot" button at the top
 
-1. **Add eager preloading**:
-   - Import `preloadResourcesForStudent` from the PDF library
-   - Call it in a `useEffect` when `student` is loaded
-
-2. **Parallelize evaluation name fetching**:
-   - Replace the sequential `for` loop with `Promise.all()`
-
----
-
-## Expected Results
-
-| Step | Before | After |
-|------|--------|-------|
-| Background images | Load 8 images (~4 MB) | Load 2 images (~1 MB) |
-| Resource loading | On generate click | On page load |
-| Evaluation names | Sequential fetches | Parallel fetches |
-| Storage upload | Blocks completion | Background (non-blocking) |
-| **Total time** | ~60 seconds | ~5-15 seconds |
-
----
-
-## Files to Modify
-- `src/lib/generateProgressReportPDF.tsx`
-- `src/pages/CreateProgressReport.tsx`
+### 5. Navigation
+- New sidebar item "Schedule" with a CalendarClock icon under Staff Menu, right after "Staff"
