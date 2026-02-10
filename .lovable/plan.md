@@ -1,69 +1,91 @@
 
-# Plan: Add Staff Schedule Submenu
 
-## Overview
-Add a new "Schedule" submenu under Staff Menu that displays a weekly teaching schedule grid. Admins can assign staff members to specific time slots and classes (BABY, TODDLER, KIDS, PRETEEN) for each day of the week (Monday-Saturday), similar to the reference table you shared.
+# Fix: Merge Events and Time Slots into `staff_schedules`
 
----
+## Problem
+The `schedule_time_slots` table is not recognized in the Supabase schema cache, causing errors. Having three separate tables (`staff_schedules`, `schedule_events`, `schedule_time_slots`) adds unnecessary complexity.
 
-## What Gets Built
+## Solution
+Consolidate everything into the existing `staff_schedules` table by:
+1. Adding event-related columns to `staff_schedules`
+2. Dropping the `schedule_events` table
+3. Dropping the `schedule_time_slots` table
+4. Managing time slots as unique `start_time/end_time` pairs derived from the data itself, plus a simple local state approach for adding new slots
 
-### The Schedule Page
-A table-based view showing:
-- **Rows**: Time slots + Class combinations (e.g., 10.00-11.00 / TODDLER)
-- **Columns**: Days of the week (Monday through Saturday)
-- **Cells**: List of assigned staff names
-- Admins can click any cell to add/remove staff assignments
-- A dialog will appear allowing selection of active staff members (with checkboxes)
+## Database Changes
 
-### Adding/Editing Assignments
-- Click on any cell in the grid to open an assignment dialog
-- The dialog shows all active staff with checkboxes
-- Already-assigned staff are pre-checked
-- Save updates the assignments for that time slot + class + day combination
+**Add columns to `staff_schedules`:**
+- `event_name` (TEXT, nullable) -- if set, this row is an event, not a staff assignment
+- `event_color` (TEXT, nullable, default '#F59E0B')
+- `sort_order` (INTEGER, default 0) -- for ordering time slots
 
-### Managing Time Slots
-- A button to "Add Time Slot" (e.g., 10.00-11.00, 11.00-12.00)
-- Ability to remove unused time slots
+**Make `staff_id` nullable** (events don't have a staff member assigned)
 
----
+**Drop tables:**
+- `schedule_events`
+- `schedule_time_slots`
+
+## How It Works After the Change
+
+- **Staff assignment rows**: `staff_id` is set, `event_name` is NULL
+- **Event rows**: `event_name` is set, `staff_id` is NULL
+- **Time slots**: Derived from distinct `start_time/end_time/sort_order` combinations in `staff_schedules`. When adding a new time slot, a placeholder row is inserted with just the time info.
+
+Actually, deriving time slots from staff_schedules is fragile (empty slots disappear). A better approach:
+
+**Revised approach -- keep `schedule_time_slots` but fix the type issue, and merge only `schedule_events` into `staff_schedules`:**
+
+1. Add `event_name` and `event_color` columns to `staff_schedules`
+2. Make `staff_id` nullable (for event rows)
+3. Drop the `schedule_events` table
+4. Keep `schedule_time_slots` but remove the `(supabase as any)` casts since the types now include it -- wait, the types DON'T include it. The error is precisely that.
+
+**Final approach -- simplest fix:**
+
+Since `schedule_events` IS in the types but `schedule_time_slots` is NOT, the real issue is the missing `schedule_time_slots` type. But the user wants to merge into one table. So:
+
+1. Drop `schedule_events` table
+2. Drop `schedule_time_slots` table  
+3. Add to `staff_schedules`: `event_name`, `event_color`, `is_time_slot_definition` (boolean), `sort_order`
+4. Make `staff_id` nullable
+5. Time slot definitions = rows where `is_time_slot_definition = true` (no staff, no event, just defines a slot)
+6. Events = rows where `event_name` is not null
+7. Staff assignments = rows where `staff_id` is not null
 
 ## Technical Details
 
-### 1. New Database Table: `staff_schedules`
+### Migration SQL
+- ALTER `staff_schedules` to add `event_name TEXT`, `event_color TEXT DEFAULT '#F59E0B'`, `sort_order INTEGER DEFAULT 0`
+- ALTER `staff_schedules` drop NOT NULL and FK on `staff_id` (make nullable)
+- Add `is_time_slot_marker BOOLEAN DEFAULT false`
+- DROP TABLE `schedule_events`
+- DROP TABLE `schedule_time_slots`
+- Remove the CHECK constraint on `class_category` (events may not need it)
 
-| Column | Type | Description |
-|--------|------|-------------|
-| id | uuid (PK) | Auto-generated |
-| staff_id | uuid (FK -> staff) | The staff member |
-| day_of_week | integer | 1=Monday, 2=Tuesday, ... 6=Saturday |
-| start_time | text | e.g., "10:00" |
-| end_time | text | e.g., "11:00" |
-| class_category | text | BABY, TODDLER, KIDS, or PRETEEN |
-| notes | text (nullable) | Optional notes like "(Trial)" |
-| created_at | timestamptz | Default now() |
+### File Changes
 
-### 2. New Files
-- `src/pages/StaffSchedule.tsx` - Main schedule page with the weekly grid
-- `src/components/staff/ScheduleAssignDialog.tsx` - Dialog for assigning staff to a cell
-- `src/components/staff/AddTimeSlotDialog.tsx` - Dialog for adding new time slots
+**`src/pages/StaffSchedule.tsx`**:
+- Fetch all data from `staff_schedules` only
+- Derive time slots from rows where `is_time_slot_marker = true`
+- Derive events from rows where `event_name IS NOT NULL AND is_time_slot_marker = false`
+- Derive staff assignments from rows where `staff_id IS NOT NULL AND event_name IS NULL`
+- Remove all `(supabase as any)` casts
+- Update `removeEvent` to delete from `staff_schedules`
+- Update `deleteTimeSlot` to delete from `staff_schedules`
 
-### 3. Modified Files
-- `src/App.tsx` - Add route `/staff-schedule`
-- `src/components/layout/AppSidebar.tsx` - Add "Schedule" item under Staff Menu
-- `src/types/database.ts` - Add `StaffSchedule` interface
-- Supabase migration for the new table
+**`src/components/staff/AddTimeSlotDialog.tsx`**:
+- Insert into `staff_schedules` with `is_time_slot_marker = true`, a dummy `class_category` and `day_of_week`
+- Remove `(supabase as any)` cast
 
-### 4. Page Layout
-- Header with "Staff Schedule" title
-- Grid/table displaying the schedule:
-  - First column: Row number
-  - Second column: Time slot (e.g., "10.00-11.00")
-  - Third column: Class category (BABY, TODDLER, etc.)
-  - Remaining columns: Monday through Saturday
-- Each day cell shows comma-separated staff names
-- Clicking a cell opens the assignment dialog
-- "Add Time Slot" button at the top
+**`src/components/staff/AddEventDialog.tsx`**:
+- Insert into `staff_schedules` instead of `schedule_events`
+- For each selected class category, insert one row with `event_name`, `event_color`, no `staff_id`
+- Remove `(supabase as any)` cast
 
-### 5. Navigation
-- New sidebar item "Schedule" with a CalendarClock icon under Staff Menu, right after "Staff"
+**`src/components/staff/ScheduleAssignDialog.tsx`**:
+- No major changes (already uses `staff_schedules`)
+
+**`src/types/database.ts`**:
+- Remove `ScheduleEvent` and `ScheduleTimeSlot` interfaces
+- Update `StaffSchedule` interface with new optional fields
+
