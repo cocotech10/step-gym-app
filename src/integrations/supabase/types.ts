@@ -641,6 +641,42 @@ export type Database = {
         }
         Relationships: []
       }
+      schedule_events: {
+        Row: {
+          class_category: string | null
+          color: string
+          created_at: string
+          day_of_week: number
+          end_time: string
+          id: string
+          name: string
+          staff_ids: string[]
+          start_time: string
+        }
+        Insert: {
+          class_category?: string | null
+          color?: string
+          created_at?: string
+          day_of_week: number
+          end_time: string
+          id?: string
+          name: string
+          staff_ids?: string[]
+          start_time: string
+        }
+        Update: {
+          class_category?: string | null
+          color?: string
+          created_at?: string
+          day_of_week?: number
+          end_time?: string
+          id?: string
+          name?: string
+          staff_ids?: string[]
+          start_time?: string
+        }
+        Relationships: []
+      }
       schedule_time_slots: {
         Row: {
           created_at: string
