@@ -644,7 +644,6 @@ export type Database = {
       schedule_time_slots: {
         Row: {
           created_at: string
-          custom_categories: string[]
           end_time: string
           id: string
           sort_order: number
@@ -652,7 +651,6 @@ export type Database = {
         }
         Insert: {
           created_at?: string
-          custom_categories?: string[]
           end_time: string
           id?: string
           sort_order?: number
@@ -660,7 +658,6 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          custom_categories?: string[]
           end_time?: string
           id?: string
           sort_order?: number
