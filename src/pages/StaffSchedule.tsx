@@ -5,14 +5,8 @@ import { Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ScheduleAssignDialog } from "@/components/staff/ScheduleAssignDialog";
 import { AddTimeSlotDialog } from "@/components/staff/AddTimeSlotDialog";
-import { AddEventDialog } from "@/components/staff/AddEventDialog";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 
 const STAFF_TAG_COLORS = [
   { bg: "bg-blue-100 dark:bg-blue-900/40", text: "text-blue-700 dark:text-blue-300", border: "border-blue-300 dark:border-blue-700" },
@@ -55,17 +49,6 @@ interface ScheduleEntry {
   class_category: string;
 }
 
-interface ScheduleEvent {
-  id: string;
-  name: string;
-  day_of_week: number;
-  start_time: string;
-  end_time: string;
-  class_category: string | null;
-  staff_ids: string[];
-  color: string;
-}
-
 interface CellDialog {
   dayOfWeek: number;
   startTime: string;
@@ -79,19 +62,14 @@ const formatTime = (t: string) => t.slice(0, 5).replace(":", ".");
 export default function StaffSchedule() {
   const [timeSlots, setTimeSlots] = useState<TimeSlot[]>([]);
   const [scheduleEntries, setScheduleEntries] = useState<ScheduleEntry[]>([]);
-  const [events, setEvents] = useState<ScheduleEvent[]>([]);
-  const [staffMap, setStaffMap] = useState<Record<string, string>>({});
   const [cellDialog, setCellDialog] = useState<CellDialog | null>(null);
   const [addSlotOpen, setAddSlotOpen] = useState(false);
-  const [addEventDay, setAddEventDay] = useState<number | null>(null);
   const { toast } = useToast();
 
   const fetchData = useCallback(async () => {
-    const [slotsRes, schedRes, eventsRes, staffRes] = await Promise.all([
+    const [slotsRes, schedRes] = await Promise.all([
       supabase.from("schedule_time_slots").select("*").order("sort_order"),
       supabase.from("staff_schedules").select("*, staff:staff_id(name)"),
-      supabase.from("schedule_events").select("*"),
-      supabase.from("staff").select("id, name").eq("status", "active"),
     ]);
     if (slotsRes.data) setTimeSlots(slotsRes.data as TimeSlot[]);
     if (schedRes.data) {
@@ -106,12 +84,6 @@ export default function StaffSchedule() {
         }))
       );
     }
-    if (eventsRes.data) setEvents(eventsRes.data as ScheduleEvent[]);
-    if (staffRes.data) {
-      const map: Record<string, string> = {};
-      staffRes.data.forEach((s: any) => { map[s.id] = s.name; });
-      setStaffMap(map);
-    }
   }, []);
 
   useEffect(() => {
@@ -121,15 +93,6 @@ export default function StaffSchedule() {
   const getStaffForCell = (startTime: string, endTime: string, category: string, day: number) =>
     scheduleEntries.filter(
       (e) => e.start_time === startTime && e.end_time === endTime && e.class_category === category && e.day_of_week === day
-    );
-
-  const getEventsForCell = (startTime: string, endTime: string, category: string, day: number) =>
-    events.filter(
-      (e) =>
-        e.day_of_week === day &&
-        e.start_time === startTime &&
-        e.end_time === endTime &&
-        (e.class_category === null || e.class_category === category)
     );
 
   const openCell = (startTime: string, endTime: string, category: string, day: number) => {
@@ -156,13 +119,8 @@ export default function StaffSchedule() {
     fetchData();
   };
 
-  const deleteEvent = async (eventId: string) => {
-    await supabase.from("schedule_events").delete().eq("id", eventId);
-    toast({ title: "Event removed" });
-    fetchData();
-  };
-
   const deleteTimeSlot = async (slot: TimeSlot) => {
+    // Delete all schedule entries for this time slot first
     await supabase
       .from("staff_schedules")
       .delete()
@@ -201,23 +159,7 @@ export default function StaffSchedule() {
                 <th className="border px-2 py-2 text-center w-24">Class</th>
                 {DAYS.map((d) => (
                   <th key={d} className="border px-2 py-2 text-center min-w-[100px]">
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <button className="hover:text-primary hover:underline font-semibold w-full">
-                          {DAY_NAMES[d]}
-                        </button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-44 p-2" align="center">
-                        <p className="text-xs text-muted-foreground mb-2">{DAY_NAMES[d]}</p>
-                        <Button
-                          size="sm"
-                          className="w-full bg-amber-400 hover:bg-amber-500 text-amber-900"
-                          onClick={() => setAddEventDay(d)}
-                        >
-                          <Plus className="h-3 w-3 mr-1" /> Add Event
-                        </Button>
-                      </PopoverContent>
-                    </Popover>
+                    {DAY_NAMES[d]}
                   </th>
                 ))}
                 <th className="border px-2 py-2 w-10"></th>
@@ -244,39 +186,13 @@ export default function StaffSchedule() {
                     <td className="border px-2 py-1 text-center font-medium text-xs">{category}</td>
                     {DAYS.map((day) => {
                       const staff = getStaffForCell(slot.start_time, slot.end_time, category, day);
-                      const cellEvents = getEventsForCell(slot.start_time, slot.end_time, category, day);
-                      const hasEvent = cellEvents.length > 0;
                       return (
                         <td
                           key={day}
-                          className={`border px-2 py-1 cursor-pointer transition-colors ${
-                            hasEvent ? "bg-amber-100 dark:bg-amber-900/30" : "hover:bg-accent/50"
-                          }`}
+                          className="border px-2 py-1 cursor-pointer hover:bg-accent/50 transition-colors"
                           onClick={() => openCell(slot.start_time, slot.end_time, category, day)}
                         >
                           <div className="flex flex-wrap gap-1 justify-center">
-                            {cellEvents.map((ev) => (
-                              <Badge
-                                key={ev.id}
-                                className="bg-amber-300 dark:bg-amber-700 text-amber-900 dark:text-amber-100 border-amber-400 dark:border-amber-600 border text-[10px] px-1.5 py-0 gap-0.5 font-semibold hover:opacity-80"
-                              >
-                                {ev.name}
-                                {ev.staff_ids.length > 0 && (
-                                  <span className="font-normal ml-0.5">
-                                    ({ev.staff_ids.map((sid) => staffMap[sid] || "?").join(", ")})
-                                  </span>
-                                )}
-                                <button
-                                  className="text-amber-900 dark:text-amber-100 hover:opacity-60 ml-0.5"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    deleteEvent(ev.id);
-                                  }}
-                                >
-                                  <X className="h-3 w-3" />
-                                </button>
-                              </Badge>
-                            ))}
                             {staff.map((s) => {
                               const color = getStaffColor(s.staff_id);
                               return (
@@ -339,14 +255,6 @@ export default function StaffSchedule() {
         onOpenChange={setAddSlotOpen}
         onAdded={fetchData}
         nextSortOrder={timeSlots.length}
-      />
-
-      <AddEventDialog
-        open={addEventDay !== null}
-        onOpenChange={(open) => !open && setAddEventDay(null)}
-        dayOfWeek={addEventDay ?? 1}
-        timeSlots={timeSlots}
-        onAdded={fetchData}
       />
     </DashboardLayout>
   );
