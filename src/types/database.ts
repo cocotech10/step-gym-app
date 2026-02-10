@@ -148,3 +148,23 @@ export interface StaffRoom {
   created_at: string;
   room?: Room;
 }
+
+export interface StaffSchedule {
+  id: string;
+  staff_id: string;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+  class_category: 'BABY' | 'TODDLER' | 'KIDS' | 'PRETEEN';
+  notes: string | null;
+  created_at: string;
+  staff?: Staff;
+}
+
+export interface ScheduleTimeSlot {
+  id: string;
+  start_time: string;
+  end_time: string;
+  sort_order: number;
+  created_at: string;
+}

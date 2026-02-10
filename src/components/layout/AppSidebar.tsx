@@ -9,7 +9,8 @@ import {
   BookOpen,
   ClipboardList,
   Target,
-  LogOut
+  LogOut,
+  CalendarClock
 } from "lucide-react";
 import logoStep from "@/assets/logo_step.png";
 import { useAuth } from "@/contexts/AuthContext";
@@ -46,6 +47,7 @@ const billingMenuItems = [
 
 const staffMenuItems = [
   { title: "Staff", url: "/staff", icon: UserCog },
+  { title: "Schedule", url: "/staff-schedule", icon: CalendarClock },
 ];
 
 const libraryMenuItems = [
