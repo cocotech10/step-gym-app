@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash2, X } from "lucide-react";
+import { Plus, Trash2, X, CalendarPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ScheduleAssignDialog } from "@/components/staff/ScheduleAssignDialog";
 import { AddTimeSlotDialog } from "@/components/staff/AddTimeSlotDialog";
+import { AddEventDialog } from "@/components/staff/AddEventDialog";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 
@@ -49,6 +50,16 @@ interface ScheduleEntry {
   class_category: string;
 }
 
+interface ScheduleEvent {
+  id: string;
+  name: string;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+  class_categories: string[];
+  color: string;
+}
+
 interface CellDialog {
   dayOfWeek: number;
   startTime: string;
@@ -62,14 +73,17 @@ const formatTime = (t: string) => t.slice(0, 5).replace(":", ".");
 export default function StaffSchedule() {
   const [timeSlots, setTimeSlots] = useState<TimeSlot[]>([]);
   const [scheduleEntries, setScheduleEntries] = useState<ScheduleEntry[]>([]);
+  const [scheduleEvents, setScheduleEvents] = useState<ScheduleEvent[]>([]);
   const [cellDialog, setCellDialog] = useState<CellDialog | null>(null);
   const [addSlotOpen, setAddSlotOpen] = useState(false);
+  const [addEventOpen, setAddEventOpen] = useState(false);
   const { toast } = useToast();
 
   const fetchData = useCallback(async () => {
-    const [slotsRes, schedRes] = await Promise.all([
-      supabase.from("schedule_time_slots").select("*").order("sort_order"),
+    const [slotsRes, schedRes, eventsRes] = await Promise.all([
+      (supabase as any).from("schedule_time_slots").select("*").order("sort_order"),
       supabase.from("staff_schedules").select("*, staff:staff_id(name)"),
+      (supabase as any).from("schedule_events").select("*"),
     ]);
     if (slotsRes.data) setTimeSlots(slotsRes.data as TimeSlot[]);
     if (schedRes.data) {
@@ -84,6 +98,9 @@ export default function StaffSchedule() {
         }))
       );
     }
+    if (eventsRes.data) {
+      setScheduleEvents(eventsRes.data as ScheduleEvent[]);
+    }
   }, []);
 
   useEffect(() => {
@@ -93,6 +110,11 @@ export default function StaffSchedule() {
   const getStaffForCell = (startTime: string, endTime: string, category: string, day: number) =>
     scheduleEntries.filter(
       (e) => e.start_time === startTime && e.end_time === endTime && e.class_category === category && e.day_of_week === day
+    );
+
+  const getEventForCell = (startTime: string, endTime: string, category: string, day: number) =>
+    scheduleEvents.find(
+      (e) => e.start_time === startTime && e.end_time === endTime && e.day_of_week === day && e.class_categories.includes(category)
     );
 
   const openCell = (startTime: string, endTime: string, category: string, day: number) => {
@@ -119,14 +141,19 @@ export default function StaffSchedule() {
     fetchData();
   };
 
+  const removeEvent = async (eventId: string) => {
+    await (supabase as any).from("schedule_events").delete().eq("id", eventId);
+    toast({ title: "Event removed" });
+    fetchData();
+  };
+
   const deleteTimeSlot = async (slot: TimeSlot) => {
-    // Delete all schedule entries for this time slot first
     await supabase
       .from("staff_schedules")
       .delete()
       .eq("start_time", slot.start_time)
       .eq("end_time", slot.end_time);
-    await supabase.from("schedule_time_slots").delete().eq("id", slot.id);
+    await (supabase as any).from("schedule_time_slots").delete().eq("id", slot.id);
     toast({ title: "Time slot removed" });
     fetchData();
   };
@@ -145,9 +172,14 @@ export default function StaffSchedule() {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold">Staff Schedule</h1>
-          <Button onClick={() => setAddSlotOpen(true)} size="sm">
-            <Plus className="h-4 w-4 mr-1" /> Add Time Slot
-          </Button>
+          <div className="flex gap-2">
+            <Button onClick={() => setAddEventOpen(true)} size="sm" variant="outline">
+              <CalendarPlus className="h-4 w-4 mr-1" /> Add Event
+            </Button>
+            <Button onClick={() => setAddSlotOpen(true)} size="sm">
+              <Plus className="h-4 w-4 mr-1" /> Add Time Slot
+            </Button>
+          </div>
         </div>
 
         <div className="overflow-x-auto border rounded-lg">
@@ -185,7 +217,32 @@ export default function StaffSchedule() {
                     ) : null}
                     <td className="border px-2 py-1 text-center font-medium text-xs">{category}</td>
                     {DAYS.map((day) => {
+                      const event = getEventForCell(slot.start_time, slot.end_time, category, day);
                       const staff = getStaffForCell(slot.start_time, slot.end_time, category, day);
+
+                      if (event) {
+                        return (
+                          <td
+                            key={day}
+                            className="border px-2 py-1 text-center text-xs font-bold"
+                            style={{ backgroundColor: event.color + "40", color: event.color }}
+                          >
+                            <div className="flex items-center justify-center gap-1">
+                              <span>{event.name}</span>
+                              <button
+                                className="opacity-60 hover:opacity-100"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  removeEvent(event.id);
+                                }}
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </div>
+                          </td>
+                        );
+                      }
+
                       return (
                         <td
                           key={day}
@@ -255,6 +312,13 @@ export default function StaffSchedule() {
         onOpenChange={setAddSlotOpen}
         onAdded={fetchData}
         nextSortOrder={timeSlots.length}
+      />
+
+      <AddEventDialog
+        open={addEventOpen}
+        onOpenChange={setAddEventOpen}
+        onAdded={fetchData}
+        timeSlots={timeSlots}
       />
     </DashboardLayout>
   );

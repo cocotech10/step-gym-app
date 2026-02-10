@@ -23,7 +23,7 @@ export function AddTimeSlotDialog({ open, onOpenChange, onAdded, nextSortOrder }
     if (!startTime || !endTime) return;
     setSaving(true);
     try {
-      const { error } = await supabase.from("schedule_time_slots").insert({
+      const { error } = await (supabase as any).from("schedule_time_slots").insert({
         start_time: startTime,
         end_time: endTime,
         sort_order: nextSortOrder,
