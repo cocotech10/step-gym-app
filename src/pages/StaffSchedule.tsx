@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash2, X, CalendarPlus } from "lucide-react";
+import { Plus, Trash2, X, CalendarPlus, ChevronLeft, ChevronRight, Copy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ScheduleAssignDialog } from "@/components/staff/ScheduleAssignDialog";
 import { AddTimeSlotDialog } from "@/components/staff/AddTimeSlotDialog";
@@ -33,6 +33,7 @@ const getStaffColor = (staffId: string) => {
 const CLASS_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN"];
 const DAYS = [1, 2, 3, 4, 5, 6];
 const DAY_NAMES = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTH_NAMES = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 interface TimeSlot {
   id: string;
@@ -71,23 +72,28 @@ interface CellDialog {
 const formatTime = (t: string) => t.slice(0, 5).replace(":", ".");
 
 export default function StaffSchedule() {
+  const now = new Date();
+  const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState(now.getFullYear());
   const [timeSlots, setTimeSlots] = useState<TimeSlot[]>([]);
   const [scheduleEntries, setScheduleEntries] = useState<ScheduleEntry[]>([]);
   const [scheduleEvents, setScheduleEvents] = useState<ScheduleEvent[]>([]);
   const [cellDialog, setCellDialog] = useState<CellDialog | null>(null);
   const [addSlotOpen, setAddSlotOpen] = useState(false);
   const [addEventOpen, setAddEventOpen] = useState(false);
+  const [copying, setCopying] = useState(false);
   const { toast } = useToast();
 
   const fetchData = useCallback(async () => {
     const { data } = await supabase
       .from("staff_schedules")
       .select("*, staff:staff_id(name)")
+      .eq("schedule_month", selectedMonth)
+      .eq("schedule_year", selectedYear)
       .order("sort_order");
 
     if (!data) return;
 
-    // Derive time slots: rows where is_time_slot_marker = true
     const slots: TimeSlot[] = data
       .filter((r: any) => r.is_time_slot_marker === true)
       .map((r: any) => ({
@@ -98,7 +104,6 @@ export default function StaffSchedule() {
       }));
     setTimeSlots(slots);
 
-    // Derive events: rows where event_name is set and not a time slot marker
     const events: ScheduleEvent[] = data
       .filter((r: any) => r.event_name && !r.is_time_slot_marker)
       .map((r: any) => ({
@@ -112,7 +117,6 @@ export default function StaffSchedule() {
       }));
     setScheduleEvents(events);
 
-    // Derive staff assignments: rows where staff_id is set and no event_name
     const entries: ScheduleEntry[] = data
       .filter((r: any) => r.staff_id && !r.event_name && !r.is_time_slot_marker)
       .map((r: any) => ({
@@ -124,11 +128,89 @@ export default function StaffSchedule() {
         class_category: r.class_category,
       }));
     setScheduleEntries(entries);
-  }, []);
+  }, [selectedMonth, selectedYear]);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const goToPrevMonth = () => {
+    if (selectedMonth === 1) {
+      setSelectedMonth(12);
+      setSelectedYear((y) => y - 1);
+    } else {
+      setSelectedMonth((m) => m - 1);
+    }
+  };
+
+  const goToNextMonth = () => {
+    if (selectedMonth === 12) {
+      setSelectedMonth(1);
+      setSelectedYear((y) => y + 1);
+    } else {
+      setSelectedMonth((m) => m + 1);
+    }
+  };
+
+  const copyToNextMonth = async () => {
+    const nextMonth = selectedMonth === 12 ? 1 : selectedMonth + 1;
+    const nextYear = selectedMonth === 12 ? selectedYear + 1 : selectedYear;
+
+    setCopying(true);
+    try {
+      // Fetch all current month's data
+      const { data: currentData } = await supabase
+        .from("staff_schedules")
+        .select("*")
+        .eq("schedule_month", selectedMonth)
+        .eq("schedule_year", selectedYear);
+
+      if (!currentData || currentData.length === 0) {
+        toast({ title: "Nothing to copy", description: "Current month has no schedule data.", variant: "destructive" });
+        setCopying(false);
+        return;
+      }
+
+      // Check if next month already has data
+      const { count } = await supabase
+        .from("staff_schedules")
+        .select("id", { count: "exact", head: true })
+        .eq("schedule_month", nextMonth)
+        .eq("schedule_year", nextYear);
+
+      if (count && count > 0) {
+        const confirmed = window.confirm(
+          `${MONTH_NAMES[nextMonth]} ${nextYear} already has ${count} schedule entries. Do you want to add the copied data alongside existing entries?`
+        );
+        if (!confirmed) {
+          setCopying(false);
+          return;
+        }
+      }
+
+      // Create copies without id and created_at
+      const newRows = currentData.map((row: any) => {
+        const { id, created_at, staff, ...rest } = row;
+        return {
+          ...rest,
+          schedule_month: nextMonth,
+          schedule_year: nextYear,
+        };
+      });
+
+      const { error } = await supabase.from("staff_schedules").insert(newRows as any);
+      if (error) throw error;
+
+      toast({ title: "Schedule copied", description: `Copied to ${MONTH_NAMES[nextMonth]} ${nextYear}` });
+      // Navigate to the next month
+      setSelectedMonth(nextMonth);
+      setSelectedYear(nextYear);
+    } catch (e: any) {
+      toast({ title: "Error copying", description: e.message, variant: "destructive" });
+    } finally {
+      setCopying(false);
+    }
+  };
 
   const getStaffForCell = (startTime: string, endTime: string, category: string, day: number) =>
     scheduleEntries.filter(
@@ -159,7 +241,9 @@ export default function StaffSchedule() {
       .eq("day_of_week", day)
       .eq("start_time", startTime)
       .eq("end_time", endTime)
-      .eq("class_category", category);
+      .eq("class_category", category)
+      .eq("schedule_month", selectedMonth)
+      .eq("schedule_year", selectedYear);
     toast({ title: "Staff removed" });
     fetchData();
   };
@@ -171,17 +255,17 @@ export default function StaffSchedule() {
   };
 
   const deleteTimeSlot = async (slot: TimeSlot) => {
-    // Delete all rows with this time range (assignments, events, and the marker)
     await supabase
       .from("staff_schedules")
       .delete()
       .eq("start_time", slot.start_time)
-      .eq("end_time", slot.end_time);
+      .eq("end_time", slot.end_time)
+      .eq("schedule_month", selectedMonth)
+      .eq("schedule_year", selectedYear);
     toast({ title: "Time slot removed" });
     fetchData();
   };
 
-  // Build rows: each time slot x each class category
   const rows: { slot: TimeSlot; category: string; rowIndex: number }[] = [];
   let idx = 1;
   timeSlots.forEach((slot) => {
@@ -193,9 +277,12 @@ export default function StaffSchedule() {
   return (
     <DashboardLayout>
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <h1 className="text-2xl font-bold">Staff Schedule</h1>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
+            <Button onClick={copyToNextMonth} size="sm" variant="outline" disabled={copying}>
+              <Copy className="h-4 w-4 mr-1" /> {copying ? "Copying..." : "Copy to Next Month"}
+            </Button>
             <Button onClick={() => setAddEventOpen(true)} size="sm" variant="outline">
               <CalendarPlus className="h-4 w-4 mr-1" /> Add Event
             </Button>
@@ -203,6 +290,19 @@ export default function StaffSchedule() {
               <Plus className="h-4 w-4 mr-1" /> Add Time Slot
             </Button>
           </div>
+        </div>
+
+        {/* Month navigation */}
+        <div className="flex items-center justify-center gap-3">
+          <Button variant="ghost" size="icon" onClick={goToPrevMonth}>
+            <ChevronLeft className="h-5 w-5" />
+          </Button>
+          <span className="text-lg font-semibold min-w-[180px] text-center">
+            {MONTH_NAMES[selectedMonth]} {selectedYear}
+          </span>
+          <Button variant="ghost" size="icon" onClick={goToNextMonth}>
+            <ChevronRight className="h-5 w-5" />
+          </Button>
         </div>
 
         <div className="overflow-x-auto border rounded-lg">
@@ -327,6 +427,8 @@ export default function StaffSchedule() {
           classCategory={cellDialog.classCategory}
           assignedStaffIds={cellDialog.assignedStaffIds}
           onSaved={fetchData}
+          scheduleMonth={selectedMonth}
+          scheduleYear={selectedYear}
         />
       )}
 
@@ -335,6 +437,8 @@ export default function StaffSchedule() {
         onOpenChange={setAddSlotOpen}
         onAdded={fetchData}
         nextSortOrder={timeSlots.length}
+        scheduleMonth={selectedMonth}
+        scheduleYear={selectedYear}
       />
 
       <AddEventDialog
@@ -342,6 +446,8 @@ export default function StaffSchedule() {
         onOpenChange={setAddEventOpen}
         onAdded={fetchData}
         timeSlots={timeSlots}
+        scheduleMonth={selectedMonth}
+        scheduleYear={selectedYear}
       />
     </DashboardLayout>
   );

@@ -40,9 +40,11 @@ interface AddEventDialogProps {
   onOpenChange: (open: boolean) => void;
   onAdded: () => void;
   timeSlots: TimeSlot[];
+  scheduleMonth: number;
+  scheduleYear: number;
 }
 
-export function AddEventDialog({ open, onOpenChange, onAdded, timeSlots }: AddEventDialogProps) {
+export function AddEventDialog({ open, onOpenChange, onAdded, timeSlots, scheduleMonth, scheduleYear }: AddEventDialogProps) {
   const [name, setName] = useState("");
   const [dayOfWeek, setDayOfWeek] = useState<number>(6);
   const [selectedSlotId, setSelectedSlotId] = useState("");
@@ -66,7 +68,6 @@ export function AddEventDialog({ open, onOpenChange, onAdded, timeSlots }: AddEv
     }
     setSaving(true);
     try {
-      // Insert one row per selected class category
       const rows = selectedCategories.map((cat) => ({
         event_name: name.trim(),
         event_color: color,
@@ -74,7 +75,8 @@ export function AddEventDialog({ open, onOpenChange, onAdded, timeSlots }: AddEv
         start_time: selectedSlot.start_time,
         end_time: selectedSlot.end_time,
         class_category: cat,
-        // staff_id is null for events
+        schedule_month: scheduleMonth,
+        schedule_year: scheduleYear,
       }));
       const { error } = await supabase.from("staff_schedules").insert(rows as any);
       if (error) throw error;

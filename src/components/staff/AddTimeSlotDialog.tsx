@@ -11,9 +11,11 @@ interface AddTimeSlotDialogProps {
   onOpenChange: (open: boolean) => void;
   onAdded: () => void;
   nextSortOrder: number;
+  scheduleMonth: number;
+  scheduleYear: number;
 }
 
-export function AddTimeSlotDialog({ open, onOpenChange, onAdded, nextSortOrder }: AddTimeSlotDialogProps) {
+export function AddTimeSlotDialog({ open, onOpenChange, onAdded, nextSortOrder, scheduleMonth, scheduleYear }: AddTimeSlotDialogProps) {
   const [startTime, setStartTime] = useState("10:00");
   const [endTime, setEndTime] = useState("11:00");
   const [saving, setSaving] = useState(false);
@@ -28,7 +30,8 @@ export function AddTimeSlotDialog({ open, onOpenChange, onAdded, nextSortOrder }
         end_time: endTime,
         sort_order: nextSortOrder,
         is_time_slot_marker: true,
-        // These are nullable now, no need to set staff_id, day_of_week, class_category
+        schedule_month: scheduleMonth,
+        schedule_year: scheduleYear,
       } as any);
       if (error) throw error;
       toast({ title: "Time slot added" });
