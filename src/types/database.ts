@@ -168,3 +168,14 @@ export interface ScheduleTimeSlot {
   sort_order: number;
   created_at: string;
 }
+
+export interface ScheduleEvent {
+  id: string;
+  name: string;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+  class_categories: string[];
+  color: string;
+  created_at: string;
+}
