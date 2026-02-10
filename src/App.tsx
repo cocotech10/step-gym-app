@@ -21,6 +21,7 @@ import CreateInvoice from "./pages/CreateInvoice";
 import InvoiceItems from "./pages/InvoiceItems";
 import Staff from "./pages/Staff";
 import StaffProfile from "./pages/StaffProfile";
+import StaffSchedule from "./pages/StaffSchedule";
 import Lessons from "./pages/Lessons";
 import CreateLesson from "./pages/CreateLesson";
 import LessonDetail from "./pages/LessonDetail";
@@ -56,6 +57,7 @@ const App = () => (
             <Route path="/invoice-items" element={<ProtectedRoute><InvoiceItems /></ProtectedRoute>} />
             <Route path="/staff" element={<ProtectedRoute><Staff /></ProtectedRoute>} />
             <Route path="/staff/:id" element={<ProtectedRoute><StaffProfile /></ProtectedRoute>} />
+            <Route path="/staff-schedule" element={<ProtectedRoute><StaffSchedule /></ProtectedRoute>} />
             <Route path="/lessons" element={<ProtectedRoute><Lessons /></ProtectedRoute>} />
             <Route path="/lessons/create" element={<ProtectedRoute><CreateLesson /></ProtectedRoute>} />
             <Route path="/lessons/:id" element={<ProtectedRoute><LessonDetail /></ProtectedRoute>} />

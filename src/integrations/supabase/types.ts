@@ -641,6 +641,30 @@ export type Database = {
         }
         Relationships: []
       }
+      schedule_time_slots: {
+        Row: {
+          created_at: string
+          end_time: string
+          id: string
+          sort_order: number
+          start_time: string
+        }
+        Insert: {
+          created_at?: string
+          end_time: string
+          id?: string
+          sort_order?: number
+          start_time: string
+        }
+        Update: {
+          created_at?: string
+          end_time?: string
+          id?: string
+          sort_order?: number
+          start_time?: string
+        }
+        Relationships: []
+      }
       staff: {
         Row: {
           address: string | null
@@ -721,6 +745,47 @@ export type Database = {
           },
           {
             foreignKeyName: "staff_rooms_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      staff_schedules: {
+        Row: {
+          class_category: string
+          created_at: string
+          day_of_week: number
+          end_time: string
+          id: string
+          notes: string | null
+          staff_id: string
+          start_time: string
+        }
+        Insert: {
+          class_category: string
+          created_at?: string
+          day_of_week: number
+          end_time: string
+          id?: string
+          notes?: string | null
+          staff_id: string
+          start_time: string
+        }
+        Update: {
+          class_category?: string
+          created_at?: string
+          day_of_week?: number
+          end_time?: string
+          id?: string
+          notes?: string | null
+          staff_id?: string
+          start_time?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_schedules_staff_id_fkey"
             columns: ["staff_id"]
             isOneToOne: false
             referencedRelation: "staff"
