@@ -38,6 +38,7 @@ interface TimeSlot {
   start_time: string;
   end_time: string;
   sort_order: number;
+  custom_categories: string[];
 }
 
 interface ScheduleEntry {
@@ -71,7 +72,7 @@ export default function StaffSchedule() {
       supabase.from("schedule_time_slots").select("*").order("sort_order"),
       supabase.from("staff_schedules").select("*, staff:staff_id(name)"),
     ]);
-    if (slotsRes.data) setTimeSlots(slotsRes.data as TimeSlot[]);
+    if (slotsRes.data) setTimeSlots(slotsRes.data.map((s: any) => ({ ...s, custom_categories: s.custom_categories ?? [] })) as TimeSlot[]);
     if (schedRes.data) {
       setScheduleEntries(
         schedRes.data.map((r: any) => ({
@@ -131,12 +132,36 @@ export default function StaffSchedule() {
     fetchData();
   };
 
-  // Build rows: each time slot x each class category
-  const rows: { slot: TimeSlot; category: string; rowIndex: number }[] = [];
+  const addCustomCategory = async (slot: TimeSlot) => {
+    const name = prompt("Enter custom category name (e.g. PRIVATE, MEETING/SHARING SESSION):");
+    if (!name?.trim()) return;
+    const updated = [...slot.custom_categories, name.trim().toUpperCase()];
+    await supabase.from("schedule_time_slots").update({ custom_categories: updated }).eq("id", slot.id);
+    toast({ title: "Category added" });
+    fetchData();
+  };
+
+  const removeCustomCategory = async (slot: TimeSlot, cat: string) => {
+    const updated = slot.custom_categories.filter((c) => c !== cat);
+    // Also delete schedule entries for this custom category
+    await supabase
+      .from("staff_schedules")
+      .delete()
+      .eq("start_time", slot.start_time)
+      .eq("end_time", slot.end_time)
+      .eq("class_category", cat);
+    await supabase.from("schedule_time_slots").update({ custom_categories: updated }).eq("id", slot.id);
+    toast({ title: "Category removed" });
+    fetchData();
+  };
+
+  // Build rows: each time slot x (default categories + custom categories)
+  const rows: { slot: TimeSlot; category: string; rowIndex: number; isCustom: boolean }[] = [];
   let idx = 1;
   timeSlots.forEach((slot) => {
-    CLASS_CATEGORIES.forEach((cat) => {
-      rows.push({ slot, category: cat, rowIndex: idx++ });
+    const allCategories = [...CLASS_CATEGORIES, ...slot.custom_categories];
+    allCategories.forEach((cat) => {
+      rows.push({ slot, category: cat, rowIndex: idx++, isCustom: !CLASS_CATEGORIES.includes(cat) });
     });
   });
 
@@ -173,17 +198,32 @@ export default function StaffSchedule() {
                   </td>
                 </tr>
               )}
-              {rows.map(({ slot, category, rowIndex }) => {
-                const isFirstInSlot = category === CLASS_CATEGORIES[0];
+              {rows.map(({ slot, category, rowIndex, isCustom }) => {
+                const allCategories = [...CLASS_CATEGORIES, ...slot.custom_categories];
+                const totalRows = allCategories.length;
+                const isFirstInSlot = category === allCategories[0];
                 return (
                   <tr key={`${slot.id}-${category}`} className="hover:bg-muted/50">
                     <td className="border px-2 py-1 text-center text-muted-foreground">{rowIndex}</td>
                     {isFirstInSlot ? (
-                      <td className="border px-2 py-1 text-center font-medium" rowSpan={CLASS_CATEGORIES.length}>
+                      <td className="border px-2 py-1 text-center font-medium" rowSpan={totalRows}>
                         {formatTime(slot.start_time)}-{formatTime(slot.end_time)}
                       </td>
                     ) : null}
-                    <td className="border px-2 py-1 text-center font-medium text-xs">{category}</td>
+                    <td className="border px-2 py-1 text-center font-medium text-xs">
+                      <div className="flex items-center justify-center gap-1">
+                        <span>{category}</span>
+                        {isCustom && (
+                          <button
+                            className="text-destructive hover:opacity-60"
+                            onClick={() => removeCustomCategory(slot, category)}
+                            title="Remove category"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
                     {DAYS.map((day) => {
                       const staff = getStaffForCell(slot.start_time, slot.end_time, category, day);
                       return (
@@ -218,15 +258,27 @@ export default function StaffSchedule() {
                       );
                     })}
                     {isFirstInSlot ? (
-                      <td className="border px-1 py-1 text-center" rowSpan={CLASS_CATEGORIES.length}>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6 text-destructive"
-                          onClick={() => deleteTimeSlot(slot)}
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
+                      <td className="border px-1 py-1 text-center" rowSpan={totalRows}>
+                        <div className="flex flex-col items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6"
+                            title="Add custom category"
+                            onClick={() => addCustomCategory(slot)}
+                          >
+                            <Plus className="h-3 w-3" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 text-destructive"
+                            title="Delete time slot"
+                            onClick={() => deleteTimeSlot(slot)}
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
                       </td>
                     ) : null}
                   </tr>
