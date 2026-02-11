@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Plus, Trash2, X, CalendarPlus, ChevronLeft, ChevronRight, Copy } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { ScheduleAssignDialog } from "@/components/staff/ScheduleAssignDialog";
 import { AddTimeSlotDialog } from "@/components/staff/AddTimeSlotDialog";
@@ -82,6 +84,9 @@ export default function StaffSchedule() {
   const [addSlotOpen, setAddSlotOpen] = useState(false);
   const [addEventOpen, setAddEventOpen] = useState(false);
   const [copying, setCopying] = useState(false);
+  const [copyDialogOpen, setCopyDialogOpen] = useState(false);
+  const [copyTargetMonth, setCopyTargetMonth] = useState(selectedMonth === 12 ? 1 : selectedMonth + 1);
+  const [copyTargetYear, setCopyTargetYear] = useState(selectedMonth === 12 ? selectedYear + 1 : selectedYear);
   const { toast } = useToast();
 
   const fetchData = useCallback(async () => {
@@ -152,13 +157,17 @@ export default function StaffSchedule() {
     }
   };
 
-  const copyToNextMonth = async () => {
-    const nextMonth = selectedMonth === 12 ? 1 : selectedMonth + 1;
-    const nextYear = selectedMonth === 12 ? selectedYear + 1 : selectedYear;
+  const copyToMonth = async () => {
+    const targetMonth = copyTargetMonth;
+    const targetYear = copyTargetYear;
+
+    if (targetMonth === selectedMonth && targetYear === selectedYear) {
+      toast({ title: "Cannot copy", description: "Target month is the same as the current month.", variant: "destructive" });
+      return;
+    }
 
     setCopying(true);
     try {
-      // Fetch all current month's data
       const { data: currentData } = await supabase
         .from("staff_schedules")
         .select("*")
@@ -171,16 +180,15 @@ export default function StaffSchedule() {
         return;
       }
 
-      // Check if next month already has data
       const { count } = await supabase
         .from("staff_schedules")
         .select("id", { count: "exact", head: true })
-        .eq("schedule_month", nextMonth)
-        .eq("schedule_year", nextYear);
+        .eq("schedule_month", targetMonth)
+        .eq("schedule_year", targetYear);
 
       if (count && count > 0) {
         const confirmed = window.confirm(
-          `${MONTH_NAMES[nextMonth]} ${nextYear} already has ${count} schedule entries. Do you want to add the copied data alongside existing entries?`
+          `${MONTH_NAMES[targetMonth]} ${targetYear} already has ${count} schedule entries. Do you want to add the copied data alongside existing entries?`
         );
         if (!confirmed) {
           setCopying(false);
@@ -188,23 +196,22 @@ export default function StaffSchedule() {
         }
       }
 
-      // Create copies without id and created_at
       const newRows = currentData.map((row: any) => {
         const { id, created_at, staff, ...rest } = row;
         return {
           ...rest,
-          schedule_month: nextMonth,
-          schedule_year: nextYear,
+          schedule_month: targetMonth,
+          schedule_year: targetYear,
         };
       });
 
       const { error } = await supabase.from("staff_schedules").insert(newRows as any);
       if (error) throw error;
 
-      toast({ title: "Schedule copied", description: `Copied to ${MONTH_NAMES[nextMonth]} ${nextYear}` });
-      // Navigate to the next month
-      setSelectedMonth(nextMonth);
-      setSelectedYear(nextYear);
+      toast({ title: "Schedule copied", description: `Copied to ${MONTH_NAMES[targetMonth]} ${targetYear}` });
+      setCopyDialogOpen(false);
+      setSelectedMonth(targetMonth);
+      setSelectedYear(targetYear);
     } catch (e: any) {
       toast({ title: "Error copying", description: e.message, variant: "destructive" });
     } finally {
@@ -280,8 +287,12 @@ export default function StaffSchedule() {
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h1 className="text-2xl font-bold">Staff Schedule</h1>
           <div className="flex gap-2 flex-wrap">
-            <Button onClick={copyToNextMonth} size="sm" variant="outline" disabled={copying}>
-              <Copy className="h-4 w-4 mr-1" /> {copying ? "Copying..." : "Copy to Next Month"}
+            <Button onClick={() => {
+              setCopyTargetMonth(selectedMonth === 12 ? 1 : selectedMonth + 1);
+              setCopyTargetYear(selectedMonth === 12 ? selectedYear + 1 : selectedYear);
+              setCopyDialogOpen(true);
+            }} size="sm" variant="outline">
+              <Copy className="h-4 w-4 mr-1" /> Copy Schedule
             </Button>
             <Button onClick={() => setAddEventOpen(true)} size="sm" variant="outline">
               <CalendarPlus className="h-4 w-4 mr-1" /> Add Event
@@ -414,7 +425,46 @@ export default function StaffSchedule() {
               })}
             </tbody>
           </table>
-        </div>
+      </div>
+
+      <Dialog open={copyDialogOpen} onOpenChange={setCopyDialogOpen}>
+        <DialogContent className="sm:max-w-[360px]">
+          <DialogHeader>
+            <DialogTitle>Copy Schedule To</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Copy all entries from <strong>{MONTH_NAMES[selectedMonth]} {selectedYear}</strong> to:
+          </p>
+          <div className="flex gap-2">
+            <Select value={String(copyTargetMonth)} onValueChange={(v) => setCopyTargetMonth(Number(v))}>
+              <SelectTrigger className="flex-1">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {MONTH_NAMES.slice(1).map((name, i) => (
+                  <SelectItem key={i + 1} value={String(i + 1)}>{name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={String(copyTargetYear)} onValueChange={(v) => setCopyTargetYear(Number(v))}>
+              <SelectTrigger className="w-[100px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Array.from({ length: 5 }, (_, i) => selectedYear - 1 + i).map((y) => (
+                  <SelectItem key={y} value={String(y)}>{y}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCopyDialogOpen(false)}>Cancel</Button>
+            <Button onClick={copyToMonth} disabled={copying}>
+              {copying ? "Copying..." : "Copy"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       </div>
 
       {cellDialog && (
