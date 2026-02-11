@@ -60,7 +60,7 @@ export function AppSidebar() {
   const collapsed = state === "collapsed";
   const { signOut, staffInfo } = useAuth();
 
-  const isActive = (url: string) => location.pathname.startsWith(url);
+  const isActive = (url: string) => location.pathname === url || (location.pathname.startsWith(url + "/"));
   const isStudentMenuActive = studentMenuItems.some(item => isActive(item.url));
   const isBillingMenuActive = billingMenuItems.some(item => isActive(item.url));
   const isStaffMenuActive = staffMenuItems.some(item => isActive(item.url));
