@@ -109,9 +109,6 @@ const Objectives = () => {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold tracking-tight">Objectives</h1>
-            <p className="text-muted-foreground">
-              Manage your exercise objectives library
-            </p>
           </div>
           <Button onClick={() => navigate("/objectives/create")}>
             <Plus className="mr-2 h-4 w-4" />
