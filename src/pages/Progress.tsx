@@ -10,6 +10,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface ProgressEvaluation {
   id: string;
@@ -36,6 +46,7 @@ export default function Progress() {
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const fetchEvaluations = async () => {
     setLoading(true);
@@ -80,10 +91,6 @@ export default function Progress() {
   }, []);
 
   const handleDelete = async (evaluationId: string) => {
-    if (!confirm("Are you sure you want to delete this evaluation? This will also remove it from all assigned students' records.")) {
-      return;
-    }
-
     const { error } = await supabase
       .from("progress_evaluations")
       .delete()
@@ -96,6 +103,7 @@ export default function Progress() {
       toast.success("Evaluation deleted");
       fetchEvaluations();
     }
+    setDeleteId(null);
   };
 
   const toggleExpand = (id: string) => {
@@ -196,7 +204,7 @@ export default function Progress() {
                         <Button
                           variant="destructive"
                           size="icon"
-                          onClick={() => handleDelete(evaluation.id)}
+                          onClick={() => setDeleteId(evaluation.id)}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -252,6 +260,26 @@ export default function Progress() {
           </div>
         )}
       </div>
+
+      <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Evaluation</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this evaluation? This will also remove it from all assigned students' records.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => deleteId && handleDelete(deleteId)}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   );
 }
