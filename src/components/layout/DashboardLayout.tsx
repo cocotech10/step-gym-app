@@ -14,7 +14,6 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         <main className="flex-1 flex flex-col min-w-0">
           <header className="h-14 border-b flex items-center px-3 md:px-4 bg-background shrink-0">
             <SidebarTrigger />
-            <h1 className="ml-3 md:ml-4 text-base md:text-lg font-semibold truncate">Step Gym Admin</h1>
           </header>
           <div className="flex-1 p-3 md:p-6 overflow-auto bg-muted/30">
             {children}
