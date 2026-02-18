@@ -359,11 +359,11 @@ export default function RoomDetail() {
         </div>
 
         {/* Main Layout: Sidebar + Day View */}
-        <div className="flex gap-6">
+        <div className="flex flex-col lg:flex-row gap-4 lg:gap-6">
           {/* Left Sidebar */}
-          <div className="w-[280px] flex-shrink-0 space-y-4">
+          <div className="w-full lg:w-[280px] lg:flex-shrink-0 space-y-4 flex flex-col sm:flex-row sm:flex-wrap lg:flex-col gap-4 lg:gap-4">
             {/* Mini Calendar */}
-            <Card>
+            <Card className="sm:flex-1 lg:flex-none">
               <CardContent className="p-3">
                 <div className="flex items-center justify-between mb-2">
                   <Button 
@@ -414,7 +414,7 @@ export default function RoomDetail() {
             </Card>
 
             {/* Staff Filter */}
-            <Card>
+            <Card className="sm:flex-1 lg:flex-none">
               <CardHeader className="pb-3 pt-4 px-4">
                 <CardTitle className="text-sm flex items-center gap-2">
                   <Users className="h-4 w-4" />
@@ -450,7 +450,7 @@ export default function RoomDetail() {
             </Card>
 
             {/* Room Switcher */}
-            <Card>
+            <Card className="sm:flex-1 lg:flex-none">
               <CardHeader className="pb-3 pt-4 px-4">
                 <CardTitle className="text-sm flex items-center gap-2">
                   <DoorOpen className="h-4 w-4" />
@@ -475,7 +475,7 @@ export default function RoomDetail() {
           </div>
 
           {/* Right: Day View */}
-          <Card className="flex-1">
+          <Card className="flex-1 min-w-0">
             <CardHeader className="pb-3 border-b">
               <div className="flex items-center gap-4">
                 <div className="text-center">
