@@ -21,6 +21,9 @@ import { Room } from "@/types/database";
 import { toast } from "sonner";
 import { Eye, EyeOff } from "lucide-react";
 
+const CLASS_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN"] as const;
+type ClassCategory = typeof CLASS_CATEGORIES[number];
+
 interface AddStaffDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -43,9 +46,24 @@ export function AddStaffDialog({
     role: "teacher",
     status: "active",
     joining_date: new Date().toISOString().split("T")[0],
+    class_category: "",
   });
   const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
   const [showPassword, setShowPassword] = useState(false);
+
+  // Rooms filtered by the selected class
+  const classRooms = formData.class_category
+    ? rooms.filter((r) => r.name.startsWith(formData.class_category + " "))
+    : rooms;
+
+  const handleClassChange = (value: string) => {
+    setFormData((prev) => ({ ...prev, class_category: value }));
+    // Auto-select all rooms from this class
+    const autoRooms = value
+      ? rooms.filter((r) => r.name.startsWith(value + " ")).map((r) => r.id)
+      : [];
+    setSelectedRoomIds(autoRooms);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,13 +72,11 @@ export function AddStaffDialog({
       return;
     }
 
-    // If password is provided, email is required
     if (formData.password && !formData.email) {
       toast.error("Email is required when setting a password");
       return;
     }
 
-    // Validate password length
     if (formData.password && formData.password.length < 6) {
       toast.error("Password must be at least 6 characters");
       return;
@@ -68,7 +84,6 @@ export function AddStaffDialog({
 
     setLoading(true);
 
-    // If password is provided, create auth user first
     if (formData.email && formData.password) {
       const { data: authResult, error: authError } = await supabase.functions.invoke(
         "create-staff-user",
@@ -84,7 +99,6 @@ export function AddStaffDialog({
       }
     }
 
-    // Insert staff
     const { data: staffData, error: staffError } = await supabase
       .from("staff")
       .insert({
@@ -94,6 +108,7 @@ export function AddStaffDialog({
         role: formData.role,
         status: formData.status,
         joining_date: formData.joining_date || null,
+        class_category: formData.class_category || null,
       })
       .select()
       .single();
@@ -104,7 +119,6 @@ export function AddStaffDialog({
       return;
     }
 
-    // Insert staff rooms
     if (selectedRoomIds.length > 0 && staffData) {
       const roomInserts = selectedRoomIds.map((roomId) => ({
         staff_id: staffData.id,
@@ -114,8 +128,8 @@ export function AddStaffDialog({
     }
 
     toast.success(
-      formData.password 
-        ? "Staff added successfully with login access" 
+      formData.password
+        ? "Staff added successfully with login access"
         : "Staff added successfully"
     );
     setFormData({
@@ -126,6 +140,7 @@ export function AddStaffDialog({
       role: "teacher",
       status: "active",
       joining_date: new Date().toISOString().split("T")[0],
+      class_category: "",
     });
     setSelectedRoomIds([]);
     setLoading(false);
@@ -266,10 +281,33 @@ export function AddStaffDialog({
             />
           </div>
 
+          {/* Class */}
+          <div className="space-y-2">
+            <Label htmlFor="class_category">Class</Label>
+            <Select
+              value={formData.class_category || "none"}
+              onValueChange={(value) => handleClassChange(value === "none" ? "" : value)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select class" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">None</SelectItem>
+                {CLASS_CATEGORIES.map((cat) => (
+                  <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              Selecting a class auto-assigns its rooms. You can adjust rooms below.
+            </p>
+          </div>
+
+          {/* Rooms */}
           <div className="space-y-2">
             <Label>Assign to Rooms</Label>
             <div className="grid grid-cols-2 gap-2 max-h-32 overflow-y-auto border rounded-md p-2">
-              {rooms.map((room) => (
+              {classRooms.map((room) => (
                 <div key={room.id} className="flex items-center space-x-2">
                   <Checkbox
                     id={`add-room-${room.id}`}
@@ -281,7 +319,7 @@ export function AddStaffDialog({
                   </Label>
                 </div>
               ))}
-              {rooms.length === 0 && (
+              {classRooms.length === 0 && (
                 <p className="text-muted-foreground text-sm col-span-2">No rooms available</p>
               )}
             </div>

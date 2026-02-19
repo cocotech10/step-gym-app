@@ -12,6 +12,13 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
+const classCategoryColors: Record<string, string> = {
+  BABY: "bg-pink-100 text-pink-700",
+  TODDLER: "bg-yellow-100 text-yellow-700",
+  KIDS: "bg-blue-100 text-blue-700",
+  PRETEEN: "bg-purple-100 text-purple-700",
+};
+
 interface StaffTableProps {
   staff: Staff[];
   loading: boolean;
@@ -33,8 +40,9 @@ export function StaffTable({ staff, loading, onStaffClick }: StaffTableProps) {
             <TableRow>
               <TableHead>Name</TableHead>
               <TableHead>Role</TableHead>
-              <TableHead>Phone</TableHead>
-              <TableHead>Rooms</TableHead>
+              <TableHead className="hidden sm:table-cell">Class</TableHead>
+              <TableHead className="min-w-[120px] hidden md:table-cell">Phone</TableHead>
+              <TableHead className="min-w-[150px] hidden lg:table-cell">Rooms</TableHead>
               <TableHead>Status</TableHead>
             </TableRow>
           </TableHeader>
@@ -75,6 +83,7 @@ export function StaffTable({ staff, loading, onStaffClick }: StaffTableProps) {
             <TableRow>
               <TableHead className="min-w-[180px]">Name</TableHead>
               <TableHead className="min-w-[100px]">Role</TableHead>
+              <TableHead className="min-w-[90px] hidden sm:table-cell">Class</TableHead>
               <TableHead className="min-w-[120px] hidden md:table-cell">Phone</TableHead>
               <TableHead className="min-w-[150px] hidden lg:table-cell">Rooms</TableHead>
               <TableHead className="min-w-[80px]">Status</TableHead>
@@ -105,6 +114,15 @@ export function StaffTable({ staff, loading, onStaffClick }: StaffTableProps) {
                   <Badge variant="outline" className="text-xs">
                     {roleLabels[s.role] || s.role}
                   </Badge>
+                </TableCell>
+                <TableCell className="hidden sm:table-cell">
+                  {s.class_category ? (
+                    <Badge className={cn("text-xs", classCategoryColors[s.class_category] || "bg-muted text-muted-foreground")}>
+                      {s.class_category}
+                    </Badge>
+                  ) : (
+                    <span className="text-muted-foreground">-</span>
+                  )}
                 </TableCell>
                 <TableCell className="hidden md:table-cell">{s.phone_number || "-"}</TableCell>
                 <TableCell className="hidden lg:table-cell">
