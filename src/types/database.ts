@@ -136,6 +136,7 @@ export interface Staff {
   employee_code: string | null;
   joining_date: string | null;
   photo_url: string | null;
+  class_category: string | null;
   created_at: string;
   updated_at: string;
   rooms?: Room[];

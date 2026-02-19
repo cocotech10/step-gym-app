@@ -51,6 +51,8 @@ export default function StaffProfile() {
   const [uploading, setUploading] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
 
+  const CLASS_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN"] as const;
+
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -62,6 +64,7 @@ export default function StaffProfile() {
     status: "active",
     joining_date: "",
     photo_url: "",
+    class_category: "",
   });
 
   const fetchStaff = async () => {
@@ -101,6 +104,7 @@ export default function StaffProfile() {
       status: staffData.status || "active",
       joining_date: staffData.joining_date || "",
       photo_url: staffData.photo_url || "",
+      class_category: (staffData as any).class_category || "",
     });
     setSelectedRoomIds(staffRoomsData?.map((sr) => sr.room_id) || []);
     setLoading(false);
@@ -118,6 +122,16 @@ export default function StaffProfile() {
 
   const handleInputChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleClassChange = (value: string) => {
+    const cat = value === "none" ? "" : value;
+    setFormData((prev) => ({ ...prev, class_category: cat }));
+    // Auto-assign all rooms belonging to this class
+    if (cat) {
+      const autoRooms = rooms.filter((r) => r.name.startsWith(cat + " ")).map((r) => r.id);
+      setSelectedRoomIds(autoRooms);
+    }
   };
 
   const handleRoomToggle = (roomId: string) => {
@@ -172,7 +186,8 @@ export default function StaffProfile() {
         status: formData.status,
         joining_date: formData.joining_date || null,
         photo_url: formData.photo_url || null,
-      })
+        class_category: formData.class_category || null,
+      } as any)
       .eq("id", id);
 
     if (updateError) {
@@ -228,6 +243,7 @@ export default function StaffProfile() {
         status: staff.status || "active",
         joining_date: staff.joining_date || "",
         photo_url: staff.photo_url || "",
+        class_category: staff.class_category || "",
       });
     }
     setIsEditing(false);
@@ -351,8 +367,9 @@ export default function StaffProfile() {
                     <Building2 className="h-5 w-5 text-primary" />
                   </div>
                   <div>
-                    <p className="text-sm text-primary font-medium">Assigned Rooms</p>
+                    <p className="text-sm text-primary font-medium">Class / Rooms</p>
                     <p className="font-semibold">
+                      {formData.class_category && <span className="mr-1">{formData.class_category} —</span>}
                       {staffRooms.length > 0 ? staffRooms.map(r => r.name).join(", ") : "-"}
                     </p>
                   </div>
@@ -587,28 +604,58 @@ export default function StaffProfile() {
                 </div>
               </div>
 
+              {/* Class */}
+              <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                <div className="text-muted-foreground">Class</div>
+                <div className="md:col-span-2">
+                  {isEditing ? (
+                    <Select
+                      value={formData.class_category || "none"}
+                      onValueChange={handleClassChange}
+                    >
+                      <SelectTrigger className="w-full md:w-48">
+                        <SelectValue placeholder="Select class" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">None</SelectItem>
+                        {CLASS_CATEGORIES.map((cat) => (
+                          <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <span className="font-medium">{formData.class_category || "-"}</span>
+                  )}
+                </div>
+              </div>
+
               {/* Rooms */}
               <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
                 <div className="text-muted-foreground">Assigned Rooms</div>
                 <div className="md:col-span-2">
                   {isEditing ? (
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                      {rooms.map((room) => (
-                        <div key={room.id} className="flex items-center space-x-2">
-                          <Checkbox
-                            id={`room-${room.id}`}
-                            checked={selectedRoomIds.includes(room.id)}
-                            onCheckedChange={() => handleRoomToggle(room.id)}
-                          />
-                          <Label htmlFor={`room-${room.id}`} className="text-sm cursor-pointer">
-                            {room.name}
-                          </Label>
-                        </div>
-                      ))}
-                      {rooms.length === 0 && (
-                        <p className="text-muted-foreground text-sm">No rooms available</p>
-                      )}
-                    </div>
+                    <>
+                      <p className="text-xs text-muted-foreground mb-2">
+                        Changing class above auto-assigns rooms. You can also manually adjust below.
+                      </p>
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                        {rooms.map((room) => (
+                          <div key={room.id} className="flex items-center space-x-2">
+                            <Checkbox
+                              id={`room-${room.id}`}
+                              checked={selectedRoomIds.includes(room.id)}
+                              onCheckedChange={() => handleRoomToggle(room.id)}
+                            />
+                            <Label htmlFor={`room-${room.id}`} className="text-sm cursor-pointer">
+                              {room.name}
+                            </Label>
+                          </div>
+                        ))}
+                        {rooms.length === 0 && (
+                          <p className="text-muted-foreground text-sm">No rooms available</p>
+                        )}
+                      </div>
+                    </>
                   ) : (
                     <div className="flex flex-wrap gap-2">
                       {staffRooms.length > 0 ? (
