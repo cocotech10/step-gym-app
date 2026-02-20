@@ -41,7 +41,6 @@ export function StaffTable({ staff, loading, onStaffClick }: StaffTableProps) {
               <TableHead>Name</TableHead>
               <TableHead>Role</TableHead>
               <TableHead className="hidden sm:table-cell">Class</TableHead>
-              <TableHead className="min-w-[120px] hidden md:table-cell">Phone</TableHead>
               <TableHead>Status</TableHead>
             </TableRow>
           </TableHeader>
@@ -56,7 +55,6 @@ export function StaffTable({ staff, loading, onStaffClick }: StaffTableProps) {
                 </TableCell>
                 <TableCell><Skeleton className="h-4 w-20" /></TableCell>
                 <TableCell className="hidden sm:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
-                <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-32" /></TableCell>
                 <TableCell><Skeleton className="h-6 w-16" /></TableCell>
               </TableRow>
             ))}
@@ -83,7 +81,6 @@ export function StaffTable({ staff, loading, onStaffClick }: StaffTableProps) {
               <TableHead className="min-w-[180px]">Name</TableHead>
               <TableHead className="min-w-[100px]">Role</TableHead>
               <TableHead className="min-w-[120px] hidden sm:table-cell">Class</TableHead>
-              <TableHead className="min-w-[120px] hidden md:table-cell">Phone</TableHead>
               <TableHead className="min-w-[80px]">Status</TableHead>
             </TableRow>
           </TableHeader>
@@ -126,7 +123,6 @@ export function StaffTable({ staff, loading, onStaffClick }: StaffTableProps) {
                     <span className="text-muted-foreground">-</span>
                   )}
                 </TableCell>
-                <TableCell className="hidden md:table-cell">{s.phone_number || "-"}</TableCell>
                 <TableCell>
                   <Badge
                     variant={s.status === "active" ? "default" : "secondary"}
