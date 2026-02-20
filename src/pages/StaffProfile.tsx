@@ -32,11 +32,21 @@ import { supabase } from "@/integrations/supabase/client";
 import { Staff, Room } from "@/types/database";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { cn } from "@/lib/utils";
 
 const roleLabels: Record<string, string> = {
   super_admin: "Super Admin",
   administrator: "Administrator",
   teacher: "Teacher",
+};
+
+const CLASS_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN"] as const;
+
+const classCategoryColors: Record<string, string> = {
+  BABY: "bg-pink-100 text-pink-700",
+  TODDLER: "bg-yellow-100 text-yellow-700",
+  KIDS: "bg-blue-100 text-blue-700",
+  PRETEEN: "bg-purple-100 text-purple-700",
 };
 
 export default function StaffProfile() {
@@ -46,12 +56,11 @@ export default function StaffProfile() {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [staffRooms, setStaffRooms] = useState<Room[]>([]);
   const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
+  const [selectedClasses, setSelectedClasses] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
-
-  const CLASS_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN"] as const;
 
   const [formData, setFormData] = useState({
     name: "",
@@ -64,8 +73,12 @@ export default function StaffProfile() {
     status: "active",
     joining_date: "",
     photo_url: "",
-    class_category: "",
   });
+
+  // Rooms filtered by selected classes
+  const classRooms = selectedClasses.length > 0
+    ? rooms.filter((r) => selectedClasses.some((cat) => r.name.startsWith(cat + " ")))
+    : rooms;
 
   const fetchStaff = async () => {
     if (!id) return;
@@ -90,9 +103,11 @@ export default function StaffProfile() {
       .eq("staff_id", id);
 
     const assignedRooms = staffRoomsData?.map((sr: any) => sr.rooms).filter(Boolean) || [];
+    const classCategories: string[] = (staffData as any).class_category || [];
 
-    setStaff(staffData as Staff);
+    setStaff(staffData as unknown as Staff);
     setStaffRooms(assignedRooms);
+    setSelectedClasses(classCategories);
     setFormData({
       name: staffData.name || "",
       email: staffData.email || "",
@@ -104,7 +119,6 @@ export default function StaffProfile() {
       status: staffData.status || "active",
       joining_date: staffData.joining_date || "",
       photo_url: staffData.photo_url || "",
-      class_category: (staffData as any).class_category || "",
     });
     setSelectedRoomIds(staffRoomsData?.map((sr) => sr.room_id) || []);
     setLoading(false);
@@ -124,14 +138,20 @@ export default function StaffProfile() {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleClassChange = (value: string) => {
-    const cat = value === "none" ? "" : value;
-    setFormData((prev) => ({ ...prev, class_category: cat }));
-    // Auto-assign all rooms belonging to this class
-    if (cat) {
-      const autoRooms = rooms.filter((r) => r.name.startsWith(cat + " ")).map((r) => r.id);
+  const handleClassToggle = (cat: string) => {
+    setSelectedClasses((prev) => {
+      const newClasses = prev.includes(cat)
+        ? prev.filter((c) => c !== cat)
+        : [...prev, cat];
+      
+      // Auto-assign rooms for the selected classes
+      const autoRooms = rooms
+        .filter((r) => newClasses.some((c) => r.name.startsWith(c + " ")))
+        .map((r) => r.id);
       setSelectedRoomIds(autoRooms);
-    }
+      
+      return newClasses;
+    });
   };
 
   const handleRoomToggle = (roomId: string) => {
@@ -186,7 +206,7 @@ export default function StaffProfile() {
         status: formData.status,
         joining_date: formData.joining_date || null,
         photo_url: formData.photo_url || null,
-        class_category: formData.class_category || null,
+        class_category: selectedClasses.length > 0 ? selectedClasses : null,
       } as any)
       .eq("id", id);
 
@@ -230,7 +250,6 @@ export default function StaffProfile() {
   };
 
   const handleCancelEdit = () => {
-    // Reset form data to original staff data
     if (staff) {
       setFormData({
         name: staff.name || "",
@@ -243,8 +262,8 @@ export default function StaffProfile() {
         status: staff.status || "active",
         joining_date: staff.joining_date || "",
         photo_url: staff.photo_url || "",
-        class_category: staff.class_category || "",
       });
+      setSelectedClasses(staff.class_category || []);
     }
     setIsEditing(false);
   };
@@ -367,11 +386,18 @@ export default function StaffProfile() {
                     <Building2 className="h-5 w-5 text-primary" />
                   </div>
                   <div>
-                    <p className="text-sm text-primary font-medium">Class / Rooms</p>
-                    <p className="font-semibold">
-                      {formData.class_category && <span className="mr-1">{formData.class_category} —</span>}
-                      {staffRooms.length > 0 ? staffRooms.map(r => r.name).join(", ") : "-"}
-                    </p>
+                    <p className="text-sm text-primary font-medium">Class</p>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {selectedClasses.length > 0 ? (
+                        selectedClasses.map((cat) => (
+                          <Badge key={cat} className={cn("text-xs", classCategoryColors[cat] || "bg-muted text-muted-foreground")}>
+                            {cat}
+                          </Badge>
+                        ))
+                      ) : (
+                        <span className="font-semibold">-</span>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -604,42 +630,64 @@ export default function StaffProfile() {
                 </div>
               </div>
 
-              {/* Class */}
+              {/* Class - multi-select */}
               <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
                 <div className="text-muted-foreground">Class</div>
                 <div className="md:col-span-2">
                   {isEditing ? (
-                    <Select
-                      value={formData.class_category || "none"}
-                      onValueChange={handleClassChange}
-                    >
-                      <SelectTrigger className="w-full md:w-48">
-                        <SelectValue placeholder="Select class" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">None</SelectItem>
-                        {CLASS_CATEGORIES.map((cat) => (
-                          <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap gap-2 mb-2">
+                        {selectedClasses.map((cat) => (
+                          <Badge key={cat} variant="secondary" className="gap-1">
+                            {cat}
+                            <button type="button" onClick={() => handleClassToggle(cat)}>
+                              <X className="h-3 w-3" />
+                            </button>
+                          </Badge>
                         ))}
-                      </SelectContent>
-                    </Select>
+                      </div>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                        {CLASS_CATEGORIES.map((cat) => (
+                          <div key={cat} className="flex items-center space-x-2">
+                            <Checkbox
+                              id={`profile-class-${cat}`}
+                              checked={selectedClasses.includes(cat)}
+                              onCheckedChange={() => handleClassToggle(cat)}
+                            />
+                            <Label htmlFor={`profile-class-${cat}`} className="text-sm cursor-pointer">
+                              {cat}
+                            </Label>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   ) : (
-                    <span className="font-medium">{formData.class_category || "-"}</span>
+                    <div className="flex flex-wrap gap-1">
+                      {selectedClasses.length > 0 ? (
+                        selectedClasses.map((cat) => (
+                          <Badge key={cat} className={cn("text-xs", classCategoryColors[cat] || "bg-muted text-muted-foreground")}>
+                            {cat}
+                          </Badge>
+                        ))
+                      ) : (
+                        <span className="font-medium">-</span>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
 
-              {/* Rooms */}
+              {/* Rooms - filtered by selected classes */}
               <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
                 <div className="text-muted-foreground">Assigned Rooms</div>
                 <div className="md:col-span-2">
                   {isEditing ? (
                     <>
                       <p className="text-xs text-muted-foreground mb-2">
-                        Changing class above auto-assigns rooms. You can also manually adjust below.
+                        Rooms are filtered by selected classes. You can manually adjust below.
                       </p>
                       <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                        {rooms.map((room) => (
+                        {classRooms.map((room) => (
                           <div key={room.id} className="flex items-center space-x-2">
                             <Checkbox
                               id={`room-${room.id}`}
@@ -651,8 +699,10 @@ export default function StaffProfile() {
                             </Label>
                           </div>
                         ))}
-                        {rooms.length === 0 && (
-                          <p className="text-muted-foreground text-sm">No rooms available</p>
+                        {classRooms.length === 0 && (
+                          <p className="text-muted-foreground text-sm">
+                            {selectedClasses.length === 0 ? "Select a class first" : "No rooms available"}
+                          </p>
                         )}
                       </div>
                     </>
