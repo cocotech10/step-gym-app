@@ -16,13 +16,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { Room } from "@/types/database";
 import { toast } from "sonner";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, X } from "lucide-react";
 
 const CLASS_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN"] as const;
-type ClassCategory = typeof CLASS_CATEGORIES[number];
 
 interface AddStaffDialogProps {
   open: boolean;
@@ -46,23 +46,30 @@ export function AddStaffDialog({
     role: "teacher",
     status: "active",
     joining_date: new Date().toISOString().split("T")[0],
-    class_category: "",
   });
+  const [selectedClasses, setSelectedClasses] = useState<string[]>([]);
   const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
   const [showPassword, setShowPassword] = useState(false);
 
-  // Rooms filtered by the selected class
-  const classRooms = formData.class_category
-    ? rooms.filter((r) => r.name.startsWith(formData.class_category + " "))
+  // Rooms filtered by the selected classes
+  const classRooms = selectedClasses.length > 0
+    ? rooms.filter((r) => selectedClasses.some((cat) => r.name.startsWith(cat + " ")))
     : rooms;
 
-  const handleClassChange = (value: string) => {
-    setFormData((prev) => ({ ...prev, class_category: value }));
-    // Auto-select all rooms from this class
-    const autoRooms = value
-      ? rooms.filter((r) => r.name.startsWith(value + " ")).map((r) => r.id)
-      : [];
-    setSelectedRoomIds(autoRooms);
+  const handleClassToggle = (cat: string) => {
+    setSelectedClasses((prev) => {
+      const newClasses = prev.includes(cat)
+        ? prev.filter((c) => c !== cat)
+        : [...prev, cat];
+      
+      // Auto-select rooms for new classes, remove rooms from removed classes
+      const autoRooms = rooms
+        .filter((r) => newClasses.some((c) => r.name.startsWith(c + " ")))
+        .map((r) => r.id);
+      setSelectedRoomIds(autoRooms);
+      
+      return newClasses;
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -108,7 +115,7 @@ export function AddStaffDialog({
         role: formData.role,
         status: formData.status,
         joining_date: formData.joining_date || null,
-        class_category: formData.class_category || null,
+        class_category: selectedClasses.length > 0 ? selectedClasses : null,
       })
       .select()
       .single();
@@ -140,8 +147,8 @@ export function AddStaffDialog({
       role: "teacher",
       status: "active",
       joining_date: new Date().toISOString().split("T")[0],
-      class_category: "",
     });
+    setSelectedClasses([]);
     setSelectedRoomIds([]);
     setLoading(false);
     onOpenChange(false);
@@ -281,29 +288,39 @@ export function AddStaffDialog({
             />
           </div>
 
-          {/* Class */}
+          {/* Classes - multi-select */}
           <div className="space-y-2">
-            <Label htmlFor="class_category">Class</Label>
-            <Select
-              value={formData.class_category || "none"}
-              onValueChange={(value) => handleClassChange(value === "none" ? "" : value)}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select class" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">None</SelectItem>
-                {CLASS_CATEGORIES.map((cat) => (
-                  <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label>Class</Label>
+            <div className="flex flex-wrap gap-2 mb-2">
+              {selectedClasses.map((cat) => (
+                <Badge key={cat} variant="secondary" className="gap-1">
+                  {cat}
+                  <button type="button" onClick={() => handleClassToggle(cat)}>
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2 border rounded-md p-2">
+              {CLASS_CATEGORIES.map((cat) => (
+                <div key={cat} className="flex items-center space-x-2">
+                  <Checkbox
+                    id={`add-class-${cat}`}
+                    checked={selectedClasses.includes(cat)}
+                    onCheckedChange={() => handleClassToggle(cat)}
+                  />
+                  <Label htmlFor={`add-class-${cat}`} className="text-sm cursor-pointer">
+                    {cat}
+                  </Label>
+                </div>
+              ))}
+            </div>
             <p className="text-xs text-muted-foreground">
-              Selecting a class auto-assigns its rooms. You can adjust rooms below.
+              Selecting classes auto-assigns their rooms. You can adjust rooms below.
             </p>
           </div>
 
-          {/* Rooms */}
+          {/* Rooms - filtered by selected classes */}
           <div className="space-y-2">
             <Label>Assign to Rooms</Label>
             <div className="grid grid-cols-2 gap-2 max-h-32 overflow-y-auto border rounded-md p-2">
@@ -320,7 +337,9 @@ export function AddStaffDialog({
                 </div>
               ))}
               {classRooms.length === 0 && (
-                <p className="text-muted-foreground text-sm col-span-2">No rooms available</p>
+                <p className="text-muted-foreground text-sm col-span-2">
+                  {selectedClasses.length === 0 ? "Select a class first" : "No rooms available"}
+                </p>
               )}
             </div>
           </div>

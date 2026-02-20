@@ -42,7 +42,6 @@ export function StaffTable({ staff, loading, onStaffClick }: StaffTableProps) {
               <TableHead>Role</TableHead>
               <TableHead className="hidden sm:table-cell">Class</TableHead>
               <TableHead className="min-w-[120px] hidden md:table-cell">Phone</TableHead>
-              <TableHead className="min-w-[150px] hidden lg:table-cell">Rooms</TableHead>
               <TableHead>Status</TableHead>
             </TableRow>
           </TableHeader>
@@ -56,8 +55,8 @@ export function StaffTable({ staff, loading, onStaffClick }: StaffTableProps) {
                   </div>
                 </TableCell>
                 <TableCell><Skeleton className="h-4 w-20" /></TableCell>
-                <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                <TableCell className="hidden sm:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
+                <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-32" /></TableCell>
                 <TableCell><Skeleton className="h-6 w-16" /></TableCell>
               </TableRow>
             ))}
@@ -83,9 +82,8 @@ export function StaffTable({ staff, loading, onStaffClick }: StaffTableProps) {
             <TableRow>
               <TableHead className="min-w-[180px]">Name</TableHead>
               <TableHead className="min-w-[100px]">Role</TableHead>
-              <TableHead className="min-w-[90px] hidden sm:table-cell">Class</TableHead>
+              <TableHead className="min-w-[120px] hidden sm:table-cell">Class</TableHead>
               <TableHead className="min-w-[120px] hidden md:table-cell">Phone</TableHead>
-              <TableHead className="min-w-[150px] hidden lg:table-cell">Rooms</TableHead>
               <TableHead className="min-w-[80px]">Status</TableHead>
             </TableRow>
           </TableHeader>
@@ -116,33 +114,19 @@ export function StaffTable({ staff, loading, onStaffClick }: StaffTableProps) {
                   </Badge>
                 </TableCell>
                 <TableCell className="hidden sm:table-cell">
-                  {s.class_category ? (
-                    <Badge className={cn("text-xs", classCategoryColors[s.class_category] || "bg-muted text-muted-foreground")}>
-                      {s.class_category}
-                    </Badge>
+                  {s.class_category && s.class_category.length > 0 ? (
+                    <div className="flex flex-wrap gap-1">
+                      {s.class_category.map((cat) => (
+                        <Badge key={cat} className={cn("text-xs", classCategoryColors[cat] || "bg-muted text-muted-foreground")}>
+                          {cat}
+                        </Badge>
+                      ))}
+                    </div>
                   ) : (
                     <span className="text-muted-foreground">-</span>
                   )}
                 </TableCell>
                 <TableCell className="hidden md:table-cell">{s.phone_number || "-"}</TableCell>
-                <TableCell className="hidden lg:table-cell">
-                  <div className="flex flex-wrap gap-1">
-                    {s.rooms && s.rooms.length > 0 ? (
-                      s.rooms.slice(0, 2).map((room) => (
-                        <Badge key={room.id} variant="secondary" className="text-xs">
-                          {room.name}
-                        </Badge>
-                      ))
-                    ) : (
-                      <span className="text-muted-foreground">-</span>
-                    )}
-                    {s.rooms && s.rooms.length > 2 && (
-                      <Badge variant="secondary" className="text-xs">
-                        +{s.rooms.length - 2}
-                      </Badge>
-                    )}
-                  </div>
-                </TableCell>
                 <TableCell>
                   <Badge
                     variant={s.status === "active" ? "default" : "secondary"}
