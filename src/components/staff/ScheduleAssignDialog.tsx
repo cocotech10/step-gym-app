@@ -206,35 +206,23 @@ export function ScheduleAssignDialog({
     return { recommended, label };
   };
 
+  // Filter out staff who would exceed 2 consecutive hours
+  const entriesExcludingCurrentCell = scheduleEntries.filter(
+    (e) => !(e.start_time === startTime && e.end_time === endTime && e.class_category === classCategory && e.day_of_week === dayOfWeek)
+  );
+
+  const availableStaff = staffList.filter((s) => {
+    // Always show already-selected staff
+    if (selectedIds.includes(s.id)) return true;
+    return !checkConsecutiveHours(
+      s.id, dayOfWeek, startTime, endTime,
+      entriesExcludingCurrentCell, timeSlots, selectedIds, classCategory
+    );
+  });
+
   const handleSave = async () => {
     setSaving(true);
     try {
-      // Check consecutive hours for each selected staff
-      for (const staffId of selectedIds) {
-        const staff = staffList.find((s) => s.id === staffId);
-        const exceeds = checkConsecutiveHours(
-          staffId,
-          dayOfWeek,
-          startTime,
-          endTime,
-          // Exclude current cell's existing entries to avoid double-counting
-          scheduleEntries.filter(
-            (e) => !(e.start_time === startTime && e.end_time === endTime && e.class_category === classCategory && e.day_of_week === dayOfWeek)
-          ),
-          timeSlots,
-          selectedIds,
-          classCategory
-        );
-        if (exceeds) {
-          toast({
-            title: "Break required",
-            description: `${staff?.name || "Staff"} would exceed 2 consecutive hours on ${dayNames[dayOfWeek]}. Please ensure a break.`,
-            variant: "destructive",
-          });
-          setSaving(false);
-          return;
-        }
-      }
 
       // Remove all current assignments for this cell in this month
       await supabase
@@ -309,7 +297,7 @@ export function ScheduleAssignDialog({
         </div>
 
         <div className="space-y-2 max-h-60 overflow-y-auto">
-          {staffList.map((s) => (
+          {availableStaff.map((s) => (
             <label key={s.id} className="flex items-center gap-2 cursor-pointer p-2 rounded hover:bg-accent">
               <Checkbox
                 checked={selectedIds.includes(s.id)}
@@ -318,8 +306,8 @@ export function ScheduleAssignDialog({
               <span className="text-sm">{s.name}</span>
             </label>
           ))}
-          {staffList.length === 0 && (
-            <p className="text-sm text-muted-foreground">No staff assigned to {classCategory} class.</p>
+          {availableStaff.length === 0 && (
+            <p className="text-sm text-muted-foreground">No available staff for {classCategory} class.</p>
           )}
         </div>
         <DialogFooter>
