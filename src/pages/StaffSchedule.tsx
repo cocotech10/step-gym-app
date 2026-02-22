@@ -1,15 +1,16 @@
 import { useState, useEffect, useCallback } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash2, X, CalendarPlus, ChevronLeft, ChevronRight, Copy } from "lucide-react";
+import { Plus, Trash2, X, CalendarPlus, ChevronLeft, ChevronRight, Copy, Wand2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { ScheduleAssignDialog } from "@/components/staff/ScheduleAssignDialog";
 import { AddTimeSlotDialog } from "@/components/staff/AddTimeSlotDialog";
 import { AddEventDialog } from "@/components/staff/AddEventDialog";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
+import { checkConsecutiveHours, RATIO_CONFIG, type ScheduleEntry as ScheduleEntryType } from "@/lib/scheduleUtils";
 
 const STAFF_TAG_COLORS = [
   { bg: "bg-blue-100 dark:bg-blue-900/40", text: "text-blue-700 dark:text-blue-300", border: "border-blue-300 dark:border-blue-700" },
@@ -87,6 +88,8 @@ export default function StaffSchedule() {
   const [copyDialogOpen, setCopyDialogOpen] = useState(false);
   const [copyTargetMonth, setCopyTargetMonth] = useState(selectedMonth === 12 ? 1 : selectedMonth + 1);
   const [copyTargetYear, setCopyTargetYear] = useState(selectedMonth === 12 ? selectedYear + 1 : selectedYear);
+  const [autoScheduling, setAutoScheduling] = useState(false);
+  const [autoScheduleDialogOpen, setAutoScheduleDialogOpen] = useState(false);
   const { toast } = useToast();
 
   const fetchData = useCallback(async () => {
@@ -273,6 +276,167 @@ export default function StaffSchedule() {
     fetchData();
   };
 
+  const autoSchedule = async () => {
+    setAutoScheduling(true);
+    try {
+      // 1. Fetch all active staff with class_category
+      const { data: allStaff } = await supabase
+        .from("staff")
+        .select("id, name, class_category")
+        .eq("status", "active");
+
+      if (!allStaff || allStaff.length === 0) {
+        toast({ title: "No active staff found", variant: "destructive" });
+        setAutoScheduling(false);
+        return;
+      }
+
+      // 2. Fetch rooms and students for ratio calculation
+      const { data: allRooms } = await supabase.from("rooms").select("id, name");
+      const { data: allStudents } = await supabase
+        .from("students")
+        .select("id, room_id")
+        .eq("status", "active");
+      const { data: allStudentSchedules } = await supabase
+        .from("student_schedules")
+        .select("student_id, day_of_week, start_time, end_time")
+        .eq("is_active", true);
+
+      const getStudentCountForCell = (category: string, day: number, startT: string, endT: string): number => {
+        const matchingRoomIds = (allRooms || [])
+          .filter((r) => r.name.toUpperCase().startsWith(category))
+          .map((r) => r.id);
+        const studentsInRooms = (allStudents || [])
+          .filter((s) => s.room_id && matchingRoomIds.includes(s.room_id))
+          .map((s) => s.id);
+        if (studentsInRooms.length === 0) return 0;
+        const scheduled = (allStudentSchedules || []).filter(
+          (ss) =>
+            studentsInRooms.includes(ss.student_id) &&
+            ss.day_of_week === day &&
+            ss.start_time <= endT &&
+            ss.end_time >= startT
+        );
+        return new Set(scheduled.map((s) => s.student_id)).size;
+      };
+
+      // 3. Build assignments tracking existing entries
+      const currentEntries: ScheduleEntryType[] = [...scheduleEntries];
+      const newAssignments: {
+        staff_id: string;
+        day_of_week: number;
+        start_time: string;
+        end_time: string;
+        class_category: string;
+        schedule_month: number;
+        schedule_year: number;
+      }[] = [];
+
+      // 4. Iterate each cell: timeslot × category × day
+      for (const slot of timeSlots) {
+        for (const category of CLASS_CATEGORIES) {
+          for (const day of DAYS) {
+            // Skip if cell has event
+            const hasEvent = scheduleEvents.some(
+              (e) =>
+                e.start_time === slot.start_time &&
+                e.end_time === slot.end_time &&
+                e.day_of_week === day &&
+                e.class_category === category
+            );
+            if (hasEvent) continue;
+
+            // Get already-assigned staff for this cell
+            const existingStaff = currentEntries.filter(
+              (e) =>
+                e.start_time === slot.start_time &&
+                e.end_time === slot.end_time &&
+                e.class_category === category &&
+                e.day_of_week === day
+            );
+
+            // Calculate how many staff needed
+            const studentCount = getStudentCountForCell(category, day, slot.start_time, slot.end_time);
+            const ratioConfig = RATIO_CONFIG[category];
+            let neededStaff = 0;
+            if (ratioConfig && studentCount > 0) {
+              neededStaff = Math.ceil(studentCount / ratioConfig.max);
+            } else if (studentCount > 0) {
+              neededStaff = 1; // Default for BABY or unknown
+            }
+
+            const currentCount = existingStaff.length;
+            if (currentCount >= neededStaff) continue;
+
+            // Find eligible staff (matching class, not exceeding 2hr rule)
+            const eligibleStaff = allStaff.filter((s) => {
+              if (!s.class_category || !s.class_category.includes(category)) return false;
+              if (existingStaff.some((e) => e.staff_id === s.id)) return false;
+
+              // Check consecutive hours
+              const entriesWithoutThisCell = currentEntries.filter(
+                (e) =>
+                  !(
+                    e.start_time === slot.start_time &&
+                    e.end_time === slot.end_time &&
+                    e.class_category === category &&
+                    e.day_of_week === day
+                  )
+              );
+              return !checkConsecutiveHours(
+                s.id, day, slot.start_time, slot.end_time,
+                entriesWithoutThisCell, timeSlots, [], category
+              );
+            });
+
+            // Assign staff up to the needed count
+            const toAssign = neededStaff - currentCount;
+            for (let i = 0; i < Math.min(toAssign, eligibleStaff.length); i++) {
+              const staff = eligibleStaff[i];
+              const newEntry: ScheduleEntryType = {
+                staff_id: staff.id,
+                staff_name: staff.name,
+                day_of_week: day,
+                start_time: slot.start_time,
+                end_time: slot.end_time,
+                class_category: category,
+              };
+              currentEntries.push(newEntry);
+              newAssignments.push({
+                staff_id: staff.id,
+                day_of_week: day,
+                start_time: slot.start_time,
+                end_time: slot.end_time,
+                class_category: category,
+                schedule_month: selectedMonth,
+                schedule_year: selectedYear,
+              });
+            }
+          }
+        }
+      }
+
+      if (newAssignments.length === 0) {
+        toast({ title: "No assignments needed", description: "All cells are already adequately staffed or no students are scheduled." });
+        setAutoScheduleDialogOpen(false);
+        setAutoScheduling(false);
+        return;
+      }
+
+      // 5. Insert all new assignments
+      const { error } = await supabase.from("staff_schedules").insert(newAssignments as any);
+      if (error) throw error;
+
+      toast({ title: "Auto schedule complete", description: `${newAssignments.length} staff assignment(s) added.` });
+      setAutoScheduleDialogOpen(false);
+      fetchData();
+    } catch (e: any) {
+      toast({ title: "Error auto scheduling", description: e.message, variant: "destructive" });
+    } finally {
+      setAutoScheduling(false);
+    }
+  };
+
   const rows: { slot: TimeSlot; category: string; rowIndex: number }[] = [];
   let idx = 1;
   timeSlots.forEach((slot) => {
@@ -287,6 +451,9 @@ export default function StaffSchedule() {
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h1 className="text-2xl font-bold">Staff Schedule</h1>
           <div className="flex gap-2 flex-wrap">
+            <Button onClick={() => setAutoScheduleDialogOpen(true)} size="sm" variant="outline">
+              <Wand2 className="h-4 w-4 mr-1" /> Auto Schedule
+            </Button>
             <Button onClick={() => {
               setCopyTargetMonth(selectedMonth === 12 ? 1 : selectedMonth + 1);
               setCopyTargetYear(selectedMonth === 12 ? selectedYear + 1 : selectedYear);
@@ -461,6 +628,31 @@ export default function StaffSchedule() {
             <Button variant="outline" onClick={() => setCopyDialogOpen(false)}>Cancel</Button>
             <Button onClick={copyToMonth} disabled={copying}>
               {copying ? "Copying..." : "Copy"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={autoScheduleDialogOpen} onOpenChange={setAutoScheduleDialogOpen}>
+        <DialogContent className="sm:max-w-[400px]">
+          <DialogHeader>
+            <DialogTitle>Auto Schedule Staff</DialogTitle>
+            <DialogDescription>
+              Automatically assign staff to empty cells based on scheduling rules:
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="text-sm text-muted-foreground space-y-1 list-disc pl-5">
+            <li>Staff are only assigned to their designated class categories</li>
+            <li>Staff will not exceed 2 consecutive hours without a break</li>
+            <li>Assignments follow student-to-staff ratios (Toddler 1:2-3, Kids/Preteen 1:4)</li>
+          </ul>
+          <p className="text-sm font-medium">
+            This will fill empty cells for <strong>{MONTH_NAMES[selectedMonth]} {selectedYear}</strong>. Existing assignments will not be changed.
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAutoScheduleDialogOpen(false)}>Cancel</Button>
+            <Button onClick={autoSchedule} disabled={autoScheduling}>
+              {autoScheduling ? "Scheduling..." : "Auto Schedule"}
             </Button>
           </DialogFooter>
         </DialogContent>
