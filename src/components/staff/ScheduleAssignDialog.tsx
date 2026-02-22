@@ -2,31 +2,15 @@ import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { AlertTriangle, Users } from "lucide-react";
+import { checkConsecutiveHours, RATIO_CONFIG, type ScheduleEntry, type TimeSlot } from "@/lib/scheduleUtils";
 
 interface Staff {
   id: string;
   name: string;
   class_category: string[] | null;
-}
-
-interface TimeSlot {
-  id: string;
-  start_time: string;
-  end_time: string;
-  sort_order: number;
-}
-
-interface ScheduleEntry {
-  staff_id: string;
-  staff_name: string;
-  day_of_week: number;
-  start_time: string;
-  end_time: string;
-  class_category: string;
 }
 
 interface ScheduleAssignDialogProps {
@@ -45,65 +29,6 @@ interface ScheduleAssignDialogProps {
 }
 
 const dayNames = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
-const RATIO_CONFIG: Record<string, { min: number; max: number } | null> = {
-  TODDLER: { min: 2, max: 3 },
-  KIDS: { min: 4, max: 4 },
-  PRETEEN: { min: 4, max: 4 },
-  BABY: null,
-};
-
-function timeToMinutes(t: string): number {
-  const [h, m] = t.split(":").map(Number);
-  return h * 60 + m;
-}
-
-function checkConsecutiveHours(
-  staffId: string,
-  dayOfWeek: number,
-  selectedSlotStart: string,
-  selectedSlotEnd: string,
-  allEntries: ScheduleEntry[],
-  timeSlots: TimeSlot[],
-  currentCellStaffIds: string[],
-  classCategory: string
-): boolean {
-  // Get all slots for this day where this staff member is assigned (across all categories)
-  const staffDayEntries = allEntries.filter(
-    (e) => e.staff_id === staffId && e.day_of_week === dayOfWeek
-  );
-
-  // Collect unique time ranges where this staff is working
-  const workingSlots = new Set<string>();
-  staffDayEntries.forEach((e) => workingSlots.add(`${e.start_time}-${e.end_time}`));
-
-  // Add the current slot being assigned
-  workingSlots.add(`${selectedSlotStart}-${selectedSlotEnd}`);
-
-  // Also consider other staff in the current cell that are being assigned
-  // (they share the same slot so this is already covered by the line above)
-
-  // Convert to sorted time ranges
-  const ranges = Array.from(workingSlots)
-    .map((s) => {
-      const [start, end] = s.split("-");
-      return { start: timeToMinutes(start), end: timeToMinutes(end) };
-    })
-    .sort((a, b) => a.start - b.start);
-
-  // Merge consecutive/overlapping ranges
-  const merged: { start: number; end: number }[] = [];
-  for (const r of ranges) {
-    if (merged.length > 0 && r.start <= merged[merged.length - 1].end) {
-      merged[merged.length - 1].end = Math.max(merged[merged.length - 1].end, r.end);
-    } else {
-      merged.push({ ...r });
-    }
-  }
-
-  // Check if any merged range exceeds 120 minutes (2 hours)
-  return merged.some((r) => r.end - r.start > 120);
-}
 
 export function ScheduleAssignDialog({
   open,
@@ -129,7 +54,6 @@ export function ScheduleAssignDialog({
     if (!open) return;
     setSelectedIds([...assignedStaffIds]);
 
-    // Fetch staff filtered by class_category
     supabase
       .from("staff")
       .select("id, name, class_category")
@@ -140,43 +64,29 @@ export function ScheduleAssignDialog({
         if (data) setStaffList(data as Staff[]);
       });
 
-    // Fetch student count for matching rooms on this day/time
     fetchStudentCount();
   }, [open, assignedStaffIds, classCategory, dayOfWeek, startTime, endTime]);
 
   const fetchStudentCount = async () => {
-    // Get rooms that match this class category (room name starts with category)
     const { data: rooms } = await supabase
       .from("rooms")
       .select("id")
       .ilike("name", `${classCategory}%`);
 
-    if (!rooms || rooms.length === 0) {
-      setStudentCount(0);
-      return;
-    }
+    if (!rooms || rooms.length === 0) { setStudentCount(0); return; }
 
     const roomIds = rooms.map((r) => r.id);
-
-    // Get active students in those rooms
     const { data: students } = await supabase
       .from("students")
       .select("id")
       .in("room_id", roomIds)
       .eq("status", "active");
 
-    if (!students) {
-      setStudentCount(0);
-      return;
-    }
+    if (!students) { setStudentCount(0); return; }
 
     const studentIds = students.map((s) => s.id);
-    if (studentIds.length === 0) {
-      setStudentCount(0);
-      return;
-    }
+    if (studentIds.length === 0) { setStudentCount(0); return; }
 
-    // Count students with schedules on this day overlapping this time
     const { data: schedules } = await supabase
       .from("student_schedules")
       .select("student_id")
@@ -206,13 +116,11 @@ export function ScheduleAssignDialog({
     return { recommended, label };
   };
 
-  // Filter out staff who would exceed 2 consecutive hours
   const entriesExcludingCurrentCell = scheduleEntries.filter(
     (e) => !(e.start_time === startTime && e.end_time === endTime && e.class_category === classCategory && e.day_of_week === dayOfWeek)
   );
 
   const availableStaff = staffList.filter((s) => {
-    // Always show already-selected staff
     if (selectedIds.includes(s.id)) return true;
     return !checkConsecutiveHours(
       s.id, dayOfWeek, startTime, endTime,
@@ -223,8 +131,6 @@ export function ScheduleAssignDialog({
   const handleSave = async () => {
     setSaving(true);
     try {
-
-      // Remove all current assignments for this cell in this month
       await supabase
         .from("staff_schedules")
         .delete()
@@ -237,7 +143,6 @@ export function ScheduleAssignDialog({
         .is("event_name", null)
         .not("staff_id", "is", null);
 
-      // Insert new assignments
       if (selectedIds.length > 0) {
         const rows = selectedIds.map((staff_id) => ({
           staff_id,
@@ -277,7 +182,6 @@ export function ScheduleAssignDialog({
           </p>
         </DialogHeader>
 
-        {/* Student count & ratio guidance */}
         <div className="space-y-1.5">
           <div className="flex items-center gap-2 text-sm">
             <Users className="h-4 w-4 text-muted-foreground" />
