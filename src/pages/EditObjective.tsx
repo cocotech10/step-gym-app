@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { SubAspectsSelector } from "@/components/objectives/SubAspectsSelector";
-import { getCategoryForSubAspect } from "@/data/subAspects";
+import { getCategoryForSubAspectFromCategories, useFMSData } from "@/hooks/useFMSData";
 import { MediaUploader } from "@/components/objectives/MediaUploader";
 
 interface ObjectiveSections {
@@ -53,6 +53,7 @@ const parseExerciseToSections = (exercise: string): ObjectiveSections => {
 const EditObjective = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { categories } = useFMSData();
   const [title, setTitle] = useState("");
   const [sections, setSections] = useState<ObjectiveSections>({
     deskripsi: "",
@@ -161,7 +162,7 @@ const EditObjective = () => {
       if (selectedSubAspects.length > 0) {
         const subAspectsData = selectedSubAspects.map((subAspectKey) => ({
           objective_id: id,
-          category: getCategoryForSubAspect(subAspectKey) || "unknown",
+          category: getCategoryForSubAspectFromCategories(categories, subAspectKey) || "unknown",
           sub_aspect_key: subAspectKey,
         }));
 

@@ -1025,6 +1025,41 @@ export type Database = {
           },
         ]
       }
+      student_progress_category_notes: {
+        Row: {
+          category_key: string
+          created_at: string
+          id: string
+          notes: string | null
+          progress_period_id: string
+          updated_at: string
+        }
+        Insert: {
+          category_key: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          progress_period_id: string
+          updated_at?: string
+        }
+        Update: {
+          category_key?: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          progress_period_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_progress_category_notes_progress_period_id_fkey"
+            columns: ["progress_period_id"]
+            isOneToOne: false
+            referencedRelation: "student_progress_periods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_progress_locomotor_skills: {
         Row: {
           created_at: string
@@ -1147,6 +1182,44 @@ export type Database = {
             columns: ["student_id"]
             isOneToOne: false
             referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_progress_ratings: {
+        Row: {
+          category_key: string
+          created_at: string
+          id: string
+          progress_period_id: string
+          rating: number
+          sub_aspect_key: string
+          updated_at: string
+        }
+        Insert: {
+          category_key: string
+          created_at?: string
+          id?: string
+          progress_period_id: string
+          rating?: number
+          sub_aspect_key: string
+          updated_at?: string
+        }
+        Update: {
+          category_key?: string
+          created_at?: string
+          id?: string
+          progress_period_id?: string
+          rating?: number
+          sub_aspect_key?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_progress_ratings_progress_period_id_fkey"
+            columns: ["progress_period_id"]
+            isOneToOne: false
+            referencedRelation: "student_progress_periods"
             referencedColumns: ["id"]
           },
         ]

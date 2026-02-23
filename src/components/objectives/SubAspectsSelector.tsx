@@ -7,7 +7,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { SUB_ASPECT_CATEGORIES, getSubAspectLabel } from "@/data/subAspects";
+import { useFMSData } from "@/hooks/useFMSData";
 
 interface SubAspectsSelectorProps {
   selectedSubAspects: string[];
@@ -18,6 +18,8 @@ export const SubAspectsSelector = ({
   selectedSubAspects,
   onSelectionChange,
 }: SubAspectsSelectorProps) => {
+  const { categories, loading } = useFMSData();
+
   const handleToggle = (subAspectKey: string) => {
     if (selectedSubAspects.includes(subAspectKey)) {
       onSelectionChange(selectedSubAspects.filter((key) => key !== subAspectKey));
@@ -27,12 +29,24 @@ export const SubAspectsSelector = ({
   };
 
   const getSelectedCountForCategory = (categoryKey: string) => {
-    const category = SUB_ASPECT_CATEGORIES.find((c) => c.key === categoryKey);
+    const category = categories.find((c) => c.key === categoryKey);
     if (!category) return 0;
     return category.subAspects.filter((sa) =>
       selectedSubAspects.includes(sa.key)
     ).length;
   };
+
+  const getSubAspectLabel = (key: string): string => {
+    for (const cat of categories) {
+      const sub = cat.subAspects.find((s) => s.key === key);
+      if (sub) return sub.label;
+    }
+    return key;
+  };
+
+  if (loading) {
+    return <div className="text-sm text-muted-foreground py-4">Loading sub-aspects...</div>;
+  }
 
   return (
     <div className="space-y-3">
@@ -55,7 +69,7 @@ export const SubAspectsSelector = ({
       </div>
 
       <Accordion type="multiple" className="w-full">
-        {SUB_ASPECT_CATEGORIES.map((category) => {
+        {categories.map((category) => {
           const selectedCount = getSelectedCountForCategory(category.key);
           return (
             <AccordionItem key={category.key} value={category.key}>
