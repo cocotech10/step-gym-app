@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Users, Calendar, ChevronRight, Trash2, Pencil, Search } from "lucide-react";
+import { ManageFMSDialog } from "@/components/progress/ManageFMSDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -130,10 +131,13 @@ export default function Progress() {
             <h1 className="text-2xl font-bold">Progress Evaluations</h1>
             <p className="text-muted-foreground">Create and manage progress evaluations for students</p>
           </div>
-          <Button onClick={() => navigate("/progress/create")}>
-            <Plus className="h-4 w-4 mr-2" />
-            Add Evaluation
-          </Button>
+          <div className="flex items-center gap-2">
+            <ManageFMSDialog />
+            <Button onClick={() => navigate("/progress/create")}>
+              <Plus className="h-4 w-4 mr-2" />
+              Add Evaluation
+            </Button>
+          </div>
         </div>
 
         {/* Search Bar */}
