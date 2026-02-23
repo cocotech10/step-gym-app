@@ -208,7 +208,7 @@ export function ManageFMSDialog() {
         </DialogTrigger>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Manage FMS Aspects & Sub-Aspects</DialogTitle>
+          <DialogTitle>Manage FMS Aspects & Sub-Aspects</DialogTitle>
           </DialogHeader>
 
           {loading ? (
@@ -216,7 +216,7 @@ export function ManageFMSDialog() {
           ) : (
             <div className="space-y-4">
               {/* Add Category Button */}
-              <div className="flex justify-end">
+              <div className="flex justify-start">
                 <Button size="sm" onClick={() => openCategoryForm()}>
                   <Plus className="h-4 w-4 mr-1" />
                   Add Category
