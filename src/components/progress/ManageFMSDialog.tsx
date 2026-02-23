@@ -208,7 +208,7 @@ export function ManageFMSDialog() {
         </DialogTrigger>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-          <DialogTitle>Manage FMS Aspects & Sub-Aspects</DialogTitle>
+            <DialogTitle className="sr-only">Manage FMS Aspects</DialogTitle>
           </DialogHeader>
 
           {loading ? (
