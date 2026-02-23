@@ -7,51 +7,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
-
-// Define aspects matching the 4 database tables
-const ASPECTS_DATA = [
-  {
-    aspect: "Body Management",
-    tableName: "student_progress_body_management" as const,
-    subAspects: [
-      { key: "balance_static_rating", name: "Balance Static", description: null },
-      { key: "balance_dynamic_rating", name: "Balance Dynamic", description: null },
-      { key: "rolling_rating", name: "Rolling", description: null },
-      { key: "hanging_rating", name: "Hanging", description: null },
-      { key: "posture_rating", name: "Posture", description: null },
-    ],
-  },
-  {
-    aspect: "Locomotor Skills",
-    tableName: "student_progress_locomotor_skills" as const,
-    subAspects: [
-      { key: "running_rating", name: "Running", description: null },
-      { key: "jumping_rating", name: "Jumping", description: null },
-      { key: "hopping_rating", name: "Hopping", description: null },
-      { key: "skipping_rating", name: "Skipping", description: null },
-    ],
-  },
-  {
-    aspect: "Object Control",
-    tableName: "student_progress_object_control" as const,
-    subAspects: [
-      { key: "throwing_rating", name: "Throwing", description: null },
-      { key: "catching_rating", name: "Catching", description: null },
-      { key: "kicking_rating", name: "Kicking", description: null },
-      { key: "visual_motor_coordination_rating", name: "Visual Motor Coordination", description: null },
-    ],
-  },
-  {
-    aspect: "Social & Emotional",
-    tableName: "student_progress_social_emotional" as const,
-    subAspects: [
-      { key: "self_awareness_rating", name: "Self-Awareness", description: "Recognizing emotions (happy, sad, angry), strengths, and limitations." },
-      { key: "self_management_regulation_rating", name: "Self-Management/Regulation", description: "Handling emotions, stress, and impulses in different situations (e.g., managing frustration)." },
-      { key: "social_awareness_rating", name: "Social Awareness", description: "Understanding others' perspectives, showing empathy, and appreciating diversity." },
-      { key: "relationship_skills_rating", name: "Relationship Skills", description: "Communicating, cooperating, sharing, resolving conflicts, and forming healthy bonds with family and friends." },
-    ],
-  },
-];
+import { useFMSData } from "@/hooks/useFMSData";
 
 interface ProgressPeriod {
   id: string;
@@ -62,8 +18,7 @@ interface ProgressPeriod {
 }
 
 interface EvaluationState {
-  [tableName: string]: {
-    id?: string;
+  [categoryKey: string]: {
     ratings: { [key: string]: number };
     notes: string;
   };
@@ -77,11 +32,9 @@ interface ViewProgressDialogProps {
 
 function StarRating({ 
   rating, 
-  onRatingChange,
   readonly = false,
 }: { 
   rating: number; 
-  onRatingChange?: (rating: number) => void;
   readonly?: boolean;
 }) {
   const [hoveredRating, setHoveredRating] = useState(0);
@@ -99,7 +52,6 @@ function StarRating({
           )}
           onMouseEnter={() => !readonly && setHoveredRating(star)}
           onMouseLeave={() => !readonly && setHoveredRating(0)}
-          onClick={() => !readonly && onRatingChange?.(rating === star ? 0 : star)}
         >
           <Star
             className={cn(
@@ -122,12 +74,13 @@ export function ViewEditProgressDialog({
 }: ViewProgressDialogProps) {
   const [loading, setLoading] = useState(true);
   const [evaluations, setEvaluations] = useState<EvaluationState>({});
+  const { aspectsData: ASPECTS_DATA, loading: loadingFMS } = useFMSData();
 
   useEffect(() => {
-    if (open && period) {
+    if (open && period && !loadingFMS) {
       fetchEvaluations();
     }
-  }, [open, period]);
+  }, [open, period, loadingFMS]);
 
   const fetchEvaluations = async () => {
     if (!period) return;
@@ -135,97 +88,47 @@ export function ViewEditProgressDialog({
     setLoading(true);
     
     try {
-      // Initialize state
+      // Initialize state from dynamic FMS data
       const evalState: EvaluationState = {};
       ASPECTS_DATA.forEach((aspect) => {
-        evalState[aspect.tableName] = {
+        evalState[aspect.categoryKey] = {
           ratings: {},
           notes: "",
         };
         aspect.subAspects.forEach((sub) => {
-          evalState[aspect.tableName].ratings[sub.key] = 0;
+          evalState[aspect.categoryKey].ratings[sub.key] = 0;
         });
       });
 
-      // Fetch from all 4 tables in parallel
-      const [bodyRes, locomotorRes, objectRes, socialRes] = await Promise.all([
+      // Fetch from generic tables
+      const [ratingsRes, notesRes] = await Promise.all([
         supabase
-          .from("student_progress_body_management")
-          .select("*")
-          .eq("progress_period_id", period.id)
-          .maybeSingle(),
+          .from("student_progress_ratings")
+          .select("category_key, sub_aspect_key, rating")
+          .eq("progress_period_id", period.id),
         supabase
-          .from("student_progress_locomotor_skills")
-          .select("*")
-          .eq("progress_period_id", period.id)
-          .maybeSingle(),
-        supabase
-          .from("student_progress_object_control")
-          .select("*")
-          .eq("progress_period_id", period.id)
-          .maybeSingle(),
-        supabase
-          .from("student_progress_social_emotional")
-          .select("*")
-          .eq("progress_period_id", period.id)
-          .maybeSingle(),
+          .from("student_progress_category_notes")
+          .select("category_key, notes")
+          .eq("progress_period_id", period.id),
       ]);
 
-      // Process Body Management
-      if (bodyRes.data) {
-        evalState["student_progress_body_management"] = {
-          id: bodyRes.data.id,
-          ratings: {
-            balance_static_rating: bodyRes.data.balance_static_rating || 0,
-            balance_dynamic_rating: bodyRes.data.balance_dynamic_rating || 0,
-            rolling_rating: bodyRes.data.rolling_rating || 0,
-            hanging_rating: bodyRes.data.hanging_rating || 0,
-            posture_rating: bodyRes.data.posture_rating || 0,
-          },
-          notes: bodyRes.data.notes || "",
-        };
+      // Populate ratings
+      if (ratingsRes.data) {
+        for (const row of ratingsRes.data) {
+          if (!evalState[row.category_key]) {
+            evalState[row.category_key] = { ratings: {}, notes: "" };
+          }
+          evalState[row.category_key].ratings[row.sub_aspect_key] = row.rating;
+        }
       }
 
-      // Process Locomotor Skills
-      if (locomotorRes.data) {
-        evalState["student_progress_locomotor_skills"] = {
-          id: locomotorRes.data.id,
-          ratings: {
-            running_rating: locomotorRes.data.running_rating || 0,
-            jumping_rating: locomotorRes.data.jumping_rating || 0,
-            hopping_rating: locomotorRes.data.hopping_rating || 0,
-            skipping_rating: locomotorRes.data.skipping_rating || 0,
-          },
-          notes: locomotorRes.data.notes || "",
-        };
-      }
-
-      // Process Object Control
-      if (objectRes.data) {
-        evalState["student_progress_object_control"] = {
-          id: objectRes.data.id,
-          ratings: {
-            throwing_rating: objectRes.data.throwing_rating || 0,
-            catching_rating: objectRes.data.catching_rating || 0,
-            kicking_rating: objectRes.data.kicking_rating || 0,
-            visual_motor_coordination_rating: objectRes.data.visual_motor_coordination_rating || 0,
-          },
-          notes: objectRes.data.notes || "",
-        };
-      }
-
-      // Process Social & Emotional
-      if (socialRes.data) {
-        evalState["student_progress_social_emotional"] = {
-          id: socialRes.data.id,
-          ratings: {
-            self_awareness_rating: socialRes.data.self_awareness_rating || 0,
-            self_management_regulation_rating: socialRes.data.self_management_regulation_rating || 0,
-            social_awareness_rating: socialRes.data.social_awareness_rating || 0,
-            relationship_skills_rating: socialRes.data.relationship_skills_rating || 0,
-          },
-          notes: socialRes.data.notes || "",
-        };
+      // Populate notes
+      if (notesRes.data) {
+        for (const row of notesRes.data) {
+          if (evalState[row.category_key]) {
+            evalState[row.category_key].notes = row.notes || "";
+          }
+        }
       }
 
       setEvaluations(evalState);
@@ -248,7 +151,7 @@ export function ViewEditProgressDialog({
           </DialogTitle>
         </DialogHeader>
 
-        {loading ? (
+        {loading || loadingFMS ? (
           <div className="py-8 text-center text-muted-foreground">Loading evaluations...</div>
         ) : (
           <div className="space-y-6 py-4">
@@ -268,10 +171,13 @@ export function ViewEditProgressDialog({
             </div>
 
             {ASPECTS_DATA.map((aspectGroup) => {
-              const evalData = evaluations[aspectGroup.tableName];
+              const evalData = evaluations[aspectGroup.categoryKey];
+              // Only show categories that have at least one rating
+              const hasAnyRating = evalData && Object.values(evalData.ratings).some(r => r > 0);
+              if (!hasAnyRating && !evalData?.notes) return null;
               
               return (
-                <div key={aspectGroup.tableName} className="space-y-3">
+                <div key={aspectGroup.categoryKey} className="space-y-3">
                   <h3 className="font-semibold text-base border-b pb-2">{aspectGroup.aspect}</h3>
                   
                   {aspectGroup.subAspects.map((subAspect) => {

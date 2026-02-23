@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Save, Search, X, Star, ChevronDown, Clock, Calendar, User, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useFMSData } from "@/hooks/useFMSData";
 
 interface Student {
   id: string;
@@ -31,61 +32,16 @@ interface EvaluationStudent {
   progress_period_id: string | null;
 }
 
-// Define aspects matching the 4 database tables
-const ASPECTS_DATA = [
-  {
-    aspect: "Body Management",
-    tableName: "student_progress_body_management" as const,
-    subAspects: [
-      { key: "balance_static_rating", name: "Balance Static", description: null },
-      { key: "balance_dynamic_rating", name: "Balance Dynamic", description: null },
-      { key: "rolling_rating", name: "Rolling", description: null },
-      { key: "hanging_rating", name: "Hanging", description: null },
-      { key: "posture_rating", name: "Posture", description: null },
-    ],
-  },
-  {
-    aspect: "Locomotor Skills",
-    tableName: "student_progress_locomotor_skills" as const,
-    subAspects: [
-      { key: "running_rating", name: "Running", description: null },
-      { key: "jumping_rating", name: "Jumping", description: null },
-      { key: "hopping_rating", name: "Hopping", description: null },
-      { key: "skipping_rating", name: "Skipping", description: null },
-    ],
-  },
-  {
-    aspect: "Object Control",
-    tableName: "student_progress_object_control" as const,
-    subAspects: [
-      { key: "throwing_rating", name: "Throwing", description: null },
-      { key: "catching_rating", name: "Catching", description: null },
-      { key: "kicking_rating", name: "Kicking", description: null },
-      { key: "visual_motor_coordination_rating", name: "Visual Motor Coordination", description: null },
-    ],
-  },
-  {
-    aspect: "Social & Emotional",
-    tableName: "student_progress_social_emotional" as const,
-    subAspects: [
-      { key: "self_awareness_rating", name: "Self-Awareness", description: "Recognizing emotions (happy, sad, angry), strengths, and limitations." },
-      { key: "self_management_regulation_rating", name: "Self-Management/Regulation", description: "Handling emotions, stress, and impulses in different situations." },
-      { key: "social_awareness_rating", name: "Social Awareness", description: "Understanding others' perspectives, showing empathy, and appreciating diversity." },
-      { key: "relationship_skills_rating", name: "Relationship Skills", description: "Communicating, cooperating, sharing, resolving conflicts." },
-    ],
-  },
-];
-
 interface SubAspectRatings {
   [subAspectKey: string]: number;
 }
 
 interface AspectEvaluation {
-  [aspectTable: string]: SubAspectRatings;
+  [categoryKey: string]: SubAspectRatings;
 }
 
 interface AspectNotes {
-  [aspectTable: string]: string;
+  [categoryKey: string]: string;
 }
 
 // Per-student evaluation state
@@ -140,6 +96,9 @@ export default function EditProgressEvaluation() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   
+  // Dynamic FMS data
+  const { aspectsData: ASPECTS_DATA, loading: loadingFMS } = useFMSData();
+  
   // Linked lesson info
   const [lessonInfo, setLessonInfo] = useState<{
     lessonName: string;
@@ -165,11 +124,11 @@ export default function EditProgressEvaluation() {
     const evaluations: AspectEvaluation = {};
     const aspectNotes: AspectNotes = {};
     ASPECTS_DATA.forEach((aspect) => {
-      evaluations[aspect.tableName] = {};
+      evaluations[aspect.categoryKey] = {};
       aspect.subAspects.forEach((sub) => {
-        evaluations[aspect.tableName][sub.key] = 0;
+        evaluations[aspect.categoryKey][sub.key] = 0;
       });
-      aspectNotes[aspect.tableName] = "";
+      aspectNotes[aspect.categoryKey] = "";
     });
     return { evaluations, aspectNotes, progressPeriodId };
   };
@@ -183,7 +142,7 @@ export default function EditProgressEvaluation() {
     let totalCount = 0;
     
     ASPECTS_DATA.forEach((aspect) => {
-      const ratings = studentEval.evaluations[aspect.tableName];
+      const ratings = studentEval.evaluations[aspect.categoryKey];
       aspect.subAspects.forEach((sub) => {
         totalCount++;
         if (ratings && ratings[sub.key] > 0) ratedCount++;
@@ -194,9 +153,9 @@ export default function EditProgressEvaluation() {
   };
 
   useEffect(() => {
-    const fetchEvaluation = async () => {
-      if (!id) return;
+    if (loadingFMS || !id) return;
 
+    const fetchEvaluation = async () => {
       setLoading(true);
       
       // Fetch evaluation details
@@ -234,6 +193,7 @@ export default function EditProgressEvaluation() {
           });
         }
       }
+
       const { data: evalStudents } = await supabase
         .from("progress_evaluation_students")
         .select("id, student_id, progress_period_id")
@@ -253,7 +213,7 @@ export default function EditProgressEvaluation() {
           setAssignedStudents(studentsData);
         }
 
-        // Fetch ratings for each student
+        // Fetch ratings for each student from generic tables
         const newEvaluations: StudentEvaluationState = {};
         
         for (const evalStudent of evalStudents) {
@@ -275,112 +235,61 @@ export default function EditProgressEvaluation() {
     };
 
     fetchEvaluation();
-  }, [id, navigate]);
+  }, [id, navigate, loadingFMS, ASPECTS_DATA]);
 
   const fetchRatingsForPeriod = async (progressPeriodId: string): Promise<{ evaluations: AspectEvaluation; aspectNotes: AspectNotes }> => {
-    const [bodyRes, locomotorRes, objectRes, socialRes] = await Promise.all([
+    // Fetch from generic tables
+    const [ratingsRes, notesRes] = await Promise.all([
       supabase
-        .from("student_progress_body_management")
-        .select("*")
-        .eq("progress_period_id", progressPeriodId)
-        .maybeSingle(),
+        .from("student_progress_ratings")
+        .select("category_key, sub_aspect_key, rating")
+        .eq("progress_period_id", progressPeriodId),
       supabase
-        .from("student_progress_locomotor_skills")
-        .select("*")
-        .eq("progress_period_id", progressPeriodId)
-        .maybeSingle(),
-      supabase
-        .from("student_progress_object_control")
-        .select("*")
-        .eq("progress_period_id", progressPeriodId)
-        .maybeSingle(),
-      supabase
-        .from("student_progress_social_emotional")
-        .select("*")
-        .eq("progress_period_id", progressPeriodId)
-        .maybeSingle(),
+        .from("student_progress_category_notes")
+        .select("category_key, notes")
+        .eq("progress_period_id", progressPeriodId),
     ]);
 
     const evaluations: AspectEvaluation = {};
     const aspectNotes: AspectNotes = {};
 
-    // Body Management
-    if (bodyRes.data) {
-      evaluations["student_progress_body_management"] = {
-        balance_static_rating: bodyRes.data.balance_static_rating || 0,
-        balance_dynamic_rating: bodyRes.data.balance_dynamic_rating || 0,
-        rolling_rating: bodyRes.data.rolling_rating || 0,
-        hanging_rating: bodyRes.data.hanging_rating || 0,
-        posture_rating: bodyRes.data.posture_rating || 0,
-      };
-      aspectNotes["student_progress_body_management"] = bodyRes.data.notes || "";
-    } else {
-      evaluations["student_progress_body_management"] = {
-        balance_static_rating: 0, balance_dynamic_rating: 0, rolling_rating: 0, hanging_rating: 0, posture_rating: 0,
-      };
-      aspectNotes["student_progress_body_management"] = "";
+    // Initialize with zeros
+    ASPECTS_DATA.forEach((aspect) => {
+      evaluations[aspect.categoryKey] = {};
+      aspect.subAspects.forEach((sub) => {
+        evaluations[aspect.categoryKey][sub.key] = 0;
+      });
+      aspectNotes[aspect.categoryKey] = "";
+    });
+
+    // Populate from DB
+    if (ratingsRes.data) {
+      for (const row of ratingsRes.data) {
+        if (!evaluations[row.category_key]) {
+          evaluations[row.category_key] = {};
+        }
+        evaluations[row.category_key][row.sub_aspect_key] = row.rating;
+      }
     }
 
-    // Locomotor Skills
-    if (locomotorRes.data) {
-      evaluations["student_progress_locomotor_skills"] = {
-        running_rating: locomotorRes.data.running_rating || 0,
-        jumping_rating: locomotorRes.data.jumping_rating || 0,
-        hopping_rating: locomotorRes.data.hopping_rating || 0,
-        skipping_rating: locomotorRes.data.skipping_rating || 0,
-      };
-      aspectNotes["student_progress_locomotor_skills"] = locomotorRes.data.notes || "";
-    } else {
-      evaluations["student_progress_locomotor_skills"] = {
-        running_rating: 0, jumping_rating: 0, hopping_rating: 0, skipping_rating: 0,
-      };
-      aspectNotes["student_progress_locomotor_skills"] = "";
-    }
-
-    // Object Control
-    if (objectRes.data) {
-      evaluations["student_progress_object_control"] = {
-        throwing_rating: objectRes.data.throwing_rating || 0,
-        catching_rating: objectRes.data.catching_rating || 0,
-        kicking_rating: objectRes.data.kicking_rating || 0,
-        visual_motor_coordination_rating: objectRes.data.visual_motor_coordination_rating || 0,
-      };
-      aspectNotes["student_progress_object_control"] = objectRes.data.notes || "";
-    } else {
-      evaluations["student_progress_object_control"] = {
-        throwing_rating: 0, catching_rating: 0, kicking_rating: 0, visual_motor_coordination_rating: 0,
-      };
-      aspectNotes["student_progress_object_control"] = "";
-    }
-
-    // Social & Emotional
-    if (socialRes.data) {
-      evaluations["student_progress_social_emotional"] = {
-        self_awareness_rating: socialRes.data.self_awareness_rating || 0,
-        self_management_regulation_rating: socialRes.data.self_management_regulation_rating || 0,
-        social_awareness_rating: socialRes.data.social_awareness_rating || 0,
-        relationship_skills_rating: socialRes.data.relationship_skills_rating || 0,
-      };
-      aspectNotes["student_progress_social_emotional"] = socialRes.data.notes || "";
-    } else {
-      evaluations["student_progress_social_emotional"] = {
-        self_awareness_rating: 0, self_management_regulation_rating: 0, social_awareness_rating: 0, relationship_skills_rating: 0,
-      };
-      aspectNotes["student_progress_social_emotional"] = "";
+    if (notesRes.data) {
+      for (const row of notesRes.data) {
+        aspectNotes[row.category_key] = row.notes || "";
+      }
     }
 
     return { evaluations, aspectNotes };
   };
 
-  const handleRatingChange = (studentId: string, tableName: string, subAspectKey: string, rating: number) => {
+  const handleRatingChange = (studentId: string, categoryKey: string, subAspectKey: string, rating: number) => {
     setStudentEvaluations((prev) => ({
       ...prev,
       [studentId]: {
         ...prev[studentId],
         evaluations: {
           ...prev[studentId]?.evaluations,
-          [tableName]: {
-            ...prev[studentId]?.evaluations?.[tableName],
+          [categoryKey]: {
+            ...prev[studentId]?.evaluations?.[categoryKey],
             [subAspectKey]: rating,
           },
         },
@@ -388,14 +297,14 @@ export default function EditProgressEvaluation() {
     }));
   };
 
-  const handleAspectNoteChange = (studentId: string, tableName: string, note: string) => {
+  const handleAspectNoteChange = (studentId: string, categoryKey: string, note: string) => {
     setStudentEvaluations((prev) => ({
       ...prev,
       [studentId]: {
         ...prev[studentId],
         aspectNotes: {
           ...prev[studentId]?.aspectNotes,
-          [tableName]: note,
+          [categoryKey]: note,
         },
       },
     }));
@@ -421,7 +330,7 @@ export default function EditProgressEvaluation() {
       const studentEval = studentEvaluations[studentId];
       if (studentEval) {
         const hasRating = ASPECTS_DATA.some((aspect) => {
-          const aspectRatings = studentEval.evaluations[aspect.tableName];
+          const aspectRatings = studentEval.evaluations[aspect.categoryKey];
           return aspectRatings && aspect.subAspects.some((sub) => aspectRatings[sub.key] > 0);
         });
         if (hasRating) count++;
@@ -433,12 +342,10 @@ export default function EditProgressEvaluation() {
   const handleSave = async () => {
     if (!id) return;
 
-    // Validation
     if (!name.trim()) {
       toast.error("Please enter an evaluation name");
       return;
     }
-
 
     setSaving(true);
     try {
@@ -453,17 +360,18 @@ export default function EditProgressEvaluation() {
 
       if (updateError) throw updateError;
 
-      // 2. Update each student's ratings
+      // 2. Update each student's ratings using generic tables
       for (const studentId of Object.keys(studentEvaluations)) {
         const studentEval = studentEvaluations[studentId];
         if (!studentEval || !studentEval.progressPeriodId) continue;
 
         const { evaluations: ratings, aspectNotes } = studentEval;
+        const periodId = studentEval.progressPeriodId;
 
         // Combine aspect notes into description
         const aspectNotesText = ASPECTS_DATA
-          .filter((aspect) => aspectNotes[aspect.tableName]?.trim())
-          .map((aspect) => `[${aspect.aspect}]\n${aspectNotes[aspect.tableName]}`)
+          .filter((aspect) => aspectNotes[aspect.categoryKey]?.trim())
+          .map((aspect) => `[${aspect.aspect}]\n${aspectNotes[aspect.categoryKey]}`)
           .join("\n\n");
         
         const fullDescription = [description.trim(), aspectNotesText].filter(Boolean).join("\n\n---\n\n");
@@ -471,13 +379,65 @@ export default function EditProgressEvaluation() {
         // Update progress period
         await supabase
           .from("student_progress_periods")
-          .update({
-            description: fullDescription || null,
-          })
-          .eq("id", studentEval.progressPeriodId);
+          .update({ description: fullDescription || null })
+          .eq("id", periodId);
 
-        // Update ratings for this student
-        await updateRatingsForPeriod(studentEval.progressPeriodId, ratings, aspectNotes);
+        // Delete existing ratings and re-insert
+        await supabase
+          .from("student_progress_ratings")
+          .delete()
+          .eq("progress_period_id", periodId);
+
+        const ratingsToInsert: { progress_period_id: string; category_key: string; sub_aspect_key: string; rating: number }[] = [];
+        
+        for (const aspect of ASPECTS_DATA) {
+          const aspectRatings = ratings[aspect.categoryKey];
+          if (!aspectRatings) continue;
+          
+          for (const sub of aspect.subAspects) {
+            const ratingValue = aspectRatings[sub.key] || 0;
+            if (ratingValue > 0) {
+              ratingsToInsert.push({
+                progress_period_id: periodId,
+                category_key: aspect.categoryKey,
+                sub_aspect_key: sub.subAspectKey,
+                rating: ratingValue,
+              });
+            }
+          }
+        }
+
+        if (ratingsToInsert.length > 0) {
+          const { error: ratingsError } = await supabase
+            .from("student_progress_ratings")
+            .insert(ratingsToInsert);
+          if (ratingsError) throw ratingsError;
+        }
+
+        // Delete existing notes and re-insert
+        await supabase
+          .from("student_progress_category_notes")
+          .delete()
+          .eq("progress_period_id", periodId);
+
+        const notesToInsert: { progress_period_id: string; category_key: string; notes: string }[] = [];
+        for (const aspect of ASPECTS_DATA) {
+          const note = aspectNotes[aspect.categoryKey]?.trim();
+          if (note) {
+            notesToInsert.push({
+              progress_period_id: periodId,
+              category_key: aspect.categoryKey,
+              notes: note,
+            });
+          }
+        }
+
+        if (notesToInsert.length > 0) {
+          const { error: notesError } = await supabase
+            .from("student_progress_category_notes")
+            .insert(notesToInsert);
+          if (notesError) throw notesError;
+        }
       }
 
       toast.success("Evaluation updated successfully");
@@ -490,127 +450,7 @@ export default function EditProgressEvaluation() {
     }
   };
 
-  const updateRatingsForPeriod = async (periodId: string, ratings: AspectEvaluation, notes: AspectNotes) => {
-    // Body Management - upsert
-    const bodyRatings = ratings["student_progress_body_management"];
-    if (bodyRatings) {
-      const { data: existing } = await supabase
-        .from("student_progress_body_management")
-        .select("id")
-        .eq("progress_period_id", periodId)
-        .maybeSingle();
-
-      if (existing) {
-        await supabase.from("student_progress_body_management").update({
-          balance_static_rating: bodyRatings.balance_static_rating || 0,
-          balance_dynamic_rating: bodyRatings.balance_dynamic_rating || 0,
-          rolling_rating: bodyRatings.rolling_rating || 0,
-          hanging_rating: bodyRatings.hanging_rating || 0,
-          posture_rating: bodyRatings.posture_rating || 0,
-          notes: notes["student_progress_body_management"] || null,
-        }).eq("id", existing.id);
-      } else if (Object.values(bodyRatings).some((r) => r > 0)) {
-        await supabase.from("student_progress_body_management").insert({
-          progress_period_id: periodId,
-          balance_static_rating: bodyRatings.balance_static_rating || 0,
-          balance_dynamic_rating: bodyRatings.balance_dynamic_rating || 0,
-          rolling_rating: bodyRatings.rolling_rating || 0,
-          hanging_rating: bodyRatings.hanging_rating || 0,
-          posture_rating: bodyRatings.posture_rating || 0,
-          notes: notes["student_progress_body_management"] || null,
-        });
-      }
-    }
-
-    // Locomotor Skills - upsert
-    const locomotorRatings = ratings["student_progress_locomotor_skills"];
-    if (locomotorRatings) {
-      const { data: existing } = await supabase
-        .from("student_progress_locomotor_skills")
-        .select("id")
-        .eq("progress_period_id", periodId)
-        .maybeSingle();
-
-      if (existing) {
-        await supabase.from("student_progress_locomotor_skills").update({
-          running_rating: locomotorRatings.running_rating || 0,
-          jumping_rating: locomotorRatings.jumping_rating || 0,
-          hopping_rating: locomotorRatings.hopping_rating || 0,
-          skipping_rating: locomotorRatings.skipping_rating || 0,
-          notes: notes["student_progress_locomotor_skills"] || null,
-        }).eq("id", existing.id);
-      } else if (Object.values(locomotorRatings).some((r) => r > 0)) {
-        await supabase.from("student_progress_locomotor_skills").insert({
-          progress_period_id: periodId,
-          running_rating: locomotorRatings.running_rating || 0,
-          jumping_rating: locomotorRatings.jumping_rating || 0,
-          hopping_rating: locomotorRatings.hopping_rating || 0,
-          skipping_rating: locomotorRatings.skipping_rating || 0,
-          notes: notes["student_progress_locomotor_skills"] || null,
-        });
-      }
-    }
-
-    // Object Control - upsert
-    const objectRatings = ratings["student_progress_object_control"];
-    if (objectRatings) {
-      const { data: existing } = await supabase
-        .from("student_progress_object_control")
-        .select("id")
-        .eq("progress_period_id", periodId)
-        .maybeSingle();
-
-      if (existing) {
-        await supabase.from("student_progress_object_control").update({
-          throwing_rating: objectRatings.throwing_rating || 0,
-          catching_rating: objectRatings.catching_rating || 0,
-          kicking_rating: objectRatings.kicking_rating || 0,
-          visual_motor_coordination_rating: objectRatings.visual_motor_coordination_rating || 0,
-          notes: notes["student_progress_object_control"] || null,
-        }).eq("id", existing.id);
-      } else if (Object.values(objectRatings).some((r) => r > 0)) {
-        await supabase.from("student_progress_object_control").insert({
-          progress_period_id: periodId,
-          throwing_rating: objectRatings.throwing_rating || 0,
-          catching_rating: objectRatings.catching_rating || 0,
-          kicking_rating: objectRatings.kicking_rating || 0,
-          visual_motor_coordination_rating: objectRatings.visual_motor_coordination_rating || 0,
-          notes: notes["student_progress_object_control"] || null,
-        });
-      }
-    }
-
-    // Social & Emotional - upsert
-    const socialRatings = ratings["student_progress_social_emotional"];
-    if (socialRatings) {
-      const { data: existing } = await supabase
-        .from("student_progress_social_emotional")
-        .select("id")
-        .eq("progress_period_id", periodId)
-        .maybeSingle();
-
-      if (existing) {
-        await supabase.from("student_progress_social_emotional").update({
-          self_awareness_rating: socialRatings.self_awareness_rating || 0,
-          self_management_regulation_rating: socialRatings.self_management_regulation_rating || 0,
-          social_awareness_rating: socialRatings.social_awareness_rating || 0,
-          relationship_skills_rating: socialRatings.relationship_skills_rating || 0,
-          notes: notes["student_progress_social_emotional"] || null,
-        }).eq("id", existing.id);
-      } else if (Object.values(socialRatings).some((r) => r > 0)) {
-        await supabase.from("student_progress_social_emotional").insert({
-          progress_period_id: periodId,
-          self_awareness_rating: socialRatings.self_awareness_rating || 0,
-          self_management_regulation_rating: socialRatings.self_management_regulation_rating || 0,
-          social_awareness_rating: socialRatings.social_awareness_rating || 0,
-          relationship_skills_rating: socialRatings.relationship_skills_rating || 0,
-          notes: notes["student_progress_social_emotional"] || null,
-        });
-      }
-    }
-  };
-
-  if (loading) {
+  if (loading || loadingFMS) {
     return (
       <DashboardLayout>
         <div className="text-center py-8">Loading evaluation...</div>
@@ -796,11 +636,11 @@ export default function EditProgressEvaluation() {
                           <div className="mt-2 p-4 bg-muted/30 rounded-lg border space-y-6">
                             {/* Evaluation Form for this student */}
                             {ASPECTS_DATA.map((aspectData) => {
-                              const aspectEval = studentEval?.evaluations[aspectData.tableName] || {};
-                              const aspectNote = studentEval?.aspectNotes[aspectData.tableName] || "";
+                              const aspectEval = studentEval?.evaluations[aspectData.categoryKey] || {};
+                              const aspectNote = studentEval?.aspectNotes[aspectData.categoryKey] || "";
 
                               return (
-                                <div key={aspectData.tableName} className="space-y-3">
+                                <div key={aspectData.categoryKey} className="space-y-3">
                                   <h4 className="font-semibold text-sm text-primary">
                                     {aspectData.aspect}
                                   </h4>
@@ -818,7 +658,7 @@ export default function EditProgressEvaluation() {
                                         <StarRating
                                           rating={aspectEval[sub.key] || 0}
                                           onRatingChange={(rating) =>
-                                            handleRatingChange(student.id, aspectData.tableName, sub.key, rating)
+                                            handleRatingChange(student.id, aspectData.categoryKey, sub.key, rating)
                                           }
                                         />
                                       </div>
@@ -828,7 +668,7 @@ export default function EditProgressEvaluation() {
                                     placeholder={`Notes for ${aspectData.aspect}...`}
                                     value={aspectNote}
                                     onChange={(e) =>
-                                      handleAspectNoteChange(student.id, aspectData.tableName, e.target.value)
+                                      handleAspectNoteChange(student.id, aspectData.categoryKey, e.target.value)
                                     }
                                     rows={2}
                                     className="text-sm"

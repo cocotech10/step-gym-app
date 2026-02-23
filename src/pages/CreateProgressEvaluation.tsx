@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
+import { useFMSData, type AspectData } from "@/hooks/useFMSData";
 
 interface Room {
   id: string;
@@ -38,65 +39,16 @@ interface RelevantSubAspect {
 
 type EvaluationMode = "automatic" | "manual";
 
-// Define aspects matching the 4 database tables
-const ASPECTS_DATA = [
-  {
-    aspect: "Body Management",
-    tableName: "student_progress_body_management" as const,
-    categoryKey: "body_management",
-    subAspects: [
-      { key: "balance_static_rating", subAspectKey: "balance_static", name: "Balance Static", description: null },
-      { key: "balance_dynamic_rating", subAspectKey: "balance_dynamic", name: "Balance Dynamic", description: null },
-      { key: "rolling_rating", subAspectKey: "rolling", name: "Rolling", description: null },
-      { key: "hanging_rating", subAspectKey: "hanging", name: "Hanging", description: null },
-      { key: "posture_rating", subAspectKey: "posture", name: "Posture", description: null },
-    ],
-  },
-  {
-    aspect: "Locomotor Skills",
-    tableName: "student_progress_locomotor_skills" as const,
-    categoryKey: "locomotor_skills",
-    subAspects: [
-      { key: "running_rating", subAspectKey: "running", name: "Running", description: null },
-      { key: "jumping_rating", subAspectKey: "jumping", name: "Jumping", description: null },
-      { key: "hopping_rating", subAspectKey: "hopping", name: "Hopping", description: null },
-      { key: "skipping_rating", subAspectKey: "skipping", name: "Skipping", description: null },
-    ],
-  },
-  {
-    aspect: "Object Control",
-    tableName: "student_progress_object_control" as const,
-    categoryKey: "object_control",
-    subAspects: [
-      { key: "throwing_rating", subAspectKey: "throwing", name: "Throwing", description: null },
-      { key: "catching_rating", subAspectKey: "catching", name: "Catching", description: null },
-      { key: "kicking_rating", subAspectKey: "kicking", name: "Kicking", description: null },
-      { key: "visual_motor_coordination_rating", subAspectKey: "visual_motor_coordination", name: "Visual Motor Coordination", description: null },
-    ],
-  },
-  {
-    aspect: "Social & Emotional",
-    tableName: "student_progress_social_emotional" as const,
-    categoryKey: "social_emotional",
-    subAspects: [
-      { key: "self_awareness_rating", subAspectKey: "self_awareness", name: "Self-Awareness", description: "Recognizing emotions (happy, sad, angry), strengths, and limitations." },
-      { key: "self_management_regulation_rating", subAspectKey: "self_management_regulation", name: "Self-Management/Regulation", description: "Handling emotions, stress, and impulses in different situations (e.g., managing frustration)." },
-      { key: "social_awareness_rating", subAspectKey: "social_awareness", name: "Social Awareness", description: "Understanding others' perspectives, showing empathy, and appreciating diversity." },
-      { key: "relationship_skills_rating", subAspectKey: "relationship_skills", name: "Relationship Skills", description: "Communicating, cooperating, sharing, resolving conflicts, and forming healthy bonds with family and friends." },
-    ],
-  },
-];
-
 interface SubAspectRatings {
   [subAspectKey: string]: number;
 }
 
 interface AspectEvaluation {
-  [aspectTable: string]: SubAspectRatings;
+  [categoryKey: string]: SubAspectRatings;
 }
 
 interface AspectNotes {
-  [aspectTable: string]: string;
+  [categoryKey: string]: string;
 }
 
 // Per-student evaluation state
@@ -123,17 +75,17 @@ function StarRating({
         <button
           key={star}
           type="button"
-          className="p-0.5 transition-transform hover:scale-110"
+          className="p-0.5 transition-colors"
+          onClick={() => onRatingChange(rating === star ? 0 : star)}
           onMouseEnter={() => setHoveredRating(star)}
           onMouseLeave={() => setHoveredRating(0)}
-          onClick={() => onRatingChange(rating === star ? 0 : star)}
         >
           <Star
             className={cn(
-              "h-5 w-5 md:h-6 md:w-6 transition-colors",
-              (hoveredRating || rating) >= star
+              "h-5 w-5 transition-colors",
+              star <= (hoveredRating || rating)
                 ? "fill-yellow-400 text-yellow-400"
-                : "text-muted-foreground/40"
+                : "text-muted-foreground/30"
             )}
           />
         </button>
@@ -148,6 +100,9 @@ export default function CreateProgressEvaluation() {
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  
+  // Dynamic FMS data from DB
+  const { aspectsData: ASPECTS_DATA, loading: loadingFMS } = useFMSData();
   
   // Evaluation mode: automatic (from lessons) or manual (select sub-aspects)
   const [evaluationMode, setEvaluationMode] = useState<EvaluationMode>("automatic");
@@ -213,12 +168,10 @@ export default function CreateProgressEvaluation() {
     );
 
     if (allSelected) {
-      // Deselect all in this category
       setManualSelectedSubAspects((prev) =>
         prev.filter((sa) => sa.category !== categoryKey)
       );
     } else {
-      // Select all in this category
       const newSubAspects = aspectData.subAspects.map((sub) => ({
         category: categoryKey,
         sub_aspect_key: sub.subAspectKey,
@@ -235,11 +188,11 @@ export default function CreateProgressEvaluation() {
     const evaluations: AspectEvaluation = {};
     const aspectNotes: AspectNotes = {};
     ASPECTS_DATA.forEach((aspect) => {
-      evaluations[aspect.tableName] = {};
+      evaluations[aspect.categoryKey] = {};
       aspect.subAspects.forEach((sub) => {
-        evaluations[aspect.tableName][sub.key] = 0;
+        evaluations[aspect.categoryKey][sub.key] = 0;
       });
-      aspectNotes[aspect.tableName] = "";
+      aspectNotes[aspect.categoryKey] = "";
     });
     return { evaluations, aspectNotes };
   };
@@ -267,7 +220,7 @@ export default function CreateProgressEvaluation() {
         subAspects: filteredSubAspects,
       };
     }).filter(Boolean) as typeof ASPECTS_DATA;
-  }, [activeSubAspects]);
+  }, [activeSubAspects, ASPECTS_DATA]);
 
   // Calculate student progress (rated count / total)
   const getStudentProgress = (studentId: string) => {
@@ -278,7 +231,7 @@ export default function CreateProgressEvaluation() {
     let totalCount = 0;
     
     filteredAspectsData.forEach((aspect) => {
-      const ratings = studentEval.evaluations[aspect.tableName];
+      const ratings = studentEval.evaluations[aspect.categoryKey];
       aspect.subAspects.forEach((sub) => {
         totalCount++;
         if (ratings && ratings[sub.key] > 0) ratedCount++;
@@ -343,7 +296,7 @@ export default function CreateProgressEvaluation() {
     };
 
     fetchStudents();
-  }, [selectedRoomId]);
+  }, [selectedRoomId, ASPECTS_DATA]);
 
   // Fetch relevant sub-aspects based on room's scheduled lessons
   useEffect(() => {
@@ -448,15 +401,15 @@ export default function CreateProgressEvaluation() {
     }
   };
 
-  const handleRatingChange = (studentId: string, tableName: string, subAspectKey: string, rating: number) => {
+  const handleRatingChange = (studentId: string, categoryKey: string, subAspectKey: string, rating: number) => {
     setStudentEvaluations((prev) => ({
       ...prev,
       [studentId]: {
         ...prev[studentId],
         evaluations: {
           ...prev[studentId]?.evaluations,
-          [tableName]: {
-            ...prev[studentId]?.evaluations?.[tableName],
+          [categoryKey]: {
+            ...prev[studentId]?.evaluations?.[categoryKey],
             [subAspectKey]: rating,
           },
         },
@@ -464,14 +417,14 @@ export default function CreateProgressEvaluation() {
     }));
   };
 
-  const handleAspectNoteChange = (studentId: string, tableName: string, note: string) => {
+  const handleAspectNoteChange = (studentId: string, categoryKey: string, note: string) => {
     setStudentEvaluations((prev) => ({
       ...prev,
       [studentId]: {
         ...prev[studentId],
         aspectNotes: {
           ...prev[studentId]?.aspectNotes,
-          [tableName]: note,
+          [categoryKey]: note,
         },
       },
     }));
@@ -497,7 +450,7 @@ export default function CreateProgressEvaluation() {
       const studentEval = studentEvaluations[studentId];
       if (studentEval) {
         const hasRating = filteredAspectsData.some((aspect) => {
-          const aspectRatings = studentEval.evaluations[aspect.tableName];
+          const aspectRatings = studentEval.evaluations[aspect.categoryKey];
           return aspectRatings && aspect.subAspects.some((sub) => aspectRatings[sub.key] > 0);
         });
         if (hasRating) {
@@ -515,7 +468,6 @@ export default function CreateProgressEvaluation() {
       toast.error("Please enter an evaluation name");
       return;
     }
-
 
     if (!selectedRoomId) {
       toast.error("Please select a room");
@@ -553,13 +505,13 @@ export default function CreateProgressEvaluation() {
 
         // Combine aspect notes into description (only from filtered aspects)
         const aspectNotesText = filteredAspectsData
-          .filter((aspect) => aspectNotes[aspect.tableName]?.trim())
-          .map((aspect) => `[${aspect.aspect}]\n${aspectNotes[aspect.tableName]}`)
+          .filter((aspect) => aspectNotes[aspect.categoryKey]?.trim())
+          .map((aspect) => `[${aspect.aspect}]\n${aspectNotes[aspect.categoryKey]}`)
           .join("\n\n");
         
         const fullDescription = [description.trim(), aspectNotesText].filter(Boolean).join("\n\n---\n\n");
 
-        // Create progress period for the student (use today's date as default)
+        // Create progress period for the student
         const today = format(new Date(), "yyyy-MM-dd");
         const { data: periodData, error: periodError } = await supabase
           .from("student_progress_periods")
@@ -585,84 +537,51 @@ export default function CreateProgressEvaluation() {
 
         if (linkError) throw linkError;
 
-        // Insert ratings for this student's progress period
-        // Only insert for aspects that are in the filtered list
+        // Insert ratings into generic student_progress_ratings table
+        const ratingsToInsert: { progress_period_id: string; category_key: string; sub_aspect_key: string; rating: number }[] = [];
         
-        // Body Management
-        const hasBodyManagement = filteredAspectsData.some(a => a.tableName === "student_progress_body_management");
-        if (hasBodyManagement) {
-          const bodyRatings = ratings["student_progress_body_management"];
-          if (bodyRatings && Object.values(bodyRatings).some((r) => (r as number) > 0)) {
-            const { error } = await supabase
-              .from("student_progress_body_management")
-              .insert({
+        for (const aspect of filteredAspectsData) {
+          const aspectRatings = ratings[aspect.categoryKey];
+          if (!aspectRatings) continue;
+          
+          for (const sub of aspect.subAspects) {
+            const ratingValue = aspectRatings[sub.key] || 0;
+            if (ratingValue > 0) {
+              ratingsToInsert.push({
                 progress_period_id: periodData.id,
-                balance_static_rating: bodyRatings.balance_static_rating || 0,
-                balance_dynamic_rating: bodyRatings.balance_dynamic_rating || 0,
-                rolling_rating: bodyRatings.rolling_rating || 0,
-                hanging_rating: bodyRatings.hanging_rating || 0,
-                posture_rating: bodyRatings.posture_rating || 0,
-                notes: aspectNotes["student_progress_body_management"] || null,
+                category_key: aspect.categoryKey,
+                sub_aspect_key: sub.subAspectKey,
+                rating: ratingValue,
               });
-            if (error) throw error;
+            }
           }
         }
 
-        // Locomotor Skills
-        const hasLocomotor = filteredAspectsData.some(a => a.tableName === "student_progress_locomotor_skills");
-        if (hasLocomotor) {
-          const locomotorRatings = ratings["student_progress_locomotor_skills"];
-          if (locomotorRatings && Object.values(locomotorRatings).some((r) => (r as number) > 0)) {
-            const { error } = await supabase
-              .from("student_progress_locomotor_skills")
-              .insert({
-                progress_period_id: periodData.id,
-                running_rating: locomotorRatings.running_rating || 0,
-                jumping_rating: locomotorRatings.jumping_rating || 0,
-                hopping_rating: locomotorRatings.hopping_rating || 0,
-                skipping_rating: locomotorRatings.skipping_rating || 0,
-                notes: aspectNotes["student_progress_locomotor_skills"] || null,
-              });
-            if (error) throw error;
+        if (ratingsToInsert.length > 0) {
+          const { error: ratingsError } = await supabase
+            .from("student_progress_ratings")
+            .insert(ratingsToInsert);
+          if (ratingsError) throw ratingsError;
+        }
+
+        // Insert category notes
+        const notesToInsert: { progress_period_id: string; category_key: string; notes: string }[] = [];
+        for (const aspect of filteredAspectsData) {
+          const note = aspectNotes[aspect.categoryKey]?.trim();
+          if (note) {
+            notesToInsert.push({
+              progress_period_id: periodData.id,
+              category_key: aspect.categoryKey,
+              notes: note,
+            });
           }
         }
 
-        // Object Control
-        const hasObjectControl = filteredAspectsData.some(a => a.tableName === "student_progress_object_control");
-        if (hasObjectControl) {
-          const objectRatings = ratings["student_progress_object_control"];
-          if (objectRatings && Object.values(objectRatings).some((r) => (r as number) > 0)) {
-            const { error } = await supabase
-              .from("student_progress_object_control")
-              .insert({
-                progress_period_id: periodData.id,
-                throwing_rating: objectRatings.throwing_rating || 0,
-                catching_rating: objectRatings.catching_rating || 0,
-                kicking_rating: objectRatings.kicking_rating || 0,
-                visual_motor_coordination_rating: objectRatings.visual_motor_coordination_rating || 0,
-                notes: aspectNotes["student_progress_object_control"] || null,
-              });
-            if (error) throw error;
-          }
-        }
-
-        // Social & Emotional
-        const hasSocialEmotional = filteredAspectsData.some(a => a.tableName === "student_progress_social_emotional");
-        if (hasSocialEmotional) {
-          const socialRatings = ratings["student_progress_social_emotional"];
-          if (socialRatings && Object.values(socialRatings).some((r) => (r as number) > 0)) {
-            const { error } = await supabase
-              .from("student_progress_social_emotional")
-              .insert({
-                progress_period_id: periodData.id,
-                self_awareness_rating: socialRatings.self_awareness_rating || 0,
-                self_management_regulation_rating: socialRatings.self_management_regulation_rating || 0,
-                social_awareness_rating: socialRatings.social_awareness_rating || 0,
-                relationship_skills_rating: socialRatings.relationship_skills_rating || 0,
-                notes: aspectNotes["student_progress_social_emotional"] || null,
-              });
-            if (error) throw error;
-          }
+        if (notesToInsert.length > 0) {
+          const { error: notesError } = await supabase
+            .from("student_progress_category_notes")
+            .insert(notesToInsert);
+          if (notesError) throw notesError;
         }
       }
 
@@ -838,64 +757,68 @@ export default function CreateProgressEvaluation() {
                     <Label className="text-sm font-medium">Select FMS Criteria</Label>
                     <Badge variant="outline">{manualSelectedSubAspects.length} selected</Badge>
                   </div>
-                  <div className="space-y-4">
-                    {ASPECTS_DATA.map((aspect) => {
-                      const allSelected = aspect.subAspects.every((sub) =>
-                        manualSelectedSubAspects.some(
-                          (sa) => sa.category === aspect.categoryKey && sa.sub_aspect_key === sub.subAspectKey
-                        )
-                      );
-                      const someSelected = aspect.subAspects.some((sub) =>
-                        manualSelectedSubAspects.some(
-                          (sa) => sa.category === aspect.categoryKey && sa.sub_aspect_key === sub.subAspectKey
-                        )
-                      );
+                  {loadingFMS ? (
+                    <div className="text-center py-4 text-muted-foreground">Loading FMS criteria...</div>
+                  ) : (
+                    <div className="space-y-4">
+                      {ASPECTS_DATA.map((aspect) => {
+                        const allSelected = aspect.subAspects.every((sub) =>
+                          manualSelectedSubAspects.some(
+                            (sa) => sa.category === aspect.categoryKey && sa.sub_aspect_key === sub.subAspectKey
+                          )
+                        );
+                        const someSelected = aspect.subAspects.some((sub) =>
+                          manualSelectedSubAspects.some(
+                            (sa) => sa.category === aspect.categoryKey && sa.sub_aspect_key === sub.subAspectKey
+                          )
+                        );
 
-                      return (
-                        <div key={aspect.categoryKey} className="space-y-2">
-                          <div
-                            className="flex items-center gap-2 cursor-pointer hover:text-primary transition-colors"
-                            onClick={() => toggleCategory(aspect.categoryKey)}
-                          >
-                            {allSelected ? (
-                              <CheckSquare className="h-4 w-4 text-primary" />
-                            ) : someSelected ? (
-                              <div className="h-4 w-4 border-2 border-primary rounded-sm bg-primary/20" />
-                            ) : (
-                              <Square className="h-4 w-4 text-muted-foreground" />
-                            )}
-                            <span className="font-medium text-sm">{aspect.aspect}</span>
+                        return (
+                          <div key={aspect.categoryKey} className="space-y-2">
+                            <div
+                              className="flex items-center gap-2 cursor-pointer hover:text-primary transition-colors"
+                              onClick={() => toggleCategory(aspect.categoryKey)}
+                            >
+                              {allSelected ? (
+                                <CheckSquare className="h-4 w-4 text-primary" />
+                              ) : someSelected ? (
+                                <div className="h-4 w-4 border-2 border-primary rounded-sm bg-primary/20" />
+                              ) : (
+                                <Square className="h-4 w-4 text-muted-foreground" />
+                              )}
+                              <span className="font-medium text-sm">{aspect.aspect}</span>
+                            </div>
+                            <div className="ml-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                              {aspect.subAspects.map((sub) => {
+                                const isSelected = manualSelectedSubAspects.some(
+                                  (sa) => sa.category === aspect.categoryKey && sa.sub_aspect_key === sub.subAspectKey
+                                );
+                                return (
+                                  <div
+                                    key={sub.subAspectKey}
+                                    className={cn(
+                                      "flex items-center gap-2 p-2 rounded-md cursor-pointer transition-colors text-sm",
+                                      isSelected
+                                        ? "bg-primary/10 text-primary"
+                                        : "hover:bg-muted text-muted-foreground"
+                                    )}
+                                    onClick={() => toggleManualSubAspect(aspect.categoryKey, sub.subAspectKey)}
+                                  >
+                                    {isSelected ? (
+                                      <CheckSquare className="h-4 w-4 flex-shrink-0" />
+                                    ) : (
+                                      <Square className="h-4 w-4 flex-shrink-0" />
+                                    )}
+                                    <span className="truncate">{sub.name}</span>
+                                  </div>
+                                );
+                              })}
+                            </div>
                           </div>
-                          <div className="ml-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                            {aspect.subAspects.map((sub) => {
-                              const isSelected = manualSelectedSubAspects.some(
-                                (sa) => sa.category === aspect.categoryKey && sa.sub_aspect_key === sub.subAspectKey
-                              );
-                              return (
-                                <div
-                                  key={sub.subAspectKey}
-                                  className={cn(
-                                    "flex items-center gap-2 p-2 rounded-md cursor-pointer transition-colors text-sm",
-                                    isSelected
-                                      ? "bg-primary/10 text-primary"
-                                      : "hover:bg-muted text-muted-foreground"
-                                  )}
-                                  onClick={() => toggleManualSubAspect(aspect.categoryKey, sub.subAspectKey)}
-                                >
-                                  {isSelected ? (
-                                    <CheckSquare className="h-4 w-4 flex-shrink-0" />
-                                  ) : (
-                                    <Square className="h-4 w-4 flex-shrink-0" />
-                                  )}
-                                  <span className="truncate">{sub.name}</span>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             </CardContent>
@@ -935,7 +858,7 @@ export default function CreateProgressEvaluation() {
                 )}
               </div>
 
-              {loadingStudents || (evaluationMode === "automatic" && loadingRelevantSubAspects) ? (
+              {loadingStudents || loadingFMS || (evaluationMode === "automatic" && loadingRelevantSubAspects) ? (
                 <div className="text-center py-8 text-muted-foreground">Loading...</div>
               ) : filteredStudents.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
@@ -1019,11 +942,11 @@ export default function CreateProgressEvaluation() {
                             <div className="mt-2 p-4 bg-muted/30 rounded-lg border space-y-6">
                               {/* Evaluation Form for this student */}
                               {filteredAspectsData.map((aspectData) => {
-                                const aspectEval = studentEval?.evaluations[aspectData.tableName] || {};
-                                const aspectNote = studentEval?.aspectNotes[aspectData.tableName] || "";
+                                const aspectEval = studentEval?.evaluations[aspectData.categoryKey] || {};
+                                const aspectNote = studentEval?.aspectNotes[aspectData.categoryKey] || "";
 
                                 return (
-                                  <div key={aspectData.tableName} className="space-y-3">
+                                  <div key={aspectData.categoryKey} className="space-y-3">
                                     <h4 className="font-semibold text-sm text-primary">
                                       {aspectData.aspect}
                                     </h4>
@@ -1041,7 +964,7 @@ export default function CreateProgressEvaluation() {
                                           <StarRating
                                             rating={aspectEval[sub.key] || 0}
                                             onRatingChange={(rating) =>
-                                              handleRatingChange(student.id, aspectData.tableName, sub.key, rating)
+                                              handleRatingChange(student.id, aspectData.categoryKey, sub.key, rating)
                                             }
                                           />
                                         </div>
@@ -1051,7 +974,7 @@ export default function CreateProgressEvaluation() {
                                       placeholder={`Notes for ${aspectData.aspect}...`}
                                       value={aspectNote}
                                       onChange={(e) =>
-                                        handleAspectNoteChange(student.id, aspectData.tableName, e.target.value)
+                                        handleAspectNoteChange(student.id, aspectData.categoryKey, e.target.value)
                                       }
                                       rows={2}
                                       className="text-sm"
