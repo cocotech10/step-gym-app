@@ -122,6 +122,18 @@ export function ScheduleAssignDialog({
 
   const availableStaff = staffList.filter((s) => {
     if (selectedIds.includes(s.id)) return true;
+
+    // Rule: staff can't teach more than 1 class in the same time slot
+    const alreadyInOtherClass = scheduleEntries.some(
+      (e) =>
+        e.staff_id === s.id &&
+        e.day_of_week === dayOfWeek &&
+        e.start_time === startTime &&
+        e.end_time === endTime &&
+        e.class_category !== classCategory
+    );
+    if (alreadyInOtherClass) return false;
+
     return !checkConsecutiveHours(
       s.id, dayOfWeek, startTime, endTime,
       entriesExcludingCurrentCell, timeSlots, selectedIds, classCategory

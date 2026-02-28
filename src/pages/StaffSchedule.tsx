@@ -376,10 +376,21 @@ export default function StaffSchedule() {
             const currentCount = existingStaff.length;
             if (currentCount >= neededStaff) continue;
 
-            // Find eligible staff (matching class, not exceeding 2hr rule)
+            // Find eligible staff (matching class, not exceeding 2hr rule, not in another class same slot)
             const eligibleStaff = allStaff.filter((s) => {
               if (!s.class_category || !s.class_category.includes(category)) return false;
               if (existingStaff.some((e) => e.staff_id === s.id)) return false;
+
+              // Rule: staff can't teach more than 1 class in the same time slot
+              const alreadyInOtherClass = currentEntries.some(
+                (e) =>
+                  e.staff_id === s.id &&
+                  e.day_of_week === day &&
+                  e.start_time === slot.start_time &&
+                  e.end_time === slot.end_time &&
+                  e.class_category !== category
+              );
+              if (alreadyInOtherClass) return false;
 
               // Check consecutive hours
               const entriesWithoutThisCell = currentEntries.filter(
@@ -652,6 +663,7 @@ export default function StaffSchedule() {
           <ul className="text-sm text-muted-foreground space-y-1 list-disc pl-5">
             <li>Staff are only assigned to their designated class categories</li>
             <li>Staff will not exceed 2 consecutive hours without a break</li>
+            <li>One staff cannot teach more than 1 class in the same time slot</li>
             {useRatioRule && (
               <li>Assignments follow student-to-staff ratios (Toddler 1:2-3, Kids/Preteen 1:4)</li>
             )}
