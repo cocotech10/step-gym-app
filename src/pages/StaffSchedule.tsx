@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash2, X, CalendarPlus, ChevronLeft, ChevronRight, Copy, Wand2 } from "lucide-react";
+import { Plus, Trash2, X, CalendarPlus, ChevronLeft, ChevronRight, Copy, Wand2, Info } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -90,6 +92,7 @@ export default function StaffSchedule() {
   const [copyTargetYear, setCopyTargetYear] = useState(selectedMonth === 12 ? selectedYear + 1 : selectedYear);
   const [autoScheduling, setAutoScheduling] = useState(false);
   const [autoScheduleDialogOpen, setAutoScheduleDialogOpen] = useState(false);
+  const [useRatioRule, setUseRatioRule] = useState(true);
   const { toast } = useToast();
 
   const fetchData = useCallback(async () => {
@@ -356,13 +359,18 @@ export default function StaffSchedule() {
             );
 
             // Calculate how many staff needed
-            const studentCount = getStudentCountForCell(category, day, slot.start_time, slot.end_time);
-            const ratioConfig = RATIO_CONFIG[category];
             let neededStaff = 0;
-            if (ratioConfig && studentCount > 0) {
-              neededStaff = Math.ceil(studentCount / ratioConfig.max);
-            } else if (studentCount > 0) {
-              neededStaff = 1; // Default for BABY or unknown
+            if (useRatioRule) {
+              const studentCount = getStudentCountForCell(category, day, slot.start_time, slot.end_time);
+              const ratioConfig = RATIO_CONFIG[category];
+              if (ratioConfig && studentCount > 0) {
+                neededStaff = Math.ceil(studentCount / ratioConfig.max);
+              } else if (studentCount > 0) {
+                neededStaff = 1; // Default for BABY or unknown
+              }
+            } else {
+              // Without ratio rule, assign at least 1 staff per cell
+              neededStaff = 1;
             }
 
             const currentCount = existingStaff.length;
@@ -644,8 +652,22 @@ export default function StaffSchedule() {
           <ul className="text-sm text-muted-foreground space-y-1 list-disc pl-5">
             <li>Staff are only assigned to their designated class categories</li>
             <li>Staff will not exceed 2 consecutive hours without a break</li>
-            <li>Assignments follow student-to-staff ratios (Toddler 1:2-3, Kids/Preteen 1:4)</li>
+            {useRatioRule && (
+              <li>Assignments follow student-to-staff ratios (Toddler 1:2-3, Kids/Preteen 1:4)</li>
+            )}
+            {!useRatioRule && (
+              <li>Each empty cell will be assigned at least 1 eligible staff</li>
+            )}
           </ul>
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div className="space-y-0.5">
+              <Label htmlFor="ratio-rule" className="text-sm font-medium">Use Student Ratio Rule</Label>
+              <p className="text-xs text-muted-foreground">
+                {useRatioRule ? "Staff count based on student-to-staff ratio" : "Assign 1 staff per cell regardless of student count"}
+              </p>
+            </div>
+            <Switch id="ratio-rule" checked={useRatioRule} onCheckedChange={setUseRatioRule} />
+          </div>
           <p className="text-sm font-medium">
             This will fill empty cells for <strong>{MONTH_NAMES[selectedMonth]} {selectedYear}</strong>. Existing assignments will not be changed.
           </p>
