@@ -27,6 +27,7 @@ interface ProgressEvaluation {
   name: string;
   description: string | null;
   created_at: string;
+  evaluation_date: string | null;
 }
 
 interface EvaluationStudent {
@@ -184,7 +185,7 @@ export default function Progress() {
                         <div className="flex items-center gap-2 mt-1 text-sm text-muted-foreground">
                           <Calendar className="h-4 w-4" />
                           <span>
-                            Created {format(new Date(evaluation.created_at), "d MMM yyyy", { locale: idLocale })}
+                            {format(new Date(evaluation.evaluation_date || evaluation.created_at), "d MMM yyyy", { locale: idLocale })}
                           </span>
                         </div>
                         {evaluation.description && (
