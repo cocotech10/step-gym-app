@@ -383,7 +383,7 @@ export default function EditProgressEvaluation() {
         // Update progress period
         await supabase
           .from("student_progress_periods")
-          .update({ description: fullDescription || null })
+          .update({ description: fullDescription || null, period_start_date: evaluationDate, period_end_date: evaluationDate })
           .eq("id", periodId);
 
         // Delete existing ratings and re-insert
