@@ -147,7 +147,7 @@ export function ViewEditProgressDialog({
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-lg">
-            Progress Evaluation: {format(new Date(period.created_at), "d MMM yyyy", { locale: idLocale })}
+            Progress Evaluation: {format(new Date(period.period_start_date), "d MMM yyyy", { locale: idLocale })}
           </DialogTitle>
         </DialogHeader>
 
