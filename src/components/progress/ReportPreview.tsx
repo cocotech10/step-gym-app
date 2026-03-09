@@ -422,13 +422,13 @@ export function ReportPreview({
                 <div className="text-center">
                   <span className="text-muted-foreground">Start Period: </span>
                   <span className="font-medium">
-                    {format(new Date(allPeriodSkillData[0]?.periodCreatedAt), "d MMM yyyy", { locale: idLocale })}
+                    {format(new Date(allPeriodSkillData[0]?.periodStartDate), "d MMM yyyy", { locale: idLocale })}
                   </span>
                 </div>
                 <div className="text-center">
                   <span className="text-muted-foreground">End Period: </span>
                   <span className="font-medium">
-                    {format(new Date(allPeriodSkillData[allPeriodSkillData.length - 1]?.periodCreatedAt), "d MMM yyyy", { locale: idLocale })}
+                    {format(new Date(allPeriodSkillData[allPeriodSkillData.length - 1]?.periodStartDate), "d MMM yyyy", { locale: idLocale })}
                   </span>
                 </div>
               </div>

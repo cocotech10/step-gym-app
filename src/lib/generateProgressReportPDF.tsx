@@ -695,8 +695,8 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   const firstSkillData = data.allPeriodSkillData[0];
   const lastSkillData = data.allPeriodSkillData[data.allPeriodSkillData.length - 1];
   
-  const startDateLabel = format(new Date(firstSkillData?.periodCreatedAt), "d MMM yyyy", { locale: idLocale });
-  const endDateLabel = format(new Date(lastSkillData?.periodCreatedAt), "d MMM yyyy", { locale: idLocale });
+  const startDateLabel = format(new Date(firstSkillData?.periodStartDate), "d MMM yyyy", { locale: idLocale });
+  const endDateLabel = format(new Date(lastSkillData?.periodStartDate), "d MMM yyyy", { locale: idLocale });
   
   pdf.setFontSize(10);
   pdf.setFont(fontFamily, "normal");
