@@ -1,0 +1,1 @@
+ALTER TABLE public.progress_evaluations ADD COLUMN evaluation_date date NOT NULL DEFAULT CURRENT_DATE;
