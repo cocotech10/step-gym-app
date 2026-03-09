@@ -1,34 +1,43 @@
 
 
-# Fix: Progress Report Not Showing Skill Data
+## Staff Schedule Assignment Rules
 
-## Problem
-The report page (`CreateProgressReport.tsx`) fetches skill data from the **old legacy tables** (`student_progress_body_management`, `student_progress_locomotor_skills`, `student_progress_object_control`, `student_progress_social_emotional`), but evaluations are now saved to the **new generic table** (`student_progress_ratings`). This means the queries return empty/null results, so the Start Period and End Period columns show no data.
+This plan adds three validation and filtering rules to the staff schedule assignment process.
 
-## Solution
-Update the data fetching in `CreateProgressReport.tsx` to query from `student_progress_ratings` and `student_progress_category_notes`, then map the results back into the `ProgressSkillData` format that `ReportPreview` and `generateProgressReportPDF` expect.
+### What Changes
 
-## Changes
+**1. Filter staff by class assignment**
+When opening the "Assign Staff" dialog for a cell (e.g., TODDLER class), only staff members whose `class_category` array includes that class will appear in the list. Staff without a matching class will be hidden.
 
-### 1. `src/pages/CreateProgressReport.tsx` — Replace skill data fetching logic
+**2. Break after 2 consecutive hours**
+When a staff member is selected, the system checks their existing assignments on that day. If assigning them would result in more than 2 consecutive hours without a gap, a warning is shown and the assignment is prevented. The check works by looking at all time slots for the same day/class-category and detecting if the staff would span 3+ consecutive slots without a break.
 
-Replace the loop that queries 4 old tables per period with:
-1. Query `student_progress_ratings` for each period (all ratings in one call)
-2. Query `student_progress_category_notes` for each period (notes)
-3. Map the flat `{ category_key, sub_aspect_key, rating }` rows into the `ProgressSkillData` structure expected by the report components
+**3. Staff-to-student ratio guidance**
+The dialog will show the number of students currently scheduled in the matching room for that day and time, along with the recommended number of staff based on:
+- TODDLER: 1 staff per 2-3 students
+- KIDS: 1 staff per 4 students  
+- PRETEEN: 1 staff per 4 students
+- BABY: displayed but no ratio enforced (can be added later)
 
-**Mapping logic:**
-- `category_key: "body_management"` → `bodyManagement` field
-- `sub_aspect_key: "balance_static"` → `balance_static_rating` property
-- Pattern: `sub_aspect_key + "_rating"` = property name in `ProgressSkillData`
+A warning appears if the current number of assigned staff is below the recommendation.
 
-For notes: map `category_key` to the correct category's `notes` field.
+### Technical Details
 
-### 2. Fallback for legacy data
-Keep a fallback: if `student_progress_ratings` returns no data for a period, try the old tables. This ensures backward compatibility for evaluations created before the migration.
+**File: `src/components/staff/ScheduleAssignDialog.tsx`**
+- Add `class_category` to the staff query: `.select("id, name, class_category")`
+- Filter `staffList` to only show staff where `class_category` array contains the dialog's `classCategory`
+- On save, fetch all same-day assignments for each selected staff member from `staff_schedules`, then check for 3+ consecutive time slots with no gap; block save with a toast error if violated
+- Query `student_schedules` joined with `students` and `rooms` to count students in matching rooms (room name starts with the class category) for the given day and overlapping time
+- Display student count and recommended staff count in the dialog header area
+- Show a warning badge if assigned staff count is below the ratio recommendation
 
-### Files to modify
-- `src/pages/CreateProgressReport.tsx` — skill data fetching section (lines ~170-195)
+**File: `src/pages/StaffSchedule.tsx`**
+- Pass the full `timeSlots` array to `ScheduleAssignDialog` so it can determine consecutive slots for break validation
+- Pass `scheduleEntries` so the dialog can check existing assignments without extra queries
 
-No changes needed to `ReportPreview.tsx` or `generateProgressReportPDF.tsx` since the data shape stays the same.
+### UI Behavior
+- Staff not assigned to the cell's class simply won't appear in the checkbox list
+- If a staff member would exceed 2 consecutive hours, a toast error explains which staff member needs a break
+- The student count and ratio recommendation are shown as informational text below the dialog subtitle (e.g., "5 students scheduled - Recommended: 2 staff")
+- An orange warning appears if current staff assignment is below the recommendation
 
