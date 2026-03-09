@@ -171,24 +171,61 @@ export default function CreateProgressReport() {
       // Fetch skill data for all periods
       const allSkillData: PeriodSkillData[] = [];
       for (const period of periodsWithNames) {
-        const [bodyMgmtRes, locomotorRes, objectCtrlRes, socialRes] = await Promise.all([
-          supabase.from("student_progress_body_management").select("*").eq("progress_period_id", period.id).maybeSingle(),
-          supabase.from("student_progress_locomotor_skills").select("*").eq("progress_period_id", period.id).maybeSingle(),
-          supabase.from("student_progress_object_control").select("*").eq("progress_period_id", period.id).maybeSingle(),
-          supabase.from("student_progress_social_emotional").select("*").eq("progress_period_id", period.id).maybeSingle(),
+        // Try new generic ratings table first
+        const [ratingsRes, notesRes] = await Promise.all([
+          supabase.from("student_progress_ratings").select("category_key, sub_aspect_key, rating").eq("progress_period_id", period.id),
+          supabase.from("student_progress_category_notes").select("category_key, notes").eq("progress_period_id", period.id),
         ]);
 
-        allSkillData.push({
-          periodId: period.id,
-          periodStartDate: period.period_start_date,
-          periodEndDate: period.period_end_date,
-          periodCreatedAt: period.created_at,
-          evaluationName: period.evaluation_name || null,
-          bodyManagement: bodyMgmtRes.data,
-          locomotorSkills: locomotorRes.data,
-          objectControl: objectCtrlRes.data,
-          socialEmotional: socialRes.data,
-        });
+        const ratings = ratingsRes.data || [];
+        const notes = notesRes.data || [];
+
+        if (ratings.length > 0) {
+          // Map generic ratings into ProgressSkillData format
+          const buildCategory = (categoryKey: string): ProgressSkillData | null => {
+            const categoryRatings = ratings.filter(r => r.category_key === categoryKey);
+            if (categoryRatings.length === 0) return null;
+            const result: ProgressSkillData = {};
+            for (const r of categoryRatings) {
+              (result as any)[`${r.sub_aspect_key}_rating`] = r.rating;
+            }
+            const categoryNote = notes.find(n => n.category_key === categoryKey);
+            if (categoryNote) result.notes = categoryNote.notes;
+            return result;
+          };
+
+          allSkillData.push({
+            periodId: period.id,
+            periodStartDate: period.period_start_date,
+            periodEndDate: period.period_end_date,
+            periodCreatedAt: period.created_at,
+            evaluationName: period.evaluation_name || null,
+            bodyManagement: buildCategory("body_management"),
+            locomotorSkills: buildCategory("locomotor_skills"),
+            objectControl: buildCategory("object_control"),
+            socialEmotional: buildCategory("social_emotional"),
+          });
+        } else {
+          // Fallback to legacy tables
+          const [bodyMgmtRes, locomotorRes, objectCtrlRes, socialRes] = await Promise.all([
+            supabase.from("student_progress_body_management").select("*").eq("progress_period_id", period.id).maybeSingle(),
+            supabase.from("student_progress_locomotor_skills").select("*").eq("progress_period_id", period.id).maybeSingle(),
+            supabase.from("student_progress_object_control").select("*").eq("progress_period_id", period.id).maybeSingle(),
+            supabase.from("student_progress_social_emotional").select("*").eq("progress_period_id", period.id).maybeSingle(),
+          ]);
+
+          allSkillData.push({
+            periodId: period.id,
+            periodStartDate: period.period_start_date,
+            periodEndDate: period.period_end_date,
+            periodCreatedAt: period.created_at,
+            evaluationName: period.evaluation_name || null,
+            bodyManagement: bodyMgmtRes.data,
+            locomotorSkills: locomotorRes.data,
+            objectControl: objectCtrlRes.data,
+            socialEmotional: socialRes.data,
+          });
+        }
       }
       setAllPeriodSkillData(allSkillData);
 
