@@ -520,6 +520,15 @@ export default function EditProgressEvaluation() {
               />
             </div>
             <div className="space-y-2">
+              <Label htmlFor="evaluationDate" className="text-sm">Evaluation Date *</Label>
+              <Input
+                id="evaluationDate"
+                type="date"
+                value={evaluationDate}
+                onChange={(e) => setEvaluationDate(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
               <Label htmlFor="description" className="text-sm">Description (Optional)</Label>
               <Textarea
                 id="description"
