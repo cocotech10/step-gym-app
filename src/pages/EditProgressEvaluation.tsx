@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { format } from "date-fns";
 import { ArrowLeft, Save, Search, X, Star, ChevronDown, Clock, Calendar, User, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -95,6 +96,7 @@ export default function EditProgressEvaluation() {
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [evaluationDate, setEvaluationDate] = useState(format(new Date(), "yyyy-MM-dd"));
   
   // Dynamic FMS data
   const { aspectsData: ASPECTS_DATA, loading: loadingFMS } = useFMSData();
@@ -173,6 +175,7 @@ export default function EditProgressEvaluation() {
 
       setName(evalData.name);
       setDescription(evalData.description || "");
+      setEvaluationDate(evalData.evaluation_date || format(new Date(evalData.created_at), "yyyy-MM-dd"));
 
       // Fetch linked lesson info if room_lesson_id exists
       if (evalData.room_lesson_id) {
@@ -355,6 +358,7 @@ export default function EditProgressEvaluation() {
         .update({
           name: name.trim(),
           description: description.trim() || null,
+          evaluation_date: evaluationDate,
         })
         .eq("id", id);
 
@@ -379,7 +383,7 @@ export default function EditProgressEvaluation() {
         // Update progress period
         await supabase
           .from("student_progress_periods")
-          .update({ description: fullDescription || null })
+          .update({ description: fullDescription || null, period_start_date: evaluationDate, period_end_date: evaluationDate })
           .eq("id", periodId);
 
         // Delete existing ratings and re-insert
@@ -513,6 +517,15 @@ export default function EditProgressEvaluation() {
                 placeholder="e.g., Term 1 Evaluation 2025"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="evaluationDate" className="text-sm">Evaluation Date *</Label>
+              <Input
+                id="evaluationDate"
+                type="date"
+                value={evaluationDate}
+                onChange={(e) => setEvaluationDate(e.target.value)}
               />
             </div>
             <div className="space-y-2">

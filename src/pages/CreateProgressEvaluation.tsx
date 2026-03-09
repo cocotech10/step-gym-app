@@ -99,6 +99,7 @@ export default function CreateProgressEvaluation() {
   const [searchParams] = useSearchParams();
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
+  const [evaluationDate, setEvaluationDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [description, setDescription] = useState("");
   
   // Dynamic FMS data from DB
@@ -490,6 +491,7 @@ export default function CreateProgressEvaluation() {
           name: name.trim(),
           description: description.trim() || null,
           room_lesson_id: roomLessonId || null,
+          evaluation_date: evaluationDate,
         })
         .select()
         .single();
@@ -512,13 +514,12 @@ export default function CreateProgressEvaluation() {
         const fullDescription = [description.trim(), aspectNotesText].filter(Boolean).join("\n\n---\n\n");
 
         // Create progress period for the student
-        const today = format(new Date(), "yyyy-MM-dd");
         const { data: periodData, error: periodError } = await supabase
           .from("student_progress_periods")
           .insert({
             student_id: studentId,
-            period_start_date: today,
-            period_end_date: today,
+            period_start_date: evaluationDate,
+            period_end_date: evaluationDate,
             description: fullDescription || null,
           })
           .select()
@@ -650,6 +651,15 @@ export default function CreateProgressEvaluation() {
                 placeholder="e.g., Term 1 Evaluation 2025"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="evaluationDate" className="text-sm">Evaluation Date *</Label>
+              <Input
+                id="evaluationDate"
+                type="date"
+                value={evaluationDate}
+                onChange={(e) => setEvaluationDate(e.target.value)}
               />
             </div>
             <div className="space-y-2">
