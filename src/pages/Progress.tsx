@@ -63,23 +63,24 @@ export default function Progress() {
     } else {
       setEvaluations(data || []);
       
-      // Fetch students for each evaluation
+      // Fetch all evaluation students in a single query
       if (data && data.length > 0) {
+        const evaluationIds = data.map(e => e.id);
+        const { data: allStudents } = await supabase
+          .from("progress_evaluation_students")
+          .select(`
+            id,
+            student_id,
+            progress_evaluation_id,
+            student:students(id, student_name, preferred_name, photo_url)
+          `)
+          .in("progress_evaluation_id", evaluationIds);
+
         const studentsMap: Record<string, EvaluationStudent[]> = {};
-        
-        for (const evaluation of data) {
-          const { data: studentsData } = await supabase
-            .from("progress_evaluation_students")
-            .select(`
-              id,
-              student_id,
-              student:students(id, student_name, preferred_name, photo_url)
-            `)
-            .eq("progress_evaluation_id", evaluation.id);
-          
-          if (studentsData) {
-            studentsMap[evaluation.id] = studentsData as unknown as EvaluationStudent[];
-          }
+        for (const s of (allStudents || [])) {
+          const evalId = (s as any).progress_evaluation_id;
+          if (!studentsMap[evalId]) studentsMap[evalId] = [];
+          studentsMap[evalId].push(s as unknown as EvaluationStudent);
         }
         
         setEvaluationStudents(studentsMap);
