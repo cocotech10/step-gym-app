@@ -325,7 +325,6 @@ export default function Progress() {
                 </div>
               )}
             </div>
-            )}
           </div>
         )}
       </div>
