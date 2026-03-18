@@ -316,16 +316,15 @@ export default function Progress() {
               );
             })}
 
-            {/* Sentinel for infinite scroll */}
-            {hasMore && (
-              <div ref={sentinelRef} className="flex justify-center py-4">
-                {loadingMore && (
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Loading more evaluations...
-                  </div>
-                )}
-              </div>
+            {/* Sentinel for infinite scroll - always rendered when there's more data */}
+            <div ref={sentinelRef} className="flex justify-center py-2">
+              {hasMore && loadingMore && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Loading more evaluations...
+                </div>
+              )}
+            </div>
             )}
           </div>
         )}
