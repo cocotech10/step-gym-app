@@ -123,10 +123,21 @@ export default function Progress() {
     fetchEvaluations(nextPage, true);
   }, [page, loadingMore, hasMore]);
 
-  // IntersectionObserver for infinite scroll
+  // IntersectionObserver for infinite scroll - find the scrollable parent
   useEffect(() => {
     const sentinel = sentinelRef.current;
     if (!sentinel) return;
+
+    // Find the closest scrollable ancestor (the overflow-auto div in DashboardLayout)
+    const getScrollParent = (el: HTMLElement | null): HTMLElement | null => {
+      if (!el) return null;
+      if (el.scrollHeight > el.clientHeight && getComputedStyle(el).overflow !== 'visible') {
+        return el;
+      }
+      return getScrollParent(el.parentElement);
+    };
+
+    const scrollRoot = getScrollParent(sentinel);
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -134,7 +145,7 @@ export default function Progress() {
           loadMore();
         }
       },
-      { threshold: 0, rootMargin: "400px" }
+      { root: scrollRoot, threshold: 0, rootMargin: "400px" }
     );
 
     observer.observe(sentinel);
