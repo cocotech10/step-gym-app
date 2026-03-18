@@ -8,6 +8,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Student } from "@/types/database";
 import { cn } from "@/lib/utils";
 
@@ -62,16 +63,26 @@ export function StudentTable({ students, loading }: StudentTableProps) {
                 onClick={() => navigate(`/students/${student.id}`)}
               >
                 <TableCell>
-                  <div>
-                    <p className="font-medium">{student.student_name}</p>
-                    {student.preferred_name && (
-                      <p className="text-sm text-muted-foreground">
-                        "{student.preferred_name}"
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-9 w-9">
+                      {student.photo_url ? (
+                        <AvatarImage src={student.photo_url} alt={student.student_name} />
+                      ) : null}
+                      <AvatarFallback className="bg-primary/10 text-primary text-xs font-medium">
+                        {student.student_name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <p className="font-medium">{student.student_name}</p>
+                      {student.preferred_name && (
+                        <p className="text-sm text-muted-foreground">
+                          "{student.preferred_name}"
+                        </p>
+                      )}
+                      <p className="text-xs text-muted-foreground sm:hidden">
+                        {student.room?.name || "No room"}
                       </p>
-                    )}
-                    <p className="text-xs text-muted-foreground sm:hidden">
-                      {student.room?.name || "No room"}
-                    </p>
+                    </div>
                   </div>
                 </TableCell>
                 <TableCell>
