@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Users, Calendar, ChevronRight, Trash2, Pencil, Search } from "lucide-react";
+import { Plus, Users, Calendar, ChevronRight, Trash2, Pencil, Search, Loader2 } from "lucide-react";
 import { ManageFMSDialog } from "@/components/progress/ManageFMSDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +21,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+
+const PAGE_SIZE = 20;
 
 interface ProgressEvaluation {
   id: string;
@@ -46,52 +48,146 @@ export default function Progress() {
   const [evaluations, setEvaluations] = useState<ProgressEvaluation[]>([]);
   const [evaluationStudents, setEvaluationStudents] = useState<Record<string, EvaluationStudent[]>>({});
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [searchResults, setSearchResults] = useState<ProgressEvaluation[] | null>(null);
+  const [searchStudents, setSearchStudents] = useState<Record<string, EvaluationStudent[]>>({});
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
 
-  const fetchEvaluations = async () => {
-    setLoading(true);
+  const fetchStudentsForEvaluations = async (evaluationIds: string[]) => {
+    if (evaluationIds.length === 0) return {};
+    const { data: allStudents } = await supabase
+      .from("progress_evaluation_students")
+      .select(`
+        id,
+        student_id,
+        progress_evaluation_id,
+        student:students(id, student_name, preferred_name, photo_url)
+      `)
+      .in("progress_evaluation_id", evaluationIds);
+
+    const studentsMap: Record<string, EvaluationStudent[]> = {};
+    for (const s of (allStudents || [])) {
+      const evalId = (s as any).progress_evaluation_id;
+      if (!studentsMap[evalId]) studentsMap[evalId] = [];
+      studentsMap[evalId].push(s as unknown as EvaluationStudent);
+    }
+    return studentsMap;
+  };
+
+  const fetchEvaluations = useCallback(async (offset: number) => {
+    if (offset === 0) setLoading(true);
+    else setLoadingMore(true);
+
     const { data, error } = await supabase
       .from("progress_evaluations")
       .select("*")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .range(offset, offset + PAGE_SIZE - 1);
 
     if (error) {
       toast.error("Failed to load progress evaluations");
       console.error(error);
     } else {
-      setEvaluations(data || []);
-      
-      // Fetch all evaluation students in a single query
-      if (data && data.length > 0) {
-        const evaluationIds = data.map(e => e.id);
-        const { data: allStudents } = await supabase
-          .from("progress_evaluation_students")
-          .select(`
-            id,
-            student_id,
-            progress_evaluation_id,
-            student:students(id, student_name, preferred_name, photo_url)
-          `)
-          .in("progress_evaluation_id", evaluationIds);
+      const newData = data || [];
+      setHasMore(newData.length === PAGE_SIZE);
 
-        const studentsMap: Record<string, EvaluationStudent[]> = {};
-        for (const s of (allStudents || [])) {
-          const evalId = (s as any).progress_evaluation_id;
-          if (!studentsMap[evalId]) studentsMap[evalId] = [];
-          studentsMap[evalId].push(s as unknown as EvaluationStudent);
-        }
-        
+      const studentsMap = await fetchStudentsForEvaluations(newData.map(e => e.id));
+
+      if (offset === 0) {
+        setEvaluations(newData);
         setEvaluationStudents(studentsMap);
+      } else {
+        setEvaluations(prev => [...prev, ...newData]);
+        setEvaluationStudents(prev => ({ ...prev, ...studentsMap }));
       }
     }
-    setLoading(false);
-  };
+
+    if (offset === 0) setLoading(false);
+    else setLoadingMore(false);
+  }, []);
 
   useEffect(() => {
-    fetchEvaluations();
-  }, []);
+    fetchEvaluations(0);
+  }, [fetchEvaluations]);
+
+  // IntersectionObserver for infinite scroll
+  useEffect(() => {
+    if (searchQuery) return; // No infinite scroll during search
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasMore && !loadingMore && !loading) {
+          fetchEvaluations(evaluations.length);
+        }
+      },
+      { threshold: 0.1 }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, loadingMore, loading, evaluations.length, fetchEvaluations, searchQuery]);
+
+  // Server-side search with debounce
+  useEffect(() => {
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+
+    if (!searchQuery.trim()) {
+      setSearchResults(null);
+      setSearchStudents({});
+      return;
+    }
+
+    searchTimeoutRef.current = setTimeout(async () => {
+      const query = searchQuery.trim();
+      
+      // Search evaluations by name
+      const { data: evalData } = await supabase
+        .from("progress_evaluations")
+        .select("*")
+        .ilike("name", `%${query}%`)
+        .order("created_at", { ascending: false });
+
+      // Also search by student name
+      const { data: studentMatches } = await supabase
+        .from("progress_evaluation_students")
+        .select(`
+          progress_evaluation_id,
+          student:students!inner(student_name, preferred_name)
+        `)
+        .or(`student_name.ilike.%${query}%,preferred_name.ilike.%${query}%`, { referencedTable: "students" });
+
+      const matchedEvalIds = new Set((studentMatches || []).map((s: any) => s.progress_evaluation_id));
+      
+      // Fetch evaluations matched by student name that aren't already in evalData
+      const evalIds = (evalData || []).map(e => e.id);
+      const extraIds = [...matchedEvalIds].filter(id => !evalIds.includes(id));
+      
+      let allEvals = evalData || [];
+      if (extraIds.length > 0) {
+        const { data: extraEvals } = await supabase
+          .from("progress_evaluations")
+          .select("*")
+          .in("id", extraIds)
+          .order("created_at", { ascending: false });
+        allEvals = [...allEvals, ...(extraEvals || [])];
+      }
+
+      const studentsMap = await fetchStudentsForEvaluations(allEvals.map(e => e.id));
+      setSearchResults(allEvals);
+      setSearchStudents(studentsMap);
+    }, 300);
+
+    return () => {
+      if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    };
+  }, [searchQuery]);
 
   const handleDelete = async (evaluationId: string) => {
     const { error } = await supabase
@@ -104,7 +200,16 @@ export default function Progress() {
       console.error(error);
     } else {
       toast.success("Evaluation deleted");
-      fetchEvaluations();
+      // Remove from local state
+      setEvaluations(prev => prev.filter(e => e.id !== evaluationId));
+      setEvaluationStudents(prev => {
+        const next = { ...prev };
+        delete next[evaluationId];
+        return next;
+      });
+      if (searchResults) {
+        setSearchResults(prev => prev ? prev.filter(e => e.id !== evaluationId) : null);
+      }
     }
     setDeleteId(null);
   };
@@ -113,17 +218,9 @@ export default function Progress() {
     setExpandedId(expandedId === id ? null : id);
   };
 
-  // Filter evaluations based on search query
-  const filteredEvaluations = evaluations.filter((evaluation) => {
-    const query = searchQuery.toLowerCase();
-    const matchesName = evaluation.name.toLowerCase().includes(query);
-    const students = evaluationStudents[evaluation.id] || [];
-    const matchesStudent = students.some((es) => 
-      es.student.student_name.toLowerCase().includes(query) ||
-      (es.student.preferred_name && es.student.preferred_name.toLowerCase().includes(query))
-    );
-    return matchesName || matchesStudent;
-  });
+  const isSearching = !!searchQuery.trim();
+  const displayEvaluations = isSearching ? (searchResults || []) : evaluations;
+  const displayStudents = isSearching ? searchStudents : evaluationStudents;
 
   return (
     <DashboardLayout>
@@ -142,7 +239,6 @@ export default function Progress() {
           </div>
         </div>
 
-        {/* Search Bar */}
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -155,7 +251,7 @@ export default function Progress() {
 
         {loading ? (
           <div className="text-center py-8">Loading evaluations...</div>
-        ) : evaluations.length === 0 ? (
+        ) : !isSearching && evaluations.length === 0 ? (
           <Card>
             <CardContent className="py-12 text-center">
               <p className="text-muted-foreground mb-4">No progress evaluations yet.</p>
@@ -165,7 +261,7 @@ export default function Progress() {
               </Button>
             </CardContent>
           </Card>
-        ) : filteredEvaluations.length === 0 ? (
+        ) : displayEvaluations.length === 0 ? (
           <Card>
             <CardContent className="py-12 text-center">
               <p className="text-muted-foreground">No evaluations match your search.</p>
@@ -173,8 +269,8 @@ export default function Progress() {
           </Card>
         ) : (
           <div className="space-y-4">
-            {filteredEvaluations.map((evaluation) => {
-              const students = evaluationStudents[evaluation.id] || [];
+            {displayEvaluations.map((evaluation) => {
+              const students = displayStudents[evaluation.id] || [];
               const isExpanded = expandedId === evaluation.id;
               
               return (
@@ -263,6 +359,18 @@ export default function Progress() {
                 </Card>
               );
             })}
+
+            {/* Infinite scroll sentinel */}
+            {!isSearching && (
+              <div ref={sentinelRef} className="py-4 text-center">
+                {loadingMore && (
+                  <div className="flex items-center justify-center gap-2 text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span className="text-sm">Loading more...</span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
