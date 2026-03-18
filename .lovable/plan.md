@@ -1,43 +1,37 @@
 
 
-## Staff Schedule Assignment Rules
+# Infinite Scroll Pagination for Progress Evaluations
 
-This plan adds three validation and filtering rules to the staff schedule assignment process.
+## Approach
+Implement infinite scroll (auto-load on scroll to bottom) with batches of 20 evaluations, using `IntersectionObserver` to detect when the user reaches the end of the list.
 
-### What Changes
+## Changes
 
-**1. Filter staff by class assignment**
-When opening the "Assign Staff" dialog for a cell (e.g., TODDLER class), only staff members whose `class_category` array includes that class will appear in the list. Staff without a matching class will be hidden.
+### `src/pages/Progress.tsx`
 
-**2. Break after 2 consecutive hours**
-When a staff member is selected, the system checks their existing assignments on that day. If assigning them would result in more than 2 consecutive hours without a gap, a warning is shown and the assignment is prevented. The check works by looking at all time slots for the same day/class-category and detecting if the staff would span 3+ consecutive slots without a break.
+1. **Add pagination state**: `page` (current offset), `hasMore` (whether more data exists), `loadingMore` (loading next batch indicator)
 
-**3. Staff-to-student ratio guidance**
-The dialog will show the number of students currently scheduled in the matching room for that day and time, along with the recommended number of staff based on:
-- TODDLER: 1 staff per 2-3 students
-- KIDS: 1 staff per 4 students  
-- PRETEEN: 1 staff per 4 students
-- BABY: displayed but no ratio enforced (can be added later)
+2. **Refactor `fetchEvaluations`** to accept `offset` and `limit` params:
+   - Use `.range(offset, offset + limit - 1)` on the Supabase query
+   - On initial load (`offset === 0`): replace evaluations state
+   - On subsequent loads: append to existing evaluations
+   - Set `hasMore = false` when returned data length < batch size
+   - Fetch students for the new batch only, merge into existing `evaluationStudents` map
 
-A warning appears if the current number of assigned staff is below the recommendation.
+3. **Add sentinel element + IntersectionObserver**:
+   - Place a `<div ref={sentinelRef} />` after the evaluation cards list
+   - Use `useEffect` with `IntersectionObserver` to call `fetchMore()` when sentinel is visible and `hasMore && !loadingMore`
+   - Show a small spinner when `loadingMore` is true
 
-### Technical Details
+4. **Search behavior**: When search query is active, filter client-side from all loaded evaluations (current behavior). Since not all data may be loaded, add a note or keep filtering what's available. Alternatively, when searching, do a server-side search that fetches all matching results.
 
-**File: `src/components/staff/ScheduleAssignDialog.tsx`**
-- Add `class_category` to the staff query: `.select("id, name, class_category")`
-- Filter `staffList` to only show staff where `class_category` array contains the dialog's `classCategory`
-- On save, fetch all same-day assignments for each selected staff member from `staff_schedules`, then check for 3+ consecutive time slots with no gap; block save with a toast error if violated
-- Query `student_schedules` joined with `students` and `rooms` to count students in matching rooms (room name starts with the class category) for the given day and overlapping time
-- Display student count and recommended staff count in the dialog header area
-- Show a warning badge if assigned staff count is below the ratio recommendation
+**Search consideration**: For search, switch to server-side filtering with `.ilike("name", `%${query}%`)` when a search query is present, fetching all matches at once (no pagination during search). When search is cleared, return to paginated mode.
 
-**File: `src/pages/StaffSchedule.tsx`**
-- Pass the full `timeSlots` array to `ScheduleAssignDialog` so it can determine consecutive slots for break validation
-- Pass `scheduleEntries` so the dialog can check existing assignments without extra queries
+5. **After delete**: Remove the deleted evaluation from local state instead of refetching everything.
 
-### UI Behavior
-- Staff not assigned to the cell's class simply won't appear in the checkbox list
-- If a staff member would exceed 2 consecutive hours, a toast error explains which staff member needs a break
-- The student count and ratio recommendation are shown as informational text below the dialog subtitle (e.g., "5 students scheduled - Recommended: 2 staff")
-- An orange warning appears if current staff assignment is below the recommendation
+### Batch size
+- `PAGE_SIZE = 20`
+
+### No new files or dependencies needed
+Uses native `IntersectionObserver` API.
 
