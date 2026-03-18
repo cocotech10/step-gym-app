@@ -134,7 +134,7 @@ export default function Progress() {
           loadMore();
         }
       },
-      { rootMargin: "200px" }
+      { threshold: 0, rootMargin: "400px" }
     );
 
     observer.observe(sentinel);
