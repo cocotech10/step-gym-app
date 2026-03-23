@@ -401,7 +401,7 @@ function getFieldValue(data: ProgressSkillData | null, fieldName: string): numbe
   return (data as Record<string, number | string | null | undefined>)[fieldName] as number || 0;
 }
 
-export async function generateProgressReportPDF(data: ReportData): Promise<string | null> {
+export async function generateProgressReportPDF(data: ReportData): Promise<void> {
   // Pre-load resources for this specific student's room category
   const category = getRoomCategory(data.student.room?.name);
   await preloadAllResources(category);
