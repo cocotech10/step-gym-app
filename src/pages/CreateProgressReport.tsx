@@ -428,8 +428,8 @@ export default function CreateProgressReport() {
         reportId = data.id;
       }
 
-      // Generate PDF and get URL from storage
-      const pdfUrl = await generateProgressReportPDF({
+      // Generate PDF and download locally
+      await generateProgressReportPDF({
         student: student!,
         periods,
         allPeriodSkillData,
@@ -440,15 +440,7 @@ export default function CreateProgressReport() {
         futurePlanning,
       });
       
-      // Update report with PDF URL if upload was successful
-      if (pdfUrl) {
-        await supabase
-          .from("student_progress_reports")
-          .update({ pdf_url: pdfUrl })
-          .eq("id", reportId);
-      }
-      
-      toast.success("PDF report generated, downloaded, and saved to storage!");
+      toast.success("PDF report generated and downloaded!");
     } catch (error) {
       console.error("Error generating PDF:", error);
       toast.error("Failed to generate PDF report");

@@ -1,6 +1,6 @@
 import jsPDF from "jspdf";
 import { format } from "date-fns";
-import { supabase } from "@/integrations/supabase/client";
+
 import { id as idLocale } from "date-fns/locale";
 import { calculateBMIPercentile, getBMICategoryFromPercentile } from "@/lib/bmiPercentile";
 
@@ -401,7 +401,7 @@ function getFieldValue(data: ProgressSkillData | null, fieldName: string): numbe
   return (data as Record<string, number | string | null | undefined>)[fieldName] as number || 0;
 }
 
-export async function generateProgressReportPDF(data: ReportData): Promise<string | null> {
+export async function generateProgressReportPDF(data: ReportData): Promise<void> {
   // Pre-load resources for this specific student's room category
   const category = getRoomCategory(data.student.room?.name);
   await preloadAllResources(category);
@@ -836,34 +836,9 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   pdf.text(planningLines, notesMargin, y);
 
 
-  // Generate file name
+  // Generate file name and download locally
   const timestamp = Date.now();
   const fileName = `Progress_Report_${data.student.student_name.replace(/\s+/g, "_")}_${format(new Date(firstPeriod.period_start_date), "yyyy-MM-dd")}_${timestamp}.pdf`;
-  const storagePath = `${data.student.id}/${fileName}`;
 
-  // Download locally first (non-blocking user experience)
   pdf.save(fileName);
-  
-  // Convert PDF to blob for upload
-  const pdfBlob = pdf.output("blob");
-  
-  // Upload to Supabase storage in the background (fire-and-forget)
-  supabase.storage
-    .from("progress-reports")
-    .upload(storagePath, pdfBlob, {
-      contentType: "application/pdf",
-      upsert: true,
-    })
-    .then(({ error: uploadError }) => {
-      if (uploadError) {
-        console.error("Background PDF upload failed:", uploadError);
-      }
-    });
-
-  // Return the public URL immediately (file will be there shortly)
-  const { data: urlData } = supabase.storage
-    .from("progress-reports")
-    .getPublicUrl(storagePath);
-
-  return urlData.publicUrl;
 }
