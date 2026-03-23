@@ -836,34 +836,9 @@ export async function generateProgressReportPDF(data: ReportData): Promise<strin
   pdf.text(planningLines, notesMargin, y);
 
 
-  // Generate file name
+  // Generate file name and download locally
   const timestamp = Date.now();
   const fileName = `Progress_Report_${data.student.student_name.replace(/\s+/g, "_")}_${format(new Date(firstPeriod.period_start_date), "yyyy-MM-dd")}_${timestamp}.pdf`;
-  const storagePath = `${data.student.id}/${fileName}`;
 
-  // Download locally first (non-blocking user experience)
   pdf.save(fileName);
-  
-  // Convert PDF to blob for upload
-  const pdfBlob = pdf.output("blob");
-  
-  // Upload to Supabase storage in the background (fire-and-forget)
-  supabase.storage
-    .from("progress-reports")
-    .upload(storagePath, pdfBlob, {
-      contentType: "application/pdf",
-      upsert: true,
-    })
-    .then(({ error: uploadError }) => {
-      if (uploadError) {
-        console.error("Background PDF upload failed:", uploadError);
-      }
-    });
-
-  // Return the public URL immediately (file will be there shortly)
-  const { data: urlData } = supabase.storage
-    .from("progress-reports")
-    .getPublicUrl(storagePath);
-
-  return urlData.publicUrl;
 }
