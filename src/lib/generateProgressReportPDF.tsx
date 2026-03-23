@@ -1,6 +1,6 @@
 import jsPDF from "jspdf";
 import { format } from "date-fns";
-import { supabase } from "@/integrations/supabase/client";
+
 import { id as idLocale } from "date-fns/locale";
 import { calculateBMIPercentile, getBMICategoryFromPercentile } from "@/lib/bmiPercentile";
 
