@@ -532,6 +532,7 @@ export default function CreateProgressEvaluation() {
             period_start_date: evaluationDate,
             period_end_date: evaluationDate,
             description: fullDescription || null,
+            additional_notes: studentEval.additionalNotes?.trim() || null,
           })
           .select()
           .single();
