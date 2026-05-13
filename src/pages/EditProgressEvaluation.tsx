@@ -241,9 +241,9 @@ export default function EditProgressEvaluation() {
     fetchEvaluation();
   }, [id, navigate, loadingFMS, ASPECTS_DATA]);
 
-  const fetchRatingsForPeriod = async (progressPeriodId: string): Promise<{ evaluations: AspectEvaluation; aspectNotes: AspectNotes }> => {
-    // Fetch from generic tables
-    const [ratingsRes, notesRes] = await Promise.all([
+  const fetchRatingsForPeriod = async (progressPeriodId: string): Promise<{ evaluations: AspectEvaluation; aspectNotes: AspectNotes; additionalNotes: string }> => {
+    // Fetch from generic tables + period for additional notes
+    const [ratingsRes, notesRes, periodRes] = await Promise.all([
       supabase
         .from("student_progress_ratings")
         .select("category_key, sub_aspect_key, rating")
@@ -252,6 +252,11 @@ export default function EditProgressEvaluation() {
         .from("student_progress_category_notes")
         .select("category_key, notes")
         .eq("progress_period_id", progressPeriodId),
+      supabase
+        .from("student_progress_periods")
+        .select("additional_notes")
+        .eq("id", progressPeriodId)
+        .maybeSingle(),
     ]);
 
     const evaluations: AspectEvaluation = {};
@@ -282,7 +287,7 @@ export default function EditProgressEvaluation() {
       }
     }
 
-    return { evaluations, aspectNotes };
+    return { evaluations, aspectNotes, additionalNotes: periodRes.data?.additional_notes || "" };
   };
 
   const handleRatingChange = (studentId: string, categoryKey: string, subAspectKey: string, rating: number) => {
