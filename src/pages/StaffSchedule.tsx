@@ -246,6 +246,109 @@ export default function StaffSchedule() {
     });
   };
 
+  const moveStaffAssignment = async (
+    staffId: string,
+    from: { startTime: string; endTime: string; category: string; day: number },
+    to: { startTime: string; endTime: string; category: string; day: number }
+  ) => {
+    if (
+      from.startTime === to.startTime &&
+      from.endTime === to.endTime &&
+      from.category === to.category &&
+      from.day === to.day
+    ) {
+      return;
+    }
+
+    // Target cell must not have an event
+    if (getEventForCell(to.startTime, to.endTime, to.category, to.day)) {
+      toast({ title: "Cannot move", description: "Target cell has an event.", variant: "destructive" });
+      return;
+    }
+
+    // Already assigned to target cell
+    const targetCellStaff = getStaffForCell(to.startTime, to.endTime, to.category, to.day);
+    if (targetCellStaff.some((s) => s.staff_id === staffId)) {
+      toast({ title: "Already assigned", description: "Staff already in target cell.", variant: "destructive" });
+      return;
+    }
+
+    // Validate staff has the target class_category
+    const { data: staffRow } = await supabase
+      .from("staff")
+      .select("class_category")
+      .eq("id", staffId)
+      .maybeSingle();
+    if (!staffRow?.class_category?.includes(to.category)) {
+      toast({ title: "Cannot move", description: `Staff is not assigned to ${to.category} class.`, variant: "destructive" });
+      return;
+    }
+
+    // Staff cannot teach more than 1 class in same time slot
+    const conflictOtherClass = scheduleEntries.some(
+      (e) =>
+        e.staff_id === staffId &&
+        e.day_of_week === to.day &&
+        e.start_time === to.startTime &&
+        e.end_time === to.endTime &&
+        e.class_category !== to.category &&
+        !(
+          e.start_time === from.startTime &&
+          e.end_time === from.endTime &&
+          e.class_category === from.category &&
+          e.day_of_week === from.day
+        )
+    );
+    if (conflictOtherClass) {
+      toast({ title: "Conflict", description: "Staff already teaches another class in this slot.", variant: "destructive" });
+      return;
+    }
+
+    // Consecutive hours rule (exclude original cell)
+    const entriesWithoutOriginal = scheduleEntries.filter(
+      (e) =>
+        !(
+          e.staff_id === staffId &&
+          e.start_time === from.startTime &&
+          e.end_time === from.endTime &&
+          e.class_category === from.category &&
+          e.day_of_week === from.day
+        )
+    );
+    if (
+      checkConsecutiveHours(
+        staffId, to.day, to.startTime, to.endTime,
+        entriesWithoutOriginal, timeSlots, [], to.category
+      )
+    ) {
+      toast({ title: "Cannot move", description: "Would exceed 2 consecutive hours without a break.", variant: "destructive" });
+      return;
+    }
+
+    const { error } = await supabase
+      .from("staff_schedules")
+      .update({
+        day_of_week: to.day,
+        start_time: to.startTime,
+        end_time: to.endTime,
+        class_category: to.category,
+      })
+      .eq("staff_id", staffId)
+      .eq("day_of_week", from.day)
+      .eq("start_time", from.startTime)
+      .eq("end_time", from.endTime)
+      .eq("class_category", from.category)
+      .eq("schedule_month", selectedMonth)
+      .eq("schedule_year", selectedYear);
+
+    if (error) {
+      toast({ title: "Error moving staff", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Staff moved" });
+    fetchData();
+  };
+
   const removeStaffFromCell = async (staffId: string, startTime: string, endTime: string, category: string, day: number) => {
     await supabase
       .from("staff_schedules")
@@ -568,6 +671,33 @@ export default function StaffSchedule() {
                           key={day}
                           className="border px-2 py-1 cursor-pointer hover:bg-accent/50 transition-colors"
                           onClick={() => openCell(slot.start_time, slot.end_time, category, day)}
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = "move";
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            const raw = e.dataTransfer.getData("application/json");
+                            if (!raw) return;
+                            try {
+                              const payload = JSON.parse(raw);
+                              moveStaffAssignment(
+                                payload.staffId,
+                                {
+                                  startTime: payload.startTime,
+                                  endTime: payload.endTime,
+                                  category: payload.category,
+                                  day: payload.day,
+                                },
+                                {
+                                  startTime: slot.start_time,
+                                  endTime: slot.end_time,
+                                  category,
+                                  day,
+                                }
+                              );
+                            } catch {}
+                          }}
                         >
                           <div className="flex flex-wrap gap-1 justify-center">
                             {staff.map((s) => {
@@ -575,7 +705,23 @@ export default function StaffSchedule() {
                               return (
                                 <Badge
                                   key={s.staff_id}
-                                  className={`${color.bg} ${color.text} ${color.border} border text-[10px] px-1.5 py-0 gap-0.5 font-medium hover:opacity-80`}
+                                  draggable
+                                  onDragStart={(e) => {
+                                    e.stopPropagation();
+                                    e.dataTransfer.effectAllowed = "move";
+                                    e.dataTransfer.setData(
+                                      "application/json",
+                                      JSON.stringify({
+                                        staffId: s.staff_id,
+                                        startTime: slot.start_time,
+                                        endTime: slot.end_time,
+                                        category,
+                                        day,
+                                      })
+                                    );
+                                  }}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className={`${color.bg} ${color.text} ${color.border} border text-[10px] px-1.5 py-0 gap-0.5 font-medium hover:opacity-80 cursor-grab active:cursor-grabbing`}
                                 >
                                   {s.staff_name}
                                   <button
