@@ -56,6 +56,7 @@ interface StudentEvaluationState {
   [studentId: string]: {
     evaluations: AspectEvaluation;
     aspectNotes: AspectNotes;
+    additionalNotes: string;
   };
 }
 
