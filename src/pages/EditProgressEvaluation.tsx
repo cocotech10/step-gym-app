@@ -705,6 +705,23 @@ export default function EditProgressEvaluation() {
                                 </div>
                               );
                             })}
+
+                            {/* Additional General Notes */}
+                            <div className="space-y-2 pt-3 border-t">
+                              <Label className="text-sm font-medium">Additional Notes</Label>
+                              <p className="text-xs text-muted-foreground">
+                                General notes about this student's overall evaluation
+                              </p>
+                              <Textarea
+                                placeholder="Add any additional general notes..."
+                                value={studentEval?.additionalNotes || ""}
+                                onChange={(e) =>
+                                  handleAdditionalNotesChange(student.id, e.target.value)
+                                }
+                                rows={3}
+                                className="text-sm"
+                              />
+                            </div>
                           </div>
                         </CollapsibleContent>
                       </Collapsible>
