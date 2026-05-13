@@ -432,6 +432,16 @@ export default function CreateProgressEvaluation() {
     }));
   };
 
+  const handleAdditionalNotesChange = (studentId: string, note: string) => {
+    setStudentEvaluations((prev) => ({
+      ...prev,
+      [studentId]: {
+        ...prev[studentId],
+        additionalNotes: note,
+      },
+    }));
+  };
+
   const toggleStudentExpand = (studentId: string) => {
     setExpandedStudentId((prev) => (prev === studentId ? null : studentId));
   };
