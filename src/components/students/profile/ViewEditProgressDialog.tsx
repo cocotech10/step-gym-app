@@ -74,6 +74,7 @@ export function ViewEditProgressDialog({
 }: ViewProgressDialogProps) {
   const [loading, setLoading] = useState(true);
   const [evaluations, setEvaluations] = useState<EvaluationState>({});
+  const [additionalNotes, setAdditionalNotes] = useState<string>("");
   const { aspectsData: ASPECTS_DATA, loading: loadingFMS } = useFMSData();
 
   useEffect(() => {
@@ -100,8 +101,8 @@ export function ViewEditProgressDialog({
         });
       });
 
-      // Fetch from generic tables
-      const [ratingsRes, notesRes] = await Promise.all([
+      // Fetch from generic tables + period for additional notes
+      const [ratingsRes, notesRes, periodRes] = await Promise.all([
         supabase
           .from("student_progress_ratings")
           .select("category_key, sub_aspect_key, rating")
@@ -110,7 +111,14 @@ export function ViewEditProgressDialog({
           .from("student_progress_category_notes")
           .select("category_key, notes")
           .eq("progress_period_id", period.id),
+        supabase
+          .from("student_progress_periods")
+          .select("additional_notes")
+          .eq("id", period.id)
+          .maybeSingle(),
       ]);
+
+      setAdditionalNotes(periodRes.data?.additional_notes || "");
 
       // Populate ratings
       if (ratingsRes.data) {
@@ -210,6 +218,13 @@ export function ViewEditProgressDialog({
                 </div>
               );
             })}
+
+            {additionalNotes && (
+              <div className="space-y-2 pt-4 border-t">
+                <h3 className="font-semibold text-base">Additional Notes</h3>
+                <p className="text-sm bg-muted/30 p-3 rounded whitespace-pre-wrap">{additionalNotes}</p>
+              </div>
+            )}
 
             <div className="flex justify-end pt-4 border-t">
               <Button variant="outline" onClick={() => onOpenChange(false)}>

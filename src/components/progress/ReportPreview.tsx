@@ -26,6 +26,7 @@ interface ProgressPeriod {
   id: string;
   period_start_date: string;
   period_end_date: string;
+  additional_notes?: string | null;
   evaluation_name?: string | null;
 }
 
@@ -466,6 +467,25 @@ export function ReportPreview({
             {allPeriodSkillData.length === 0 && (
               <div className="text-center text-muted-foreground py-8">
                 No progress evaluation data recorded yet.
+              </div>
+            )}
+
+            {/* Per-Evaluation Additional Notes */}
+            {periods.some((p) => p.additional_notes?.trim()) && (
+              <div className="space-y-2 pt-4 border-t">
+                <h3 className="font-semibold text-base">Additional Notes per Evaluation</h3>
+                <div className="space-y-2">
+                  {periods
+                    .filter((p) => p.additional_notes?.trim())
+                    .map((p) => (
+                      <div key={p.id} className="p-3 bg-muted/30 rounded-lg">
+                        <p className="text-xs font-medium text-muted-foreground mb-1">
+                          {p.evaluation_name || format(new Date(p.period_start_date), "d MMM yyyy", { locale: idLocale })}
+                        </p>
+                        <p className="text-sm whitespace-pre-wrap">{p.additional_notes}</p>
+                      </div>
+                    ))}
+                </div>
               </div>
             )}
 

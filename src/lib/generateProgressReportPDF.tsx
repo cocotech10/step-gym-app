@@ -90,6 +90,7 @@ interface ProgressPeriod {
   id: string;
   period_start_date: string;
   period_end_date: string;
+  additional_notes?: string | null;
   evaluation_name?: string | null;
 }
 
@@ -797,6 +798,41 @@ export async function generateProgressReportPDF(data: ReportData): Promise<void>
     { label: "Social Awareness", field: "social_awareness_rating" },
     { label: "Relationship Skills", field: "relationship_skills_rating" },
   ], "socialEmotional");
+
+  // ========== Per-Evaluation Additional Notes ==========
+  const periodsWithNotes = data.periods.filter((p) => p.additional_notes && p.additional_notes.trim());
+  if (periodsWithNotes.length > 0) {
+    pdf.addPage();
+    addBackground(pdf.getNumberOfPages());
+    y = topMargin;
+
+    const notesMarginEarly = margin + rightOffset;
+    const notesWidthEarly = contentWidth - rightOffset * 2;
+
+    pdf.setFontSize(18);
+    pdf.setFont(fontFamily, "bold");
+    pdf.text("Additional Notes per Evaluation", pageWidth / 2, y, { align: "center" });
+    y += 12;
+
+    for (const p of periodsWithNotes) {
+      if (y > pageHeight - 40) {
+        pdf.addPage();
+        addBackground(pdf.getNumberOfPages());
+        y = topMargin;
+      }
+      pdf.setFontSize(11);
+      pdf.setFont(fontFamily, "bold");
+      const heading = p.evaluation_name || format(new Date(p.period_start_date), "d MMMM yyyy");
+      pdf.text(heading, notesMarginEarly, y);
+      y += 6;
+
+      pdf.setFontSize(10);
+      pdf.setFont(fontFamily, "normal");
+      const noteLines = pdf.splitTextToSize(p.additional_notes!, notesWidthEarly);
+      pdf.text(noteLines, notesMarginEarly, y);
+      y += noteLines.length * 5 + 6;
+    }
+  }
 
   // ========== PAGE 3: Development Feedback & Future Planning ==========
   pdf.addPage();

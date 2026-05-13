@@ -27,6 +27,7 @@ interface ProgressPeriod {
   period_start_date: string;
   period_end_date: string;
   description: string | null;
+  additional_notes: string | null;
   created_at: string;
   evaluation_name?: string | null;
 }
@@ -312,6 +313,12 @@ export default function CreateProgressReport() {
         if (pd.socialEmotional) {
           const se = pd.socialEmotional;
           skills.push(`Social-Emotional: Self-Awareness ${se.self_awareness_rating}/5, Self-Management ${se.self_management_regulation_rating}/5, Social Awareness ${se.social_awareness_rating}/5, Relationship Skills ${se.relationship_skills_rating}/5`);
+        }
+
+        const periodMatch = periods.find(p => p.id === pd.periodId);
+        const additionalNotes = periodMatch?.additional_notes?.trim();
+        if (additionalNotes) {
+          skills.push(`Additional Notes: ${additionalNotes}`);
         }
         
         return `${periodLabel}:\n${skills.join("\n")}`;

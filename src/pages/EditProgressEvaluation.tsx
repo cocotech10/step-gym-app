@@ -50,6 +50,7 @@ interface StudentEvaluationState {
   [studentId: string]: {
     evaluations: AspectEvaluation;
     aspectNotes: AspectNotes;
+    additionalNotes: string;
     progressPeriodId: string | null;
   };
 }
@@ -132,7 +133,7 @@ export default function EditProgressEvaluation() {
       });
       aspectNotes[aspect.categoryKey] = "";
     });
-    return { evaluations, aspectNotes, progressPeriodId };
+    return { evaluations, aspectNotes, additionalNotes: "", progressPeriodId };
   };
 
   // Calculate student progress (rated count / total)
@@ -240,9 +241,9 @@ export default function EditProgressEvaluation() {
     fetchEvaluation();
   }, [id, navigate, loadingFMS, ASPECTS_DATA]);
 
-  const fetchRatingsForPeriod = async (progressPeriodId: string): Promise<{ evaluations: AspectEvaluation; aspectNotes: AspectNotes }> => {
-    // Fetch from generic tables
-    const [ratingsRes, notesRes] = await Promise.all([
+  const fetchRatingsForPeriod = async (progressPeriodId: string): Promise<{ evaluations: AspectEvaluation; aspectNotes: AspectNotes; additionalNotes: string }> => {
+    // Fetch from generic tables + period for additional notes
+    const [ratingsRes, notesRes, periodRes] = await Promise.all([
       supabase
         .from("student_progress_ratings")
         .select("category_key, sub_aspect_key, rating")
@@ -251,6 +252,11 @@ export default function EditProgressEvaluation() {
         .from("student_progress_category_notes")
         .select("category_key, notes")
         .eq("progress_period_id", progressPeriodId),
+      supabase
+        .from("student_progress_periods")
+        .select("additional_notes")
+        .eq("id", progressPeriodId)
+        .maybeSingle(),
     ]);
 
     const evaluations: AspectEvaluation = {};
@@ -281,7 +287,7 @@ export default function EditProgressEvaluation() {
       }
     }
 
-    return { evaluations, aspectNotes };
+    return { evaluations, aspectNotes, additionalNotes: periodRes.data?.additional_notes || "" };
   };
 
   const handleRatingChange = (studentId: string, categoryKey: string, subAspectKey: string, rating: number) => {
@@ -309,6 +315,16 @@ export default function EditProgressEvaluation() {
           ...prev[studentId]?.aspectNotes,
           [categoryKey]: note,
         },
+      },
+    }));
+  };
+
+  const handleAdditionalNotesChange = (studentId: string, note: string) => {
+    setStudentEvaluations((prev) => ({
+      ...prev,
+      [studentId]: {
+        ...prev[studentId],
+        additionalNotes: note,
       },
     }));
   };
@@ -383,7 +399,7 @@ export default function EditProgressEvaluation() {
         // Update progress period
         await supabase
           .from("student_progress_periods")
-          .update({ description: fullDescription || null, period_start_date: evaluationDate, period_end_date: evaluationDate })
+          .update({ description: fullDescription || null, period_start_date: evaluationDate, period_end_date: evaluationDate, additional_notes: studentEval.additionalNotes?.trim() || null })
           .eq("id", periodId);
 
         // Delete existing ratings and re-insert
@@ -689,6 +705,23 @@ export default function EditProgressEvaluation() {
                                 </div>
                               );
                             })}
+
+                            {/* Additional General Notes */}
+                            <div className="space-y-2 pt-3 border-t">
+                              <Label className="text-sm font-medium">Additional Notes</Label>
+                              <p className="text-xs text-muted-foreground">
+                                General notes about this student's overall evaluation
+                              </p>
+                              <Textarea
+                                placeholder="Add any additional general notes..."
+                                value={studentEval?.additionalNotes || ""}
+                                onChange={(e) =>
+                                  handleAdditionalNotesChange(student.id, e.target.value)
+                                }
+                                rows={3}
+                                className="text-sm"
+                              />
+                            </div>
                           </div>
                         </CollapsibleContent>
                       </Collapsible>

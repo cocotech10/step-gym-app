@@ -56,6 +56,7 @@ interface StudentEvaluationState {
   [studentId: string]: {
     evaluations: AspectEvaluation;
     aspectNotes: AspectNotes;
+    additionalNotes: string;
   };
 }
 
@@ -185,7 +186,7 @@ export default function CreateProgressEvaluation() {
   };
 
   // Initialize empty evaluation for a student
-  const createEmptyEvaluation = (): { evaluations: AspectEvaluation; aspectNotes: AspectNotes } => {
+  const createEmptyEvaluation = (): { evaluations: AspectEvaluation; aspectNotes: AspectNotes; additionalNotes: string } => {
     const evaluations: AspectEvaluation = {};
     const aspectNotes: AspectNotes = {};
     ASPECTS_DATA.forEach((aspect) => {
@@ -195,7 +196,7 @@ export default function CreateProgressEvaluation() {
       });
       aspectNotes[aspect.categoryKey] = "";
     });
-    return { evaluations, aspectNotes };
+    return { evaluations, aspectNotes, additionalNotes: "" };
   };
 
   // Get active sub-aspects based on mode
@@ -431,6 +432,16 @@ export default function CreateProgressEvaluation() {
     }));
   };
 
+  const handleAdditionalNotesChange = (studentId: string, note: string) => {
+    setStudentEvaluations((prev) => ({
+      ...prev,
+      [studentId]: {
+        ...prev[studentId],
+        additionalNotes: note,
+      },
+    }));
+  };
+
   const toggleStudentExpand = (studentId: string) => {
     setExpandedStudentId((prev) => (prev === studentId ? null : studentId));
   };
@@ -521,6 +532,7 @@ export default function CreateProgressEvaluation() {
             period_start_date: evaluationDate,
             period_end_date: evaluationDate,
             description: fullDescription || null,
+            additional_notes: studentEval.additionalNotes?.trim() || null,
           })
           .select()
           .single();
@@ -992,6 +1004,23 @@ export default function CreateProgressEvaluation() {
                                   </div>
                                 );
                               })}
+
+                              {/* Additional General Notes */}
+                              <div className="space-y-2 pt-3 border-t">
+                                <Label className="text-sm font-medium">Additional Notes</Label>
+                                <p className="text-xs text-muted-foreground">
+                                  General notes about this student's overall evaluation
+                                </p>
+                                <Textarea
+                                  placeholder="Add any additional general notes..."
+                                  value={studentEval?.additionalNotes || ""}
+                                  onChange={(e) =>
+                                    handleAdditionalNotesChange(student.id, e.target.value)
+                                  }
+                                  rows={3}
+                                  className="text-sm"
+                                />
+                              </div>
                             </div>
                           </CollapsibleContent>
                         </Collapsible>

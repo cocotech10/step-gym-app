@@ -1,0 +1,1 @@
+ALTER TABLE public.student_progress_periods ADD COLUMN IF NOT EXISTS additional_notes text;

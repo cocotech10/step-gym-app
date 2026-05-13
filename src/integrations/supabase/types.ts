@@ -1153,6 +1153,7 @@ export type Database = {
       }
       student_progress_periods: {
         Row: {
+          additional_notes: string | null
           created_at: string
           description: string | null
           id: string
@@ -1162,6 +1163,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          additional_notes?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -1171,6 +1173,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          additional_notes?: string | null
           created_at?: string
           description?: string | null
           id?: string
