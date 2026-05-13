@@ -671,6 +671,33 @@ export default function StaffSchedule() {
                           key={day}
                           className="border px-2 py-1 cursor-pointer hover:bg-accent/50 transition-colors"
                           onClick={() => openCell(slot.start_time, slot.end_time, category, day)}
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = "move";
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            const raw = e.dataTransfer.getData("application/json");
+                            if (!raw) return;
+                            try {
+                              const payload = JSON.parse(raw);
+                              moveStaffAssignment(
+                                payload.staffId,
+                                {
+                                  startTime: payload.startTime,
+                                  endTime: payload.endTime,
+                                  category: payload.category,
+                                  day: payload.day,
+                                },
+                                {
+                                  startTime: slot.start_time,
+                                  endTime: slot.end_time,
+                                  category,
+                                  day,
+                                }
+                              );
+                            } catch {}
+                          }}
                         >
                           <div className="flex flex-wrap gap-1 justify-center">
                             {staff.map((s) => {
@@ -678,7 +705,23 @@ export default function StaffSchedule() {
                               return (
                                 <Badge
                                   key={s.staff_id}
-                                  className={`${color.bg} ${color.text} ${color.border} border text-[10px] px-1.5 py-0 gap-0.5 font-medium hover:opacity-80`}
+                                  draggable
+                                  onDragStart={(e) => {
+                                    e.stopPropagation();
+                                    e.dataTransfer.effectAllowed = "move";
+                                    e.dataTransfer.setData(
+                                      "application/json",
+                                      JSON.stringify({
+                                        staffId: s.staff_id,
+                                        startTime: slot.start_time,
+                                        endTime: slot.end_time,
+                                        category,
+                                        day,
+                                      })
+                                    );
+                                  }}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className={`${color.bg} ${color.text} ${color.border} border text-[10px] px-1.5 py-0 gap-0.5 font-medium hover:opacity-80 cursor-grab active:cursor-grabbing`}
                                 >
                                   {s.staff_name}
                                   <button
