@@ -219,6 +219,13 @@ export function ViewEditProgressDialog({
               );
             })}
 
+            {additionalNotes && (
+              <div className="space-y-2 pt-4 border-t">
+                <h3 className="font-semibold text-base">Additional Notes</h3>
+                <p className="text-sm bg-muted/30 p-3 rounded whitespace-pre-wrap">{additionalNotes}</p>
+              </div>
+            )}
+
             <div className="flex justify-end pt-4 border-t">
               <Button variant="outline" onClick={() => onOpenChange(false)}>
                 Close
