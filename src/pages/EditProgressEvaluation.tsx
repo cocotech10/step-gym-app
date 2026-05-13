@@ -133,7 +133,7 @@ export default function EditProgressEvaluation() {
       });
       aspectNotes[aspect.categoryKey] = "";
     });
-    return { evaluations, aspectNotes, progressPeriodId };
+    return { evaluations, aspectNotes, additionalNotes: "", progressPeriodId };
   };
 
   // Calculate student progress (rated count / total)
