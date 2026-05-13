@@ -74,6 +74,7 @@ export function ViewEditProgressDialog({
 }: ViewProgressDialogProps) {
   const [loading, setLoading] = useState(true);
   const [evaluations, setEvaluations] = useState<EvaluationState>({});
+  const [additionalNotes, setAdditionalNotes] = useState<string>("");
   const { aspectsData: ASPECTS_DATA, loading: loadingFMS } = useFMSData();
 
   useEffect(() => {
