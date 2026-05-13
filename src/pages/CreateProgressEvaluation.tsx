@@ -186,7 +186,7 @@ export default function CreateProgressEvaluation() {
   };
 
   // Initialize empty evaluation for a student
-  const createEmptyEvaluation = (): { evaluations: AspectEvaluation; aspectNotes: AspectNotes } => {
+  const createEmptyEvaluation = (): { evaluations: AspectEvaluation; aspectNotes: AspectNotes; additionalNotes: string } => {
     const evaluations: AspectEvaluation = {};
     const aspectNotes: AspectNotes = {};
     ASPECTS_DATA.forEach((aspect) => {
@@ -196,7 +196,7 @@ export default function CreateProgressEvaluation() {
       });
       aspectNotes[aspect.categoryKey] = "";
     });
-    return { evaluations, aspectNotes };
+    return { evaluations, aspectNotes, additionalNotes: "" };
   };
 
   // Get active sub-aspects based on mode
