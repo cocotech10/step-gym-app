@@ -27,6 +27,7 @@ interface ProgressPeriod {
   period_start_date: string;
   period_end_date: string;
   description: string | null;
+  additional_notes: string | null;
   created_at: string;
   evaluation_name?: string | null;
 }
