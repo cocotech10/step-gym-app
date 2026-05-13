@@ -101,8 +101,8 @@ export function ViewEditProgressDialog({
         });
       });
 
-      // Fetch from generic tables
-      const [ratingsRes, notesRes] = await Promise.all([
+      // Fetch from generic tables + period for additional notes
+      const [ratingsRes, notesRes, periodRes] = await Promise.all([
         supabase
           .from("student_progress_ratings")
           .select("category_key, sub_aspect_key, rating")
@@ -111,7 +111,14 @@ export function ViewEditProgressDialog({
           .from("student_progress_category_notes")
           .select("category_key, notes")
           .eq("progress_period_id", period.id),
+        supabase
+          .from("student_progress_periods")
+          .select("additional_notes")
+          .eq("id", period.id)
+          .maybeSingle(),
       ]);
+
+      setAdditionalNotes(periodRes.data?.additional_notes || "");
 
       // Populate ratings
       if (ratingsRes.data) {
