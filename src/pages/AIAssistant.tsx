@@ -124,7 +124,7 @@ export default function AIAssistant() {
           </Button>
         </div>
 
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-6 space-y-4">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto py-2 space-y-4">
           {messages.length === 0 && (
             <div className="text-center pt-8">
               <Sparkles className="h-10 w-10 text-blue-600 mx-auto mb-3" />
