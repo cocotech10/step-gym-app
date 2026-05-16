@@ -186,7 +186,7 @@ export default function AIAssistant() {
           )}
         </div>
 
-        <div className="border-t p-3">
+        <div className="pt-3 mt-2">
           <div className="relative max-w-3xl mx-auto">
             <Textarea
               ref={textareaRef}
