@@ -265,8 +265,18 @@ export default function CreateProgressEvaluation() {
     };
 
     fetchRooms();
-  }, []);
 
+    // Fetch active staff for evaluator dropdown
+    const fetchStaff = async () => {
+      const { data } = await supabase
+        .from("staff")
+        .select("id, name")
+        .eq("status", "active")
+        .order("name");
+      setStaffList(data || []);
+    };
+    fetchStaff();
+  }, []);
   // Fetch students when room is selected
   useEffect(() => {
     const fetchStudents = async () => {
