@@ -949,5 +949,8 @@ serve(async (req) => {
     }
   }
 
-  return json({ error: "Max tool steps reached" }, 500);
+  return json({
+    reply: "Permintaan terlalu kompleks untuk satu langkah. Coba persempit: pilih 1 class category dan beberapa hari saja, lalu ulangi.",
+    toolCalls: toolEvents, pdfs, proposals, forms,
+  });
 });
