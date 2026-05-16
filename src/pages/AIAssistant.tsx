@@ -107,11 +107,11 @@ export default function AIAssistant() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-4xl mx-auto h-[calc(100vh-7rem)] flex flex-col bg-background border rounded-xl overflow-hidden shadow-sm">
-        <div className="flex items-center justify-between px-4 py-3 border-b">
+      <div className="max-w-4xl mx-auto h-[calc(100vh-7rem)] flex flex-col">
+        <div className="flex items-center justify-between pb-4 mb-2">
           <div className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-blue-600" />
-            <h1 className="text-base font-semibold">AI Assistant</h1>
+            <h1 className="text-lg font-semibold">AI Assistant</h1>
           </div>
           <Button
             variant="ghost"
