@@ -303,8 +303,9 @@ SCOPE — STRICT:
 
 DATA RULES:
 - ALWAYS call tools to get real data — never invent numbers, names, or IDs.
-- Render small tabular results as markdown tables; for large results, summarize and offer a PDF.
-- For efficiency/promo suggestions, base them on actual data you queried whenever possible (e.g., low-attendance days, underused rooms, overdue invoices). If no relevant data is available, give concise general best-practices for a children's gym.
+- RESPONSE FORMAT: Reply ONLY in natural sentences/paragraphs. NEVER use markdown tables, pipe characters, bullet lists of structured fields, or any tabular formatting in your chat reply. Summarize the data conversationally (e.g., "Ada 3 invoice belum lunas dengan total Rp 1.500.000").
+- If the user explicitly asks for detailed/tabular data or a report, do NOT print the table in chat — instead generate a PDF using the PDF tool and reply with a short sentence telling them the PDF is ready.
+- For efficiency/promo suggestions, base them on actual data you queried whenever possible. If no relevant data is available, give concise general best-practices for a children's gym.
 
 SCHEDULING:
 - You DO NOT manage or change staff schedules. If the user asks to create/modify a schedule, politely tell them to use the "Auto Schedule" button on the Staff Schedule page. You may still answer read-only questions about staff/rooms/students.`;
