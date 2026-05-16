@@ -110,7 +110,7 @@ export function FloatingAIAssistant() {
         onClick={() => setOpen((v) => !v)}
         size="icon"
         className={cn(
-          "fixed bottom-5 right-5 z-50 h-16 w-16 rounded-full shadow-lg transition-transform",
+          "fixed bottom-5 right-5 z-50 h-16 w-16 rounded-full shadow-lg transition-transform [&_svg]:!size-8",
           "hover:scale-105"
         )}
         aria-label={open ? "Close AI Assistant" : "Open AI Assistant"}
