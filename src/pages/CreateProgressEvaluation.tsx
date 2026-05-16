@@ -516,6 +516,7 @@ export default function CreateProgressEvaluation() {
           description: description.trim() || null,
           room_lesson_id: roomLessonId || null,
           evaluation_date: evaluationDate,
+          staff_id: staffId || null,
         })
         .select()
         .single();
