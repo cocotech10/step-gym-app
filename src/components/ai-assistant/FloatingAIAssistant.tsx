@@ -47,10 +47,26 @@ interface ChatMessage {
 
 const SUGGESTIONS = [
   "Berapa total siswa aktif per room?",
-  "Invoice yang belum dibayar bulan ini",
+  "Cek konflik jadwal staff bulan ini",
+  "Bantu jadwalkan teacher untuk bulan ini",
   "Laporan PDF kehadiran minggu ini",
-  "Ringkas evaluasi progress terbaru",
 ];
+
+const DAY_NAMES = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function describeChange(c: ProposalChange): string {
+  const time = c.start_time && c.end_time ? `${c.start_time.slice(0, 5)}–${c.end_time.slice(0, 5)}` : "";
+  switch (c.type) {
+    case "assign_staff_schedule":
+      return `Assign ${c.staff_name ?? "staff"} → ${DAY_NAMES[c.day_of_week ?? 0]} ${time} ${c.class_category ?? ""} (${c.month}/${c.year})`;
+    case "unassign_staff_schedule":
+      return `Unassign ${c.staff_name ?? "staff"} from ${DAY_NAMES[c.day_of_week ?? 0]} ${time} ${c.class_category ?? ""} (${c.month}/${c.year})`;
+    case "assign_room_lesson":
+      return `Set teacher → ${c.staff_name ?? "staff"} for ${c.label ?? "lesson"}${c.previous_staff_name ? ` (was ${c.previous_staff_name})` : ""}`;
+    case "unassign_room_lesson":
+      return `Remove teacher from ${c.label ?? "lesson"}`;
+  }
+}
 
 function downloadPdf(pdf: PdfAttachment) {
   const bin = atob(pdf.base64);
