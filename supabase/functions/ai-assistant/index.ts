@@ -741,7 +741,7 @@ DATA RULES:
 - Render small tabular results as markdown tables; for large results, summarize and offer a PDF.
 
 SCHEDULING RULES (IMPORTANT):
-- When the admin asks to CREATE / PLAN / BATCH-ASSIGN a schedule and the request is not already fully specified, your FIRST action MUST be to call request_schedule_form (a UI form will collect month, class, days, teacher, notes). Reply with a short message like "Silakan isi form di bawah." and stop in that turn.
+- When the admin asks to CREATE / PLAN / BATCH-ASSIGN / "bantu jadwalkan" a schedule and the request is NOT already fully specified (single named teacher + single slot + class + date), you MUST invoke the request_schedule_form tool. This is mandatory — do NOT skip the tool and reply with text only; the UI will not show any form unless this tool is called. After the tool returns, write exactly: "Silakan isi form di bawah." and stop.
 - Only call propose_changes once the admin has submitted the form (a user message tagged [SCHEDULE FORM SUBMITTED] will appear) OR when the original request is unambiguous (a single specific slot with named teacher, time, class).
 - To create or change a schedule, ALWAYS use propose_changes — NEVER claim a change is saved before the admin clicks Apply in the UI.
 - Before proposing, verify availability with query_available_staff and read the existing slot with query_staff_schedule or query_room_lessons.
