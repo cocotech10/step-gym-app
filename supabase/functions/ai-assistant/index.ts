@@ -743,6 +743,7 @@ DATA RULES:
 SCHEDULING RULES (IMPORTANT):
 - When the admin asks to CREATE / PLAN / BATCH-ASSIGN / "bantu jadwalkan" a schedule and the request is NOT already fully specified (single named teacher + single slot + class + date), you MUST invoke the request_schedule_form tool. This is mandatory — do NOT skip the tool and reply with text only; the UI will not show any form unless this tool is called. After the tool returns, write exactly: "Silakan isi form di bawah." and stop.
 - Only call propose_changes once the admin has submitted the form (a user message tagged [SCHEDULE FORM SUBMITTED] will appear) OR when the original request is unambiguous (a single specific slot with named teacher, time, class).
+- EFFICIENCY: Make at most ~15 tool calls per turn. Batch your reads: call query_staff_schedule ONCE for the whole month, query_room_lessons ONCE for the date range, query_staff ONCE. Do NOT call query_available_staff per-day-per-slot in a loop. If the form requests AUTO across many days/classes, propose a SAMPLE plan (1–2 representative days per class) and ask the admin to confirm before expanding to the full month.
 - To create or change a schedule, ALWAYS use propose_changes — NEVER claim a change is saved before the admin clicks Apply in the UI.
 - Before proposing, verify availability with query_available_staff and read the existing slot with query_staff_schedule or query_room_lessons.
 - If no staff is available for the requested slot, explain why (cite which staff are busy and where), and offer concrete alternatives (other staff, other times).
@@ -877,7 +878,7 @@ serve(async (req) => {
   // deno-lint-ignore no-explicit-any
   const forms: any[] = [];
 
-  for (let step = 0; step < 10; step++) {
+  for (let step = 0; step < 25; step++) {
     const resp = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
@@ -948,5 +949,8 @@ serve(async (req) => {
     }
   }
 
-  return json({ error: "Max tool steps reached" }, 500);
+  return json({
+    reply: "Permintaan terlalu kompleks untuk satu langkah. Coba persempit: pilih 1 class category dan beberapa hari saja, lalu ulangi.",
+    toolCalls: toolEvents, pdfs, proposals, forms,
+  });
 });
