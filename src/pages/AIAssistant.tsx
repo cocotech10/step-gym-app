@@ -107,11 +107,11 @@ export default function AIAssistant() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-4xl mx-auto h-[calc(100vh-7rem)] flex flex-col bg-background border rounded-xl overflow-hidden shadow-sm">
-        <div className="flex items-center justify-between px-4 py-3 border-b">
+      <div className="max-w-4xl mx-auto h-[calc(100vh-7rem)] flex flex-col">
+        <div className="flex items-center justify-between pb-4 mb-2">
           <div className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-blue-600" />
-            <h1 className="text-base font-semibold">AI Assistant</h1>
+            <h1 className="text-lg font-semibold">AI Assistant</h1>
           </div>
           <Button
             variant="ghost"
@@ -124,7 +124,7 @@ export default function AIAssistant() {
           </Button>
         </div>
 
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-6 space-y-4">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto py-2 space-y-4">
           {messages.length === 0 && (
             <div className="text-center pt-8">
               <Sparkles className="h-10 w-10 text-blue-600 mx-auto mb-3" />
@@ -186,7 +186,7 @@ export default function AIAssistant() {
           )}
         </div>
 
-        <div className="border-t p-3">
+        <div className="pt-3 mt-2">
           <div className="relative max-w-3xl mx-auto">
             <Textarea
               ref={textareaRef}
