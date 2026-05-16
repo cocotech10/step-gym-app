@@ -16,10 +16,33 @@ interface PdfAttachment {
   title: string;
 }
 
+interface ProposalChange {
+  type: "assign_staff_schedule" | "unassign_staff_schedule" | "assign_room_lesson" | "unassign_room_lesson";
+  staff_id?: string;
+  staff_name?: string;
+  day_of_week?: number;
+  start_time?: string;
+  end_time?: string;
+  class_category?: string;
+  month?: number;
+  year?: number;
+  room_lesson_id?: string;
+  previous_staff_name?: string;
+  label?: string;
+}
+
+interface Proposal {
+  id: string;
+  summary: string;
+  changes: ProposalChange[];
+  status?: "pending" | "applied" | "discarded";
+}
+
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   pdfs?: PdfAttachment[];
+  proposals?: Proposal[];
 }
 
 const SUGGESTIONS = [
