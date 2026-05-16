@@ -153,17 +153,19 @@ export default function CreateProgressReport() {
         .in("id", periodIds)
         .order("created_at", { ascending: true });
 
-      // Fetch evaluation names for each period in parallel
+      // Fetch evaluation names + evaluator for each period in parallel
       const periodsWithNamesPromises = (periodsData || []).map(async (period) => {
         const { data: evalData } = await supabase
           .from("progress_evaluation_students")
-          .select("progress_evaluations(name)")
+          .select("progress_evaluations(name, staff:staff_id(name))")
           .eq("progress_period_id", period.id)
           .maybeSingle();
-        
+
+        const evalRow = evalData?.progress_evaluations as { name: string; staff?: { name: string } | null } | null;
         return {
           ...period,
-          evaluation_name: (evalData?.progress_evaluations as { name: string } | null)?.name || null,
+          evaluation_name: evalRow?.name || null,
+          evaluator_name: evalRow?.staff?.name || null,
         };
       });
       
