@@ -1,43 +1,89 @@
 
+# AI Assistant untuk Admin
 
-## Staff Schedule Assignment Rules
+Membangun AI assistant berbasis chat yang membantu **admin / super_admin** menganalisis data dari dashboard Step Gym dan menghasilkan **PDF report** yang bisa di-download. Menggunakan `OPENAI_API_KEY` yang sudah ada — tidak perlu secret baru.
 
-This plan adds three validation and filtering rules to the staff schedule assignment process.
+## Ruang lingkup
 
-### What Changes
+- **Provider:** OpenAI (`gpt-4o-mini` untuk hemat, konsisten dengan `enhance-notes` & `generate-objective`).
+- **Akses:** hanya staff dengan role `super_admin` atau `administrator` (sesuai fungsi `has_role` yang sudah ada).
+- **Riwayat:** satu percakapan saja — tidak disimpan ke database, reset tiap reload (tombol "New conversation" untuk clear manual).
+- **Output:** jawaban di chat + tombol **Download PDF** kapanpun assistant menghasilkan data tabular/laporan.
 
-**1. Filter staff by class assignment**
-When opening the "Assign Staff" dialog for a cell (e.g., TODDLER class), only staff members whose `class_category` array includes that class will appear in the list. Staff without a matching class will be hidden.
+## Halaman & Navigasi
 
-**2. Break after 2 consecutive hours**
-When a staff member is selected, the system checks their existing assignments on that day. If assigning them would result in more than 2 consecutive hours without a gap, a warning is shown and the assignment is prevented. The check works by looking at all time slots for the same day/class-category and detecting if the staff would span 3+ consecutive slots without a break.
+- Route baru `/ai-assistant` (protected, admin-only).
+- Item menu **"AI Assistant"** di sidebar, terlihat hanya untuk admin/super_admin.
+- Redirect non-admin ke `/` dengan toast peringatan.
 
-**3. Staff-to-student ratio guidance**
-The dialog will show the number of students currently scheduled in the matching room for that day and time, along with the recommended number of staff based on:
-- TODDLER: 1 staff per 2-3 students
-- KIDS: 1 staff per 4 students  
-- PRETEEN: 1 staff per 4 students
-- BABY: displayed but no ratio enforced (can be added later)
+## UI Chat
 
-A warning appears if the current number of assigned staff is below the recommendation.
+Menggunakan AI Elements (`conversation`, `message`, `prompt-input`, `shimmer`, `tool`):
+- Assistant message tanpa background; user message memakai token `primary` / `primary-foreground`.
+- Empty state dengan beberapa **suggested prompts** seperti:
+  - "Berapa total siswa aktif per room?"
+  - "Tunjukkan invoice yang belum dibayar bulan ini"
+  - "Buat laporan PDF kehadiran siswa minggu ini"
+  - "Ringkas evaluasi progress terbaru"
+- Tool calls ditampilkan collapsed (`<Tool defaultOpen={false}>`) menampilkan query yang dijalankan dan ringkasan hasil.
+- Tombol **Download PDF** muncul di bawah message assistant ketika ada tool call `generate_pdf_report` yang sukses — file langsung di-download (sesuai memory: PDF tidak diupload ke storage).
 
-### Technical Details
+## Edge Function: `ai-assistant`
 
-**File: `src/components/staff/ScheduleAssignDialog.tsx`**
-- Add `class_category` to the staff query: `.select("id, name, class_category")`
-- Filter `staffList` to only show staff where `class_category` array contains the dialog's `classCategory`
-- On save, fetch all same-day assignments for each selected staff member from `staff_schedules`, then check for 3+ consecutive time slots with no gap; block save with a toast error if violated
-- Query `student_schedules` joined with `students` and `rooms` to count students in matching rooms (room name starts with the class category) for the given day and overlapping time
-- Display student count and recommended staff count in the dialog header area
-- Show a warning badge if assigned staff count is below the ratio recommendation
+`supabase/functions/ai-assistant/index.ts` (verify_jwt = true di config.toml).
 
-**File: `src/pages/StaffSchedule.tsx`**
-- Pass the full `timeSlots` array to `ScheduleAssignDialog` so it can determine consecutive slots for break validation
-- Pass `scheduleEntries` so the dialog can check existing assignments without extra queries
+Flow:
+1. Validasi JWT, ambil email user, cek `has_role(user_id, 'admin')` — kalau bukan admin → 403.
+2. Terima `{ messages }` dari client.
+3. Panggil OpenAI Chat Completions (`gpt-4o-mini`) dengan **function calling**.
+4. System prompt: jelaskan konteks Step Gym (gym anak), schema ringkas tabel utama, role user adalah admin, jawab dalam bahasa user, tabel dirender markdown.
+5. Tools (semua read-only, dieksekusi server-side dengan **service role**):
+   - `query_students` — filter status/room/usia
+   - `query_attendance` — rentang tanggal, room, status
+   - `query_invoices` — status, periode, student
+   - `query_staff` — role, status
+   - `query_progress_evaluations` — periode, room
+   - `query_rooms` — list rooms + class category
+   - `generate_pdf_report({ title, columns, rows, summary })` — mengembalikan base64 PDF + filename
+6. Loop tool-calling sampai assistant selesai (max 8 step), lalu return final message + lampiran PDF jika ada.
 
-### UI Behavior
-- Staff not assigned to the cell's class simply won't appear in the checkbox list
-- If a staff member would exceed 2 consecutive hours, a toast error explains which staff member needs a break
-- The student count and ratio recommendation are shown as informational text below the dialog subtitle (e.g., "5 students scheduled - Recommended: 2 staff")
-- An orange warning appears if current staff assignment is below the recommendation
+## PDF Generation
 
+PDF dibuat di edge function menggunakan **jsPDF** (sudah dipakai di project) via npm import dengan `autoTable` untuk tabel. Konsisten dengan styling project (font default, header sederhana — bukan progress report theme). Return:
+```json
+{ "filename": "report-YYYYMMDD-HHmm.pdf", "base64": "..." }
+```
+Client decode base64 → trigger download lewat Blob (tanpa upload ke storage).
+
+## Security
+
+- Tool query hanya **SELECT** dengan whitelist kolom & filter — tidak ada raw SQL dari LLM.
+- Semua tool divalidasi via Zod sebelum dieksekusi.
+- Limit hasil per query (default 200 baris) supaya context tidak meledak.
+- Service role hanya dipakai server-side; client tetap pakai anon key.
+
+## File yang akan dibuat/diubah
+
+**Baru:**
+- `supabase/functions/ai-assistant/index.ts` — chat + tool execution + PDF generation
+- `supabase/functions/_shared/cors.ts` (kalau belum ada)
+- `src/pages/AIAssistant.tsx` — halaman chat
+- `src/components/ai-assistant/ChatMessage.tsx`, `SuggestedPrompts.tsx`, `PdfAttachment.tsx`
+- `src/hooks/useAdminAccess.ts` — guard hook
+- AI Elements: `bun x ai-elements@latest add conversation message prompt-input shimmer tool`
+
+**Diubah:**
+- `src/App.tsx` — route `/ai-assistant`
+- `src/components/Sidebar.tsx` (atau setara) — menu item admin-only
+- `supabase/config.toml` — daftarkan function `ai-assistant`
+
+## Catatan biaya
+
+`gpt-4o-mini` ~$0.15/1M input + $0.6/1M output token. Untuk pemakaian admin internal biaya sangat kecil. Kalau nanti mau lebih powerful, tinggal ganti ke `gpt-4o` di satu tempat.
+
+## Yang TIDAK dibangun (di luar scope)
+
+- Riwayat percakapan persisten / multi-thread.
+- Akses untuk teacher / parent.
+- Tool yang melakukan write/update/delete data.
+- Streaming SSE (pakai non-streaming response dulu agar lebih sederhana & PDF gampang dilampirkan; bisa di-upgrade nanti).

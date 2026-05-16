@@ -29,6 +29,7 @@ import Objectives from "./pages/Objectives";
 import CreateObjective from "./pages/CreateObjective";
 import EditObjective from "./pages/EditObjective";
 import NotFound from "./pages/NotFound";
+import AIAssistant from "./pages/AIAssistant";
 
 const queryClient = new QueryClient();
 
@@ -64,6 +65,7 @@ const App = () => (
             <Route path="/objectives" element={<ProtectedRoute><Objectives /></ProtectedRoute>} />
             <Route path="/objectives/create" element={<ProtectedRoute><CreateObjective /></ProtectedRoute>} />
             <Route path="/objectives/:id/edit" element={<ProtectedRoute><EditObjective /></ProtectedRoute>} />
+            <Route path="/ai-assistant" element={<ProtectedRoute><AIAssistant /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AuthProvider>
