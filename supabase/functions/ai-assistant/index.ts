@@ -634,7 +634,94 @@ async function executeTool(name: string, args: Record<string, unknown>, db: any)
   return { error: `Unknown tool: ${name}` };
 }
 
+async function buildScheduleForm(db: any) {
+  const { data: staffRows } = await db
+    .from("staff")
+    .select("id, name, class_category")
+    .eq("status", "active")
+    .eq("role", "teacher")
+    .order("name");
+  const teachers = (staffRows ?? []).map((s: any) => ({ value: s.id, label: s.name }));
+  const now = new Date();
+  const thisMY = `${now.getMonth() + 1}/${now.getFullYear()}`;
+  const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const nextMY = `${next.getMonth() + 1}/${next.getFullYear()}`;
+  return {
+    id: crypto.randomUUID(),
+    title: "Buat Jadwal Teacher",
+    questions: [
+      {
+        id: "period",
+        label: "Bulan & tahun jadwal?",
+        type: "single_choice",
+        required: true,
+        options: [
+          { value: thisMY, label: `Bulan ini (${thisMY})` },
+          { value: nextMY, label: `Bulan depan (${nextMY})` },
+        ],
+        allowOther: true,
+        otherPlaceholder: "MM/YYYY (mis. 3/2026)",
+      },
+      {
+        id: "class_category",
+        label: "Class category?",
+        type: "single_choice",
+        required: true,
+        options: [
+          { value: "BABY", label: "BABY" },
+          { value: "TODDLER", label: "TODDLER" },
+          { value: "KIDS", label: "KIDS" },
+          { value: "PRETEEN", label: "PRETEEN" },
+          { value: "ALL", label: "Semua" },
+        ],
+      },
+      {
+        id: "days",
+        label: "Hari mana saja?",
+        type: "multi_choice",
+        required: true,
+        options: [
+          { value: "1", label: "Senin" },
+          { value: "2", label: "Selasa" },
+          { value: "3", label: "Rabu" },
+          { value: "4", label: "Kamis" },
+          { value: "5", label: "Jumat" },
+          { value: "6", label: "Sabtu" },
+        ],
+      },
+      {
+        id: "teacher",
+        label: "Teacher yang dijadwalkan?",
+        type: "single_choice",
+        required: true,
+        options: [
+          { value: "AUTO", label: "Auto-assign (AI pilih yang tersedia)" },
+          ...teachers,
+        ],
+        allowOther: true,
+        otherPlaceholder: "Nama teacher lain",
+      },
+      {
+        id: "notes",
+        label: "Catatan tambahan (opsional)",
+        type: "text",
+        required: false,
+        placeholder: "mis. jam 9–10 saja, hindari pagi, dll.",
+      },
+    ],
+  };
+}
+
 const SYSTEM_PROMPT = `You are the Step Gym AI Assistant, helping admin users analyze data, generate PDF reports, and manage scheduling for teachers.
+
+CONTEXT:
+- Step Gym is a children's gym management app.
+- Tables: students, staff, rooms, attendance_records, invoices, progress_evaluations, staff_schedules, room_lessons.
+- Two scheduling models:
+  1. staff_schedules — recurring weekly slots per month (day_of_week 1=Mon..6=Sat, with start_time/end_time/class_category in BABY|TODDLER|KIDS|PRETEEN, plus schedule_month + schedule_year).
+  2. room_lessons — one-off lessons on a specific lesson_date with a single staff_id (the teacher).
+- Today is ${new Date().toISOString().slice(0, 10)}.
+- The current user is an admin/super_admin.
 
 CONTEXT:
 - Step Gym is a children's gym management app.
