@@ -30,6 +30,7 @@ interface ProgressPeriod {
   additional_notes: string | null;
   created_at: string;
   evaluation_name?: string | null;
+  evaluator_name?: string | null;
 }
 
 interface Student {
