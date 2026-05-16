@@ -226,6 +226,7 @@ export default function CreateProgressReport() {
             periodEndDate: period.period_end_date,
             periodCreatedAt: period.created_at,
             evaluationName: period.evaluation_name || null,
+            evaluatorName: period.evaluator_name || null,
             bodyManagement: bodyMgmtRes.data,
             locomotorSkills: locomotorRes.data,
             objectControl: objectCtrlRes.data,
