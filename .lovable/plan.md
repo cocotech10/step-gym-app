@@ -1,89 +1,86 @@
 
-# AI Assistant untuk Admin
+# AI Assistant — Scheduling Helper
 
-Membangun AI assistant berbasis chat yang membantu **admin / super_admin** menganalisis data dari dashboard Step Gym dan menghasilkan **PDF report** yang bisa di-download. Menggunakan `OPENAI_API_KEY` yang sudah ada — tidak perlu secret baru.
+Memperluas floating AI Assistant supaya bisa membantu admin **menjadwalkan teacher** di dua tempat: **Staff Schedule** (mingguan per bulan) dan **Room Lessons** (lesson per tanggal). Termasuk **deteksi konflik** (teacher dobel-booking di waktu yang sama) dan **auto-fix opsional**. Semua perubahan butuh **konfirmasi admin** sebelum disimpan. Aturan rasio/breaks dihilangkan dulu untuk versi ini.
 
-## Ruang lingkup
+## Yang dibangun
 
-- **Provider:** OpenAI (`gpt-4o-mini` untuk hemat, konsisten dengan `enhance-notes` & `generate-objective`).
-- **Akses:** hanya staff dengan role `super_admin` atau `administrator` (sesuai fungsi `has_role` yang sudah ada).
-- **Riwayat:** satu percakapan saja — tidak disimpan ke database, reset tiap reload (tombol "New conversation" untuk clear manual).
-- **Output:** jawaban di chat + tombol **Download PDF** kapanpun assistant menghasilkan data tabular/laporan.
+### 1. Tools baru di edge function `ai-assistant`
 
-## Halaman & Navigasi
+**Read tools (tambahan):**
+- `query_staff_schedule({ month, year, day_of_week?, class_category? })` — lihat siapa di-assign di bulan tertentu.
+- `query_room_lessons({ from_date, to_date, room_id?, staff_id? })` — list lesson + teacher per tanggal.
+- `query_available_staff({ day_of_week?, date?, start_time, end_time, class_category? })` — staff aktif yang tidak bentrok di waktu itu (cek `staff_schedules` + `room_lessons`).
+- `detect_schedule_conflicts({ scope: 'staff_schedule'|'room_lessons'|'both', month?, year?, from_date?, to_date? })` — return daftar konflik (staff yang muncul di ≥2 cell di waktu sama).
 
-- Route baru `/ai-assistant` (protected, admin-only).
-- Item menu **"AI Assistant"** di sidebar, terlihat hanya untuk admin/super_admin.
-- Redirect non-admin ke `/` dengan toast peringatan.
+**Write tools (semua return `proposal` dulu, tidak langsung tulis):**
+- `propose_assign_staff_schedule({ staff_id, day_of_week, start_time, end_time, class_category, month, year })`
+- `propose_unassign_staff_schedule({ schedule_id })`
+- `propose_assign_room_lesson({ room_lesson_id, staff_id })` — set/replace teacher di room_lessons.
+- `propose_swap_staff({ from_schedule_id, to_staff_id })` — ganti teacher di slot.
+- `propose_bulk({ changes: [...] })` — kumpulan perubahan (untuk auto-fix konflik atau auto-schedule).
 
-## UI Chat
+**Apply tool (single-step setelah konfirmasi):**
+- `apply_proposal({ proposal_id })` — eksekusi proposal yang sudah disetujui admin.
 
-Menggunakan AI Elements (`conversation`, `message`, `prompt-input`, `shimmer`, `tool`):
-- Assistant message tanpa background; user message memakai token `primary` / `primary-foreground`.
-- Empty state dengan beberapa **suggested prompts** seperti:
-  - "Berapa total siswa aktif per room?"
-  - "Tunjukkan invoice yang belum dibayar bulan ini"
-  - "Buat laporan PDF kehadiran siswa minggu ini"
-  - "Ringkas evaluasi progress terbaru"
-- Tool calls ditampilkan collapsed (`<Tool defaultOpen={false}>`) menampilkan query yang dijalankan dan ringkasan hasil.
-- Tombol **Download PDF** muncul di bawah message assistant ketika ada tool call `generate_pdf_report` yang sukses — file langsung di-download (sesuai memory: PDF tidak diupload ke storage).
+Setiap proposal disimpan **di memory request** (state-less antar request) — atau lebih sederhana: proposal dikirim balik ke client sebagai struktur JSON, lalu saat user klik "Apply", client kirim ulang proposal ke endpoint `apply_proposal` di edge function yang sama untuk dieksekusi. Tidak perlu tabel baru.
 
-## Edge Function: `ai-assistant`
+### 2. UI di `FloatingAIAssistant.tsx`
 
-`supabase/functions/ai-assistant/index.ts` (verify_jwt = true di config.toml).
+- Saat assistant balas dengan `proposals` di payload, render **ProposalCard** di bawah message: ringkasan perubahan (tabel: action, staff, slot, before → after) + tombol **Apply** dan **Discard**.
+- Klik **Apply** → panggil `ai-assistant` dengan `{ action: 'apply', proposal }`, tampilkan toast sukses + refresh halaman terkait (kalau admin sedang di `/staff-schedule`, trigger refetch via custom event).
+- Bila ada konflik terdeteksi, assistant menampilkan list konflik dan menawarkan tombol "Cari auto-fix" yang men-trigger prompt internal untuk membuat proposal swap.
 
-Flow:
-1. Validasi JWT, ambil email user, cek `has_role(user_id, 'admin')` — kalau bukan admin → 403.
-2. Terima `{ messages }` dari client.
-3. Panggil OpenAI Chat Completions (`gpt-4o-mini`) dengan **function calling**.
-4. System prompt: jelaskan konteks Step Gym (gym anak), schema ringkas tabel utama, role user adalah admin, jawab dalam bahasa user, tabel dirender markdown.
-5. Tools (semua read-only, dieksekusi server-side dengan **service role**):
-   - `query_students` — filter status/room/usia
-   - `query_attendance` — rentang tanggal, room, status
-   - `query_invoices` — status, periode, student
-   - `query_staff` — role, status
-   - `query_progress_evaluations` — periode, room
-   - `query_rooms` — list rooms + class category
-   - `generate_pdf_report({ title, columns, rows, summary })` — mengembalikan base64 PDF + filename
-6. Loop tool-calling sampai assistant selesai (max 8 step), lalu return final message + lampiran PDF jika ada.
+### 3. System prompt update
 
-## PDF Generation
+Tambah konteks:
+- Jelaskan dua model jadwal: `staff_schedules` (recurring weekly per month/year) vs `room_lessons` (one-off per tanggal).
+- Aturan ketat: **selalu** pakai `propose_*` tool — **jangan pernah** klaim sudah menyimpan kecuali setelah `apply_proposal` sukses.
+- Bila ambigu (mis. "jadwalkan Sarah Senin pagi" tanpa class/jam), **balik bertanya** maksimal 3 pertanyaan.
+- Bila tidak ada staff available untuk slot, jelaskan kenapa (mis. "John sudah di-assign di KIDS jam 09:00, Maya tidak aktif") dan tawarkan alternatif.
+- Bila menemukan konflik, laporkan dulu, lalu tanyakan apakah mau auto-fix.
 
-PDF dibuat di edge function menggunakan **jsPDF** (sudah dipakai di project) via npm import dengan `autoTable` untuk tabel. Konsisten dengan styling project (font default, header sederhana — bukan progress report theme). Return:
-```json
-{ "filename": "report-YYYYMMDD-HHmm.pdf", "base64": "..." }
+### 4. Hal yang TIDAK dibangun
+
+- Enforcement rasio staff/student & 2-hour break rule (sengaja di-skip per request).
+- Auto-apply tanpa konfirmasi.
+- Riwayat percakapan persisten.
+- Notifikasi ke teacher tentang perubahan jadwal.
+
+## Detail teknis
+
+**File diubah:**
+- `supabase/functions/ai-assistant/index.ts` — tambah 4 read + 5 write + 1 apply tool, update system prompt, handle `action: 'apply'` di request body.
+- `src/components/ai-assistant/FloatingAIAssistant.tsx` — render `ProposalCard`, tombol Apply/Discard, custom event `schedule:refresh` setelah apply sukses.
+- `src/pages/StaffSchedule.tsx` — listen `schedule:refresh` event → refetch.
+- (opsional) halaman room lessons listener serupa.
+
+**Bentuk proposal (JSON):**
+```ts
+type Proposal = {
+  id: string;           // uuid client-side
+  summary: string;      // human readable
+  changes: Array<
+    | { type: 'assign_staff_schedule'; staff_id; staff_name; day_of_week; start_time; end_time; class_category; month; year }
+    | { type: 'unassign_staff_schedule'; schedule_id; staff_name; slot_label }
+    | { type: 'assign_room_lesson'; room_lesson_id; lesson_label; staff_id; staff_name; previous_staff_name? }
+  >;
+};
 ```
-Client decode base64 → trigger download lewat Blob (tanpa upload ke storage).
 
-## Security
+**Flow apply:** client kirim `{ action: 'apply', proposal }` → edge function validasi (admin role + setiap change dicek ulang konflik) → eksekusi insert/update/delete ke `staff_schedules` / `room_lessons` dalam loop transactional-ish (best effort, return per-change result).
 
-- Tool query hanya **SELECT** dengan whitelist kolom & filter — tidak ada raw SQL dari LLM.
-- Semua tool divalidasi via Zod sebelum dieksekusi.
-- Limit hasil per query (default 200 baris) supaya context tidak meledak.
-- Service role hanya dipakai server-side; client tetap pakai anon key.
+**Deteksi konflik (definisi):** satu staff_id muncul di ≥2 baris dengan:
+- Untuk `staff_schedules`: `month`, `year`, `day_of_week`, overlap `[start_time, end_time)`.
+- Untuk `room_lessons`: `lesson_date`, overlap `[start_time, end_time)`.
+- Cross-table: staff schedule mingguan (mis. Senin 09:00) vs room_lesson di tanggal yang jatuh di Senin di bulan yang sama.
 
-## File yang akan dibuat/diubah
+## Contoh interaksi
 
-**Baru:**
-- `supabase/functions/ai-assistant/index.ts` — chat + tool execution + PDF generation
-- `supabase/functions/_shared/cors.ts` (kalau belum ada)
-- `src/pages/AIAssistant.tsx` — halaman chat
-- `src/components/ai-assistant/ChatMessage.tsx`, `SuggestedPrompts.tsx`, `PdfAttachment.tsx`
-- `src/hooks/useAdminAccess.ts` — guard hook
-- AI Elements: `bun x ai-elements@latest add conversation message prompt-input shimmer tool`
+> Admin: "Tolong jadwalkan Maya jadi teacher KIDS Senin pagi bulan ini."
+> AI: "Slot KIDS Senin pagi yang tersedia: 08:00–09:00 atau 09:00–10:00. Pilih yang mana?"
+> Admin: "09:00–10:00"
+> AI: *(propose_assign_staff_schedule)* "Saya siapkan perubahan: assign Maya ke Senin 09:00–10:00 KIDS untuk November 2026. [Apply] [Discard]"
 
-**Diubah:**
-- `src/App.tsx` — route `/ai-assistant`
-- `src/components/Sidebar.tsx` (atau setara) — menu item admin-only
-- `supabase/config.toml` — daftarkan function `ai-assistant`
-
-## Catatan biaya
-
-`gpt-4o-mini` ~$0.15/1M input + $0.6/1M output token. Untuk pemakaian admin internal biaya sangat kecil. Kalau nanti mau lebih powerful, tinggal ganti ke `gpt-4o` di satu tempat.
-
-## Yang TIDAK dibangun (di luar scope)
-
-- Riwayat percakapan persisten / multi-thread.
-- Akses untuk teacher / parent.
-- Tool yang melakukan write/update/delete data.
-- Streaming SSE (pakai non-streaming response dulu agar lebih sederhana & PDF gampang dilampirkan; bisa di-upgrade nanti).
+> Admin: "Cek apakah ada konflik jadwal bulan ini."
+> AI: *(detect_schedule_conflicts)* "Ada 1 konflik: John di-assign ke KIDS dan TODDLER Senin 09:00–10:00. Mau saya cari pengganti otomatis untuk salah satunya?"
