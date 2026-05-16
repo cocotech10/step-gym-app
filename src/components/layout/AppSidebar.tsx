@@ -60,12 +60,14 @@ export function AppSidebar() {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
   const { signOut, staffInfo } = useAuth();
+  const isAdmin = staffInfo && ["super_admin", "administrator"].includes(staffInfo.role);
 
   const isActive = (url: string) => location.pathname === url || (location.pathname.startsWith(url + "/"));
   const isStudentMenuActive = studentMenuItems.some(item => isActive(item.url));
   const isBillingMenuActive = billingMenuItems.some(item => isActive(item.url));
   const isStaffMenuActive = staffMenuItems.some(item => isActive(item.url));
   const isLibraryMenuActive = libraryMenuItems.some(item => isActive(item.url));
+  const isAssistantActive = isActive("/ai-assistant");
 
   return (
     <Sidebar collapsible="icon">
@@ -73,6 +75,23 @@ export function AppSidebar() {
         <div className={`px-4 py-2 mb-4 flex justify-center ${collapsed ? "hidden" : ""}`}>
           <img src={logoStep} alt="Step Gym" className="h-12 w-auto" />
         </div>
+
+        {isAdmin && (
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild isActive={isAssistantActive}>
+                    <NavLink to="/ai-assistant">
+                      <Sparkles className="h-4 w-4" />
+                      <span>AI Assistant</span>
+                    </NavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
         
         <SidebarGroup>
           <Collapsible defaultOpen={isStudentMenuActive || (!isBillingMenuActive && !isStaffMenuActive)}>
