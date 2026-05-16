@@ -118,16 +118,21 @@ export function FloatingAIAssistant() {
     setMessages(nextMessages);
     setInput("");
     setSending(true);
+    await invokeWith(nextMessages);
+  };
 
+  const invokeWith = async (history: ChatMessage[]) => {
+    setSending(true);
     try {
       const { data, error } = await supabase.functions.invoke("ai-assistant", {
-        body: { messages: nextMessages.map((m) => ({ role: m.role, content: m.content })) },
+        body: { messages: history.map((m) => ({ role: m.role, content: m.content })) },
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
       const pdfs = (data?.pdfs ?? []) as PdfAttachment[];
       const proposals = (data?.proposals ?? []) as Proposal[];
+      const forms = (data?.forms ?? []) as ScheduleForm[];
       setMessages((prev) => [
         ...prev,
         {
@@ -135,6 +140,7 @@ export function FloatingAIAssistant() {
           content: data?.reply ?? "",
           pdfs: pdfs.length ? pdfs : undefined,
           proposals: proposals.length ? proposals.map((p) => ({ ...p, status: "pending" as const })) : undefined,
+          forms: forms.length ? forms.map((f) => ({ ...f, status: "pending" as const })) : undefined,
         },
       ]);
       pdfs.forEach(downloadPdf);
@@ -145,6 +151,26 @@ export function FloatingAIAssistant() {
     } finally {
       setSending(false);
     }
+  };
+
+  const submitForm = async (msgIdx: number, formId: string, answers: FormAnswer[]) => {
+    // Mark form as submitted
+    setMessages((prev) =>
+      prev.map((m, i) =>
+        i === msgIdx
+          ? { ...m, forms: m.forms?.map((f) => (f.id === formId ? { ...f, status: "submitted" as const } : f)) }
+          : m
+      )
+    );
+    const summary =
+      "[SCHEDULE FORM SUBMITTED]\n" +
+      answers.map((a) => `- ${a.label} → ${a.displayValue}`).join("\n") +
+      "\n\nSilakan lanjutkan: cek availability via tools, lalu propose_changes.";
+    const userMsg: ChatMessage = { role: "user", content: summary };
+    const nextMessages = [...messages, userMsg];
+    // Need fresh state including the marked-as-submitted form
+    setMessages((prev) => [...prev, userMsg]);
+    await invokeWith([...nextMessages]);
   };
 
   const applyProposal = async (msgIdx: number, proposal: Proposal) => {
