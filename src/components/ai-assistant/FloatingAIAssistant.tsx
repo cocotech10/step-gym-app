@@ -121,9 +121,15 @@ export function FloatingAIAssistant() {
       if (data?.error) throw new Error(data.error);
 
       const pdfs = (data?.pdfs ?? []) as PdfAttachment[];
+      const proposals = (data?.proposals ?? []) as Proposal[];
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", content: data?.reply ?? "", pdfs: pdfs.length ? pdfs : undefined },
+        {
+          role: "assistant",
+          content: data?.reply ?? "",
+          pdfs: pdfs.length ? pdfs : undefined,
+          proposals: proposals.length ? proposals.map((p) => ({ ...p, status: "pending" as const })) : undefined,
+        },
       ]);
       pdfs.forEach(downloadPdf);
     } catch (e) {
@@ -133,6 +139,54 @@ export function FloatingAIAssistant() {
     } finally {
       setSending(false);
     }
+  };
+
+  const applyProposal = async (msgIdx: number, proposal: Proposal) => {
+    try {
+      const { data, error } = await supabase.functions.invoke("ai-assistant", {
+        body: { action: "apply", proposal },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      const applied = data?.applied ?? 0;
+      const total = data?.total ?? 0;
+      if (applied === total) {
+        toast.success(`Applied ${applied} change${applied !== 1 ? "s" : ""}`);
+      } else {
+        toast.warning(`Applied ${applied}/${total} changes`);
+      }
+      setMessages((prev) =>
+        prev.map((m, i) =>
+          i === msgIdx
+            ? {
+                ...m,
+                proposals: m.proposals?.map((p) =>
+                  p.id === proposal.id ? { ...p, status: "applied" as const } : p
+                ),
+              }
+            : m
+        )
+      );
+      window.dispatchEvent(new CustomEvent("schedule:refresh"));
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Gagal menerapkan perubahan";
+      toast.error(msg);
+    }
+  };
+
+  const discardProposal = (msgIdx: number, proposalId: string) => {
+    setMessages((prev) =>
+      prev.map((m, i) =>
+        i === msgIdx
+          ? {
+              ...m,
+              proposals: m.proposals?.map((p) =>
+                p.id === proposalId ? { ...p, status: "discarded" as const } : p
+              ),
+            }
+          : m
+      )
+    );
   };
 
   const reset = () => {
