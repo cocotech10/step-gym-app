@@ -61,6 +61,12 @@ export function FloatingAIAssistant() {
     if (open && !sending) textareaRef.current?.focus();
   }, [open, sending]);
 
+  useEffect(() => {
+    const handler = () => setOpen((v) => !v);
+    window.addEventListener("toggle-ai-assistant", handler);
+    return () => window.removeEventListener("toggle-ai-assistant", handler);
+  }, []);
+
   if (!staffInfo || !["super_admin", "administrator"].includes(staffInfo.role)) {
     return null;
   }
