@@ -86,9 +86,9 @@ export function AppSidebar() {
                     isActive={isActive("/ai-assistant")}
                     className="bg-blue-600 text-white hover:bg-blue-700 hover:text-white data-[active=true]:bg-blue-700 data-[active=true]:text-white"
                   >
-                    <NavLink to="/ai-assistant">
+                    <NavLink to="/ai-assistant" className="!justify-center">
                       <Sparkles className="h-4 w-4" />
-                      <span>AI Assistant</span>
+                      <span>Step AI</span>
                     </NavLink>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
