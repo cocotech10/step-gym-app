@@ -594,6 +594,7 @@ export type Database = {
           id: string
           name: string
           room_lesson_id: string | null
+          staff_id: string | null
           updated_at: string
         }
         Insert: {
@@ -603,6 +604,7 @@ export type Database = {
           id?: string
           name: string
           room_lesson_id?: string | null
+          staff_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -612,6 +614,7 @@ export type Database = {
           id?: string
           name?: string
           room_lesson_id?: string | null
+          staff_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -620,6 +623,13 @@ export type Database = {
             columns: ["room_lesson_id"]
             isOneToOne: false
             referencedRelation: "room_lessons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "progress_evaluations_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
             referencedColumns: ["id"]
           },
         ]
