@@ -48,6 +48,7 @@ interface ChatMessage {
   content: string;
   pdfs?: PdfAttachment[];
   proposals?: Proposal[];
+  forms?: FormState[];
 }
 
 const SUGGESTIONS = [
