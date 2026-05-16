@@ -825,7 +825,8 @@ export async function generateProgressReportPDF(data: ReportData): Promise<void>
       pdf.setFontSize(11);
       pdf.setFont(fontFamily, "bold");
       const heading = p.evaluation_name || format(new Date(p.period_start_date), "d MMMM yyyy");
-      pdf.text(heading, notesMarginEarly, y);
+      const headingText = p.evaluator_name ? `${heading}  ·  ${p.evaluator_name}` : heading;
+      pdf.text(headingText, notesMarginEarly, y);
       y += 6;
 
       pdf.setFontSize(10);
