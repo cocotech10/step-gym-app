@@ -874,6 +874,8 @@ serve(async (req) => {
   const pdfs: any[] = [];
   // deno-lint-ignore no-explicit-any
   const proposals: any[] = [];
+  // deno-lint-ignore no-explicit-any
+  const forms: any[] = [];
 
   for (let step = 0; step < 10; step++) {
     const resp = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -902,7 +904,7 @@ serve(async (req) => {
 
     const toolCalls = msg.tool_calls as Array<{ id: string; function: { name: string; arguments: string } }> | undefined;
     if (!toolCalls || toolCalls.length === 0) {
-      return json({ reply: msg.content ?? "", toolCalls: toolEvents, pdfs, proposals });
+      return json({ reply: msg.content ?? "", toolCalls: toolEvents, pdfs, proposals, forms });
     }
 
     for (const call of toolCalls) {
@@ -911,7 +913,13 @@ serve(async (req) => {
       let result: unknown;
       let ok = true;
       try {
-        result = await executeTool(call.function.name, parsedArgs, admin);
+        if (call.function.name === "request_schedule_form") {
+          const form = await buildScheduleForm(admin);
+          forms.push(form);
+          result = { ok: true, message: "Form sent to UI. Wait for user to submit before proposing changes." };
+        } else {
+          result = await executeTool(call.function.name, parsedArgs, admin);
+        }
         if (call.function.name === "generate_pdf_report" && result && typeof result === "object" && "pdf" in result) {
           // deno-lint-ignore no-explicit-any
           pdfs.push((result as any).pdf);
