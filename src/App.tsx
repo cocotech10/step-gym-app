@@ -29,6 +29,7 @@ import Objectives from "./pages/Objectives";
 import CreateObjective from "./pages/CreateObjective";
 import EditObjective from "./pages/EditObjective";
 import NotFound from "./pages/NotFound";
+import AIAssistant from "./pages/AIAssistant";
 
 const queryClient = new QueryClient();
 
