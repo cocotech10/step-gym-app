@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -101,6 +102,8 @@ export default function CreateProgressEvaluation() {
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
   const [evaluationDate, setEvaluationDate] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [staffId, setStaffId] = useState<string>("");
+  const [staffList, setStaffList] = useState<{ id: string; name: string }[]>([]);
   const [description, setDescription] = useState("");
   
   // Dynamic FMS data from DB
@@ -262,8 +265,18 @@ export default function CreateProgressEvaluation() {
     };
 
     fetchRooms();
-  }, []);
 
+    // Fetch active staff for evaluator dropdown
+    const fetchStaff = async () => {
+      const { data } = await supabase
+        .from("staff")
+        .select("id, name")
+        .eq("status", "active")
+        .order("name");
+      setStaffList(data || []);
+    };
+    fetchStaff();
+  }, []);
   // Fetch students when room is selected
   useEffect(() => {
     const fetchStudents = async () => {
@@ -503,6 +516,7 @@ export default function CreateProgressEvaluation() {
           description: description.trim() || null,
           room_lesson_id: roomLessonId || null,
           evaluation_date: evaluationDate,
+          staff_id: staffId || null,
         })
         .select()
         .single();
@@ -665,14 +679,30 @@ export default function CreateProgressEvaluation() {
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="evaluationDate" className="text-sm">Evaluation Date *</Label>
-              <Input
-                id="evaluationDate"
-                type="date"
-                value={evaluationDate}
-                onChange={(e) => setEvaluationDate(e.target.value)}
-              />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="evaluationDate" className="text-sm">Evaluation Date *</Label>
+                <Input
+                  id="evaluationDate"
+                  type="date"
+                  value={evaluationDate}
+                  onChange={(e) => setEvaluationDate(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="staffId" className="text-sm">Staff (Optional)</Label>
+                <Select value={staffId || "none"} onValueChange={(v) => setStaffId(v === "none" ? "" : v)}>
+                  <SelectTrigger id="staffId">
+                    <SelectValue placeholder="Select staff" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">— None —</SelectItem>
+                    {staffList.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="description" className="text-sm">Description (Optional)</Label>

@@ -28,6 +28,7 @@ interface ProgressPeriod {
   period_end_date: string;
   additional_notes?: string | null;
   evaluation_name?: string | null;
+  evaluator_name?: string | null;
 }
 
 interface BodyMeasurement {
@@ -65,6 +66,7 @@ interface PeriodSkillData {
   periodEndDate: string;
   periodCreatedAt: string;
   evaluationName: string | null;
+  evaluatorName?: string | null;
   bodyManagement: ProgressSkillData | null;
   locomotorSkills: ProgressSkillData | null;
   objectControl: ProgressSkillData | null;
@@ -481,6 +483,7 @@ export function ReportPreview({
                       <div key={p.id} className="p-3 bg-muted/30 rounded-lg">
                         <p className="text-xs font-medium text-muted-foreground mb-1">
                           {p.evaluation_name || format(new Date(p.period_start_date), "d MMM yyyy", { locale: idLocale })}
+                          {p.evaluator_name && <span className="ml-2 italic">· {p.evaluator_name}</span>}
                         </p>
                         <p className="text-sm whitespace-pre-wrap">{p.additional_notes}</p>
                       </div>

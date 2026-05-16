@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -98,6 +99,8 @@ export default function EditProgressEvaluation() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [evaluationDate, setEvaluationDate] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [staffId, setStaffId] = useState<string>("");
+  const [staffList, setStaffList] = useState<{ id: string; name: string }[]>([]);
   
   // Dynamic FMS data
   const { aspectsData: ASPECTS_DATA, loading: loadingFMS } = useFMSData();
@@ -177,6 +180,15 @@ export default function EditProgressEvaluation() {
       setName(evalData.name);
       setDescription(evalData.description || "");
       setEvaluationDate(evalData.evaluation_date || format(new Date(evalData.created_at), "yyyy-MM-dd"));
+      setStaffId((evalData as any).staff_id || "");
+
+      // Fetch active staff for dropdown
+      const { data: staffData } = await supabase
+        .from("staff")
+        .select("id, name")
+        .eq("status", "active")
+        .order("name");
+      setStaffList(staffData || []);
 
       // Fetch linked lesson info if room_lesson_id exists
       if (evalData.room_lesson_id) {
@@ -375,7 +387,8 @@ export default function EditProgressEvaluation() {
           name: name.trim(),
           description: description.trim() || null,
           evaluation_date: evaluationDate,
-        })
+          staff_id: staffId || null,
+        } as any)
         .eq("id", id);
 
       if (updateError) throw updateError;
@@ -535,14 +548,30 @@ export default function EditProgressEvaluation() {
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="evaluationDate" className="text-sm">Evaluation Date *</Label>
-              <Input
-                id="evaluationDate"
-                type="date"
-                value={evaluationDate}
-                onChange={(e) => setEvaluationDate(e.target.value)}
-              />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="evaluationDate" className="text-sm">Evaluation Date *</Label>
+                <Input
+                  id="evaluationDate"
+                  type="date"
+                  value={evaluationDate}
+                  onChange={(e) => setEvaluationDate(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="staffId" className="text-sm">Staff (Optional)</Label>
+                <Select value={staffId || "none"} onValueChange={(v) => setStaffId(v === "none" ? "" : v)}>
+                  <SelectTrigger id="staffId">
+                    <SelectValue placeholder="Select staff" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">— None —</SelectItem>
+                    {staffList.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="description" className="text-sm">Description (Optional)</Label>
