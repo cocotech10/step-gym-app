@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Send, Sparkles, Download, Loader2, RefreshCw, X, MessageCircle } from "lucide-react";
+import { Send, Sparkles, Download, Loader2, RefreshCw, X, MessageCircle, Check, XCircle } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Button } from "@/components/ui/button";
@@ -16,18 +16,57 @@ interface PdfAttachment {
   title: string;
 }
 
+interface ProposalChange {
+  type: "assign_staff_schedule" | "unassign_staff_schedule" | "assign_room_lesson" | "unassign_room_lesson";
+  staff_id?: string;
+  staff_name?: string;
+  day_of_week?: number;
+  start_time?: string;
+  end_time?: string;
+  class_category?: string;
+  month?: number;
+  year?: number;
+  room_lesson_id?: string;
+  previous_staff_name?: string;
+  label?: string;
+}
+
+interface Proposal {
+  id: string;
+  summary: string;
+  changes: ProposalChange[];
+  status?: "pending" | "applied" | "discarded";
+}
+
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   pdfs?: PdfAttachment[];
+  proposals?: Proposal[];
 }
 
 const SUGGESTIONS = [
   "Berapa total siswa aktif per room?",
-  "Invoice yang belum dibayar bulan ini",
+  "Cek konflik jadwal staff bulan ini",
+  "Bantu jadwalkan teacher untuk bulan ini",
   "Laporan PDF kehadiran minggu ini",
-  "Ringkas evaluasi progress terbaru",
 ];
+
+const DAY_NAMES = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function describeChange(c: ProposalChange): string {
+  const time = c.start_time && c.end_time ? `${c.start_time.slice(0, 5)}–${c.end_time.slice(0, 5)}` : "";
+  switch (c.type) {
+    case "assign_staff_schedule":
+      return `Assign ${c.staff_name ?? "staff"} → ${DAY_NAMES[c.day_of_week ?? 0]} ${time} ${c.class_category ?? ""} (${c.month}/${c.year})`;
+    case "unassign_staff_schedule":
+      return `Unassign ${c.staff_name ?? "staff"} from ${DAY_NAMES[c.day_of_week ?? 0]} ${time} ${c.class_category ?? ""} (${c.month}/${c.year})`;
+    case "assign_room_lesson":
+      return `Set teacher → ${c.staff_name ?? "staff"} for ${c.label ?? "lesson"}${c.previous_staff_name ? ` (was ${c.previous_staff_name})` : ""}`;
+    case "unassign_room_lesson":
+      return `Remove teacher from ${c.label ?? "lesson"}`;
+  }
+}
 
 function downloadPdf(pdf: PdfAttachment) {
   const bin = atob(pdf.base64);
@@ -82,9 +121,15 @@ export function FloatingAIAssistant() {
       if (data?.error) throw new Error(data.error);
 
       const pdfs = (data?.pdfs ?? []) as PdfAttachment[];
+      const proposals = (data?.proposals ?? []) as Proposal[];
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", content: data?.reply ?? "", pdfs: pdfs.length ? pdfs : undefined },
+        {
+          role: "assistant",
+          content: data?.reply ?? "",
+          pdfs: pdfs.length ? pdfs : undefined,
+          proposals: proposals.length ? proposals.map((p) => ({ ...p, status: "pending" as const })) : undefined,
+        },
       ]);
       pdfs.forEach(downloadPdf);
     } catch (e) {
@@ -94,6 +139,54 @@ export function FloatingAIAssistant() {
     } finally {
       setSending(false);
     }
+  };
+
+  const applyProposal = async (msgIdx: number, proposal: Proposal) => {
+    try {
+      const { data, error } = await supabase.functions.invoke("ai-assistant", {
+        body: { action: "apply", proposal },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      const applied = data?.applied ?? 0;
+      const total = data?.total ?? 0;
+      if (applied === total) {
+        toast.success(`Applied ${applied} change${applied !== 1 ? "s" : ""}`);
+      } else {
+        toast.warning(`Applied ${applied}/${total} changes`);
+      }
+      setMessages((prev) =>
+        prev.map((m, i) =>
+          i === msgIdx
+            ? {
+                ...m,
+                proposals: m.proposals?.map((p) =>
+                  p.id === proposal.id ? { ...p, status: "applied" as const } : p
+                ),
+              }
+            : m
+        )
+      );
+      window.dispatchEvent(new CustomEvent("schedule:refresh"));
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Gagal menerapkan perubahan";
+      toast.error(msg);
+    }
+  };
+
+  const discardProposal = (msgIdx: number, proposalId: string) => {
+    setMessages((prev) =>
+      prev.map((m, i) =>
+        i === msgIdx
+          ? {
+              ...m,
+              proposals: m.proposals?.map((p) =>
+                p.id === proposalId ? { ...p, status: "discarded" as const } : p
+              ),
+            }
+          : m
+      )
+    );
   };
 
   const reset = () => {
@@ -191,6 +284,47 @@ export function FloatingAIAssistant() {
                         <Download className="h-3 w-3 mr-1" />
                         {pdf.filename}
                       </Button>
+                    ))}
+                    {m.proposals?.map((p) => (
+                      <Card key={p.id} className="mt-2 p-2.5 border-primary/30 bg-primary/5">
+                        <div className="flex items-start justify-between gap-2 mb-1.5">
+                          <p className="text-xs font-medium flex-1">{p.summary}</p>
+                          {p.status === "applied" && (
+                            <span className="text-[10px] text-emerald-600 font-medium">✓ Applied</span>
+                          )}
+                          {p.status === "discarded" && (
+                            <span className="text-[10px] text-muted-foreground">Discarded</span>
+                          )}
+                        </div>
+                        <ul className="space-y-0.5 mb-2">
+                          {p.changes.map((c, idx) => (
+                            <li key={idx} className="text-[11px] text-muted-foreground">
+                              • {describeChange(c)}
+                            </li>
+                          ))}
+                        </ul>
+                        {(!p.status || p.status === "pending") && (
+                          <div className="flex gap-1.5">
+                            <Button
+                              size="sm"
+                              className="h-6 text-[11px] px-2"
+                              onClick={() => applyProposal(i, p)}
+                            >
+                              <Check className="h-3 w-3 mr-1" />
+                              Apply
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-6 text-[11px] px-2"
+                              onClick={() => discardProposal(i, p.id)}
+                            >
+                              <XCircle className="h-3 w-3 mr-1" />
+                              Discard
+                            </Button>
+                          </div>
+                        )}
+                      </Card>
                     ))}
                   </div>
                 )}

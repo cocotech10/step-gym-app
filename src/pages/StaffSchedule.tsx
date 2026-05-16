@@ -145,6 +145,12 @@ export default function StaffSchedule() {
     fetchData();
   }, [fetchData]);
 
+  useEffect(() => {
+    const handler = () => fetchData();
+    window.addEventListener("schedule:refresh", handler);
+    return () => window.removeEventListener("schedule:refresh", handler);
+  }, [fetchData]);
+
   const goToPrevMonth = () => {
     if (selectedMonth === 1) {
       setSelectedMonth(12);

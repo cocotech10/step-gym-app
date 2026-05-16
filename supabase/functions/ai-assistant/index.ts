@@ -20,18 +20,21 @@ const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
 
-// ---------- Tool definitions exposed to the LLM ----------
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+// ---------- Tool definitions ----------
 const tools = [
+  // ---- existing read tools ----
   {
     type: "function",
     function: {
       name: "query_students",
-      description: "List students with optional filters. Returns id, name, room, status, gender, date_of_birth, admission_number, registration_date.",
+      description: "List students with optional filters.",
       parameters: {
         type: "object",
         properties: {
           status: { type: "string", enum: ["active", "inactive"] },
-          room_name: { type: "string", description: "Filter by room name (partial match)." },
+          room_name: { type: "string" },
           limit: { type: "integer", minimum: 1, maximum: 500, default: 200 },
         },
       },
@@ -41,13 +44,13 @@ const tools = [
     type: "function",
     function: {
       name: "query_attendance",
-      description: "Get attendance records in a date range with optional student/status filter.",
+      description: "Get attendance records in a date range.",
       parameters: {
         type: "object",
         properties: {
-          date_from: { type: "string", description: "YYYY-MM-DD" },
-          date_to: { type: "string", description: "YYYY-MM-DD" },
-          status: { type: "string", description: "e.g. present, absent, late" },
+          date_from: { type: "string" },
+          date_to: { type: "string" },
+          status: { type: "string" },
           student_name: { type: "string" },
           limit: { type: "integer", minimum: 1, maximum: 1000, default: 300 },
         },
@@ -64,8 +67,8 @@ const tools = [
         type: "object",
         properties: {
           status: { type: "string", enum: ["due", "paid", "overdue", "cancelled"] },
-          date_from: { type: "string", description: "Filter created_date >= YYYY-MM-DD" },
-          date_to: { type: "string", description: "Filter created_date <= YYYY-MM-DD" },
+          date_from: { type: "string" },
+          date_to: { type: "string" },
           student_name: { type: "string" },
           limit: { type: "integer", minimum: 1, maximum: 500, default: 200 },
         },
@@ -76,12 +79,14 @@ const tools = [
     type: "function",
     function: {
       name: "query_staff",
-      description: "List staff members.",
+      description: "List staff members. Use this to find staff_id by name.",
       parameters: {
         type: "object",
         properties: {
-          role: { type: "string", description: "e.g. teacher, administrator, super_admin" },
+          role: { type: "string" },
           status: { type: "string", enum: ["active", "inactive"] },
+          name: { type: "string", description: "Partial name match" },
+          class_category: { type: "string", description: "Filter staff with this class_category" },
           limit: { type: "integer", minimum: 1, maximum: 500, default: 200 },
         },
       },
@@ -91,7 +96,7 @@ const tools = [
     type: "function",
     function: {
       name: "query_rooms",
-      description: "List rooms with capacity.",
+      description: "List rooms.",
       parameters: { type: "object", properties: {} },
     },
   },
@@ -110,24 +115,147 @@ const tools = [
       },
     },
   },
+
+  // ---- scheduling: read tools ----
+  {
+    type: "function",
+    function: {
+      name: "query_staff_schedule",
+      description: "List staff_schedules rows (weekly recurring per month). Returns each cell with staff assigned.",
+      parameters: {
+        type: "object",
+        properties: {
+          month: { type: "integer", minimum: 1, maximum: 12 },
+          year: { type: "integer" },
+          day_of_week: { type: "integer", minimum: 0, maximum: 6, description: "1=Mon..6=Sat" },
+          class_category: { type: "string", enum: ["BABY", "TODDLER", "KIDS", "PRETEEN"] },
+          staff_name: { type: "string" },
+        },
+        required: ["month", "year"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "query_room_lessons",
+      description: "List room_lessons (one-off lessons on specific dates) with their assigned teacher.",
+      parameters: {
+        type: "object",
+        properties: {
+          from_date: { type: "string", description: "YYYY-MM-DD" },
+          to_date: { type: "string", description: "YYYY-MM-DD" },
+          room_name: { type: "string" },
+          staff_name: { type: "string" },
+          limit: { type: "integer", minimum: 1, maximum: 500, default: 200 },
+        },
+        required: ["from_date", "to_date"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "query_available_staff",
+      description: "Find active staff who are NOT already booked for the given slot. Checks both staff_schedules (recurring weekly) and room_lessons (specific dates).",
+      parameters: {
+        type: "object",
+        properties: {
+          start_time: { type: "string", description: "HH:MM[:SS]" },
+          end_time: { type: "string" },
+          day_of_week: { type: "integer", minimum: 1, maximum: 6, description: "Required when scope=staff_schedule" },
+          month: { type: "integer", minimum: 1, maximum: 12 },
+          year: { type: "integer" },
+          date: { type: "string", description: "YYYY-MM-DD, required when scope=room_lesson" },
+          class_category: { type: "string", description: "If provided, only return staff that have this class_category." },
+          scope: { type: "string", enum: ["staff_schedule", "room_lesson"], default: "staff_schedule" },
+        },
+        required: ["start_time", "end_time"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "detect_schedule_conflicts",
+      description: "Detect double-booked staff (same staff in 2+ slots at overlapping times). Scope can be staff_schedule (within a month) or room_lessons (within a date range) or both.",
+      parameters: {
+        type: "object",
+        properties: {
+          scope: { type: "string", enum: ["staff_schedule", "room_lessons", "both"], default: "both" },
+          month: { type: "integer", minimum: 1, maximum: 12 },
+          year: { type: "integer" },
+          from_date: { type: "string" },
+          to_date: { type: "string" },
+        },
+      },
+    },
+  },
+
+  // ---- scheduling: proposal tools ----
+  {
+    type: "function",
+    function: {
+      name: "propose_changes",
+      description:
+        "Build a proposal of one or more schedule changes the admin should review before saving. Each change must be fully specified. Always use this tool — NEVER claim a change is saved without it. After this tool returns, briefly describe the proposal in plain language; the UI will show Apply/Discard buttons.",
+      parameters: {
+        type: "object",
+        properties: {
+          summary: { type: "string", description: "Short human-readable summary of all changes." },
+          changes: {
+            type: "array",
+            minItems: 1,
+            items: {
+              type: "object",
+              properties: {
+                type: {
+                  type: "string",
+                  enum: [
+                    "assign_staff_schedule",
+                    "unassign_staff_schedule",
+                    "assign_room_lesson",
+                    "unassign_room_lesson",
+                  ],
+                },
+                // for staff_schedule
+                staff_id: { type: "string" },
+                day_of_week: { type: "integer", minimum: 1, maximum: 6 },
+                start_time: { type: "string" },
+                end_time: { type: "string" },
+                class_category: { type: "string", enum: ["BABY", "TODDLER", "KIDS", "PRETEEN"] },
+                month: { type: "integer", minimum: 1, maximum: 12 },
+                year: { type: "integer" },
+                // for room_lesson
+                room_lesson_id: { type: "string", description: "id from room_lessons" },
+                // for display only
+                staff_name: { type: "string" },
+                previous_staff_name: { type: "string" },
+                label: { type: "string", description: "Human-readable label of the slot/lesson." },
+              },
+              required: ["type"],
+            },
+          },
+        },
+        required: ["summary", "changes"],
+      },
+    },
+  },
+
+  // ---- PDF ----
   {
     type: "function",
     function: {
       name: "generate_pdf_report",
-      description:
-        "Generate a downloadable PDF report. Call this when the user asks for an exportable / downloadable report. Provide a clear title, column headers, and data rows. Optionally include a summary paragraph.",
+      description: "Generate a downloadable PDF report.",
       parameters: {
         type: "object",
         properties: {
           title: { type: "string" },
           subtitle: { type: "string" },
-          summary: { type: "string", description: "Short narrative summary (optional)." },
+          summary: { type: "string" },
           columns: { type: "array", items: { type: "string" }, minItems: 1 },
-          rows: {
-            type: "array",
-            items: { type: "array", items: { type: ["string", "number", "null"] } },
-            description: "Array of rows; each row is an array of cell values matching columns length.",
-          },
+          rows: { type: "array", items: { type: "array", items: { type: ["string", "number", "null"] } } },
         },
         required: ["title", "columns", "rows"],
       },
@@ -135,22 +263,35 @@ const tools = [
   },
 ];
 
-// ---------- Tool execution (server-side, service role) ----------
-async function executeTool(name: string, args: Record<string, unknown>, db: ReturnType<typeof createClient>): Promise<unknown> {
+// ---------- Helpers ----------
+function timeToMin(t: string): number {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + (m || 0);
+}
+function overlap(aStart: string, aEnd: string, bStart: string, bEnd: string): boolean {
+  return timeToMin(aStart) < timeToMin(bEnd) && timeToMin(bStart) < timeToMin(aEnd);
+}
+function normTime(t: string): string {
+  // accept "HH:MM" or "HH:MM:SS" -> return "HH:MM:SS"
+  if (!t) return t;
+  return t.length === 5 ? `${t}:00` : t;
+}
+
+// ---------- Tool execution ----------
+// deno-lint-ignore no-explicit-any
+async function executeTool(name: string, args: Record<string, unknown>, db: any): Promise<unknown> {
   const limit = Math.min(Number(args.limit ?? 200), 1000);
 
   if (name === "query_students") {
-    let q = db.from("students").select("id, student_name, preferred_name, status, gender, date_of_birth, admission_number, registration_date, rooms:room_id(name)").limit(limit);
+    let q = db.from("students").select("id, student_name, status, gender, date_of_birth, rooms:room_id(name)").limit(limit);
     if (args.status) q = q.eq("status", args.status as string);
     const { data, error } = await q;
     if (error) throw error;
-    let rows = (data ?? []) as Array<Record<string, unknown>>;
+    let rows = data ?? [];
     if (args.room_name) {
       const needle = String(args.room_name).toLowerCase();
-      rows = rows.filter((r) => {
-        const room = r.rooms as { name?: string } | null;
-        return room?.name?.toLowerCase().includes(needle);
-      });
+      // deno-lint-ignore no-explicit-any
+      rows = rows.filter((r: any) => r.rooms?.name?.toLowerCase().includes(needle));
     }
     return { count: rows.length, rows };
   }
@@ -165,13 +306,11 @@ async function executeTool(name: string, args: Record<string, unknown>, db: Retu
     if (args.status) q = q.eq("status", args.status as string);
     const { data, error } = await q;
     if (error) throw error;
-    let rows = (data ?? []) as Array<Record<string, unknown>>;
+    let rows = data ?? [];
     if (args.student_name) {
       const needle = String(args.student_name).toLowerCase();
-      rows = rows.filter((r) => {
-        const s = r.students as { student_name?: string } | null;
-        return s?.student_name?.toLowerCase().includes(needle);
-      });
+      // deno-lint-ignore no-explicit-any
+      rows = rows.filter((r: any) => r.students?.student_name?.toLowerCase().includes(needle));
     }
     return { count: rows.length, rows };
   }
@@ -186,28 +325,33 @@ async function executeTool(name: string, args: Record<string, unknown>, db: Retu
     if (args.date_to) q = q.lte("created_date", args.date_to as string);
     const { data, error } = await q;
     if (error) throw error;
-    let rows = (data ?? []) as Array<Record<string, unknown>>;
+    let rows = data ?? [];
     if (args.student_name) {
       const needle = String(args.student_name).toLowerCase();
-      rows = rows.filter((r) => {
-        const s = r.students as { student_name?: string } | null;
-        return s?.student_name?.toLowerCase().includes(needle);
-      });
+      // deno-lint-ignore no-explicit-any
+      rows = rows.filter((r: any) => r.students?.student_name?.toLowerCase().includes(needle));
     }
     return { count: rows.length, rows };
   }
 
   if (name === "query_staff") {
-    let q = db.from("staff").select("id, name, email, role, status, joining_date, employee_code, class_category").limit(limit);
+    let q = db.from("staff").select("id, name, email, role, status, class_category").limit(limit);
     if (args.role) q = q.eq("role", args.role as string);
     if (args.status) q = q.eq("status", args.status as string);
+    if (args.class_category) q = q.contains("class_category", [args.class_category]);
     const { data, error } = await q;
     if (error) throw error;
-    return { count: data?.length ?? 0, rows: data ?? [] };
+    let rows = data ?? [];
+    if (args.name) {
+      const needle = String(args.name).toLowerCase();
+      // deno-lint-ignore no-explicit-any
+      rows = rows.filter((r: any) => r.name?.toLowerCase().includes(needle));
+    }
+    return { count: rows.length, rows };
   }
 
   if (name === "query_rooms") {
-    const { data, error } = await db.from("rooms").select("id, name, capacity, description").order("name");
+    const { data, error } = await db.from("rooms").select("id, name, capacity").order("name");
     if (error) throw error;
     return { count: data?.length ?? 0, rows: data ?? [] };
   }
@@ -222,6 +366,205 @@ async function executeTool(name: string, args: Record<string, unknown>, db: Retu
     const { data, error } = await q;
     if (error) throw error;
     return { count: data?.length ?? 0, rows: data ?? [] };
+  }
+
+  if (name === "query_staff_schedule") {
+    let q = db.from("staff_schedules")
+      .select("id, staff_id, day_of_week, start_time, end_time, class_category, event_name, is_time_slot_marker, staff:staff_id(name)")
+      .eq("schedule_month", args.month as number)
+      .eq("schedule_year", args.year as number);
+    if (args.day_of_week !== undefined) q = q.eq("day_of_week", args.day_of_week as number);
+    if (args.class_category) q = q.eq("class_category", args.class_category as string);
+    const { data, error } = await q;
+    if (error) throw error;
+    // deno-lint-ignore no-explicit-any
+    let rows = (data ?? []).filter((r: any) => r.staff_id && !r.event_name && !r.is_time_slot_marker);
+    if (args.staff_name) {
+      const needle = String(args.staff_name).toLowerCase();
+      // deno-lint-ignore no-explicit-any
+      rows = rows.filter((r: any) => r.staff?.name?.toLowerCase().includes(needle));
+    }
+    // deno-lint-ignore no-explicit-any
+    const out = rows.map((r: any) => ({
+      schedule_id: r.id,
+      staff_id: r.staff_id,
+      staff_name: r.staff?.name,
+      day: DAY_NAMES[r.day_of_week],
+      day_of_week: r.day_of_week,
+      start_time: r.start_time,
+      end_time: r.end_time,
+      class_category: r.class_category,
+    }));
+    return { count: out.length, rows: out };
+  }
+
+  if (name === "query_room_lessons") {
+    let q = db.from("room_lessons")
+      .select("id, lesson_date, start_time, end_time, title, staff_id, rooms:room_id(name), staff:staff_id(name), lessons:lesson_id(name)")
+      .gte("lesson_date", args.from_date as string)
+      .lte("lesson_date", args.to_date as string)
+      .order("lesson_date")
+      .limit(limit);
+    const { data, error } = await q;
+    if (error) throw error;
+    let rows = data ?? [];
+    if (args.room_name) {
+      const needle = String(args.room_name).toLowerCase();
+      // deno-lint-ignore no-explicit-any
+      rows = rows.filter((r: any) => r.rooms?.name?.toLowerCase().includes(needle));
+    }
+    if (args.staff_name) {
+      const needle = String(args.staff_name).toLowerCase();
+      // deno-lint-ignore no-explicit-any
+      rows = rows.filter((r: any) => r.staff?.name?.toLowerCase().includes(needle));
+    }
+    // deno-lint-ignore no-explicit-any
+    const out = rows.map((r: any) => ({
+      room_lesson_id: r.id,
+      date: r.lesson_date,
+      start_time: r.start_time,
+      end_time: r.end_time,
+      room: r.rooms?.name,
+      lesson: r.lessons?.name ?? r.title,
+      staff_id: r.staff_id,
+      staff_name: r.staff?.name,
+    }));
+    return { count: out.length, rows: out };
+  }
+
+  if (name === "query_available_staff") {
+    const startTime = normTime(String(args.start_time));
+    const endTime = normTime(String(args.end_time));
+    const scope = (args.scope as string) ?? "staff_schedule";
+
+    // Active staff (optionally filter by class_category)
+    let staffQ = db.from("staff").select("id, name, class_category").eq("status", "active");
+    if (args.class_category) staffQ = staffQ.contains("class_category", [args.class_category]);
+    const { data: staffRows } = await staffQ;
+    const allStaff = (staffRows ?? []) as Array<{ id: string; name: string }>;
+
+    const busy = new Set<string>();
+
+    // Check staff_schedules conflicts
+    if (args.month && args.year && args.day_of_week !== undefined) {
+      const { data: schedRows } = await db.from("staff_schedules")
+        .select("staff_id, start_time, end_time")
+        .eq("schedule_month", args.month as number)
+        .eq("schedule_year", args.year as number)
+        .eq("day_of_week", args.day_of_week as number)
+        .not("staff_id", "is", null);
+      // deno-lint-ignore no-explicit-any
+      (schedRows ?? []).forEach((r: any) => {
+        if (overlap(startTime, endTime, normTime(r.start_time), normTime(r.end_time))) busy.add(r.staff_id);
+      });
+    }
+
+    // Check room_lessons for the specific date
+    if (args.date) {
+      const { data: lessonRows } = await db.from("room_lessons")
+        .select("staff_id, start_time, end_time")
+        .eq("lesson_date", args.date as string)
+        .not("staff_id", "is", null);
+      // deno-lint-ignore no-explicit-any
+      (lessonRows ?? []).forEach((r: any) => {
+        if (overlap(startTime, endTime, normTime(r.start_time), normTime(r.end_time))) busy.add(r.staff_id);
+      });
+    }
+
+    const available = allStaff.filter((s) => !busy.has(s.id));
+    const busyList = allStaff.filter((s) => busy.has(s.id));
+    return {
+      scope,
+      available_count: available.length,
+      available,
+      busy: busyList,
+    };
+  }
+
+  if (name === "detect_schedule_conflicts") {
+    const scope = (args.scope as string) ?? "both";
+    // deno-lint-ignore no-explicit-any
+    const conflicts: any[] = [];
+
+    if (scope === "staff_schedule" || scope === "both") {
+      if (args.month && args.year) {
+        const { data: rows } = await db.from("staff_schedules")
+          .select("id, staff_id, day_of_week, start_time, end_time, class_category, staff:staff_id(name)")
+          .eq("schedule_month", args.month as number)
+          .eq("schedule_year", args.year as number)
+          .not("staff_id", "is", null);
+        // deno-lint-ignore no-explicit-any
+        const byStaffDay = new Map<string, any[]>();
+        // deno-lint-ignore no-explicit-any
+        (rows ?? []).forEach((r: any) => {
+          const k = `${r.staff_id}-${r.day_of_week}`;
+          if (!byStaffDay.has(k)) byStaffDay.set(k, []);
+          byStaffDay.get(k)!.push(r);
+        });
+        for (const items of byStaffDay.values()) {
+          for (let i = 0; i < items.length; i++) {
+            for (let j = i + 1; j < items.length; j++) {
+              if (overlap(normTime(items[i].start_time), normTime(items[i].end_time), normTime(items[j].start_time), normTime(items[j].end_time))) {
+                conflicts.push({
+                  type: "staff_schedule",
+                  staff_id: items[i].staff_id,
+                  staff_name: items[i].staff?.name,
+                  day: DAY_NAMES[items[i].day_of_week],
+                  day_of_week: items[i].day_of_week,
+                  slots: [
+                    { schedule_id: items[i].id, start_time: items[i].start_time, end_time: items[i].end_time, class_category: items[i].class_category },
+                    { schedule_id: items[j].id, start_time: items[j].start_time, end_time: items[j].end_time, class_category: items[j].class_category },
+                  ],
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+
+    if (scope === "room_lessons" || scope === "both") {
+      if (args.from_date && args.to_date) {
+        const { data: rows } = await db.from("room_lessons")
+          .select("id, staff_id, lesson_date, start_time, end_time, rooms:room_id(name), staff:staff_id(name)")
+          .gte("lesson_date", args.from_date as string)
+          .lte("lesson_date", args.to_date as string)
+          .not("staff_id", "is", null);
+        // deno-lint-ignore no-explicit-any
+        const byStaffDate = new Map<string, any[]>();
+        // deno-lint-ignore no-explicit-any
+        (rows ?? []).forEach((r: any) => {
+          const k = `${r.staff_id}-${r.lesson_date}`;
+          if (!byStaffDate.has(k)) byStaffDate.set(k, []);
+          byStaffDate.get(k)!.push(r);
+        });
+        for (const items of byStaffDate.values()) {
+          for (let i = 0; i < items.length; i++) {
+            for (let j = i + 1; j < items.length; j++) {
+              if (overlap(normTime(items[i].start_time), normTime(items[i].end_time), normTime(items[j].start_time), normTime(items[j].end_time))) {
+                conflicts.push({
+                  type: "room_lesson",
+                  staff_id: items[i].staff_id,
+                  staff_name: items[i].staff?.name,
+                  date: items[i].lesson_date,
+                  lessons: [
+                    { room_lesson_id: items[i].id, room: items[i].rooms?.name, start_time: items[i].start_time, end_time: items[i].end_time },
+                    { room_lesson_id: items[j].id, room: items[j].rooms?.name, start_time: items[j].start_time, end_time: items[j].end_time },
+                  ],
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+
+    return { conflict_count: conflicts.length, conflicts };
+  }
+
+  if (name === "propose_changes") {
+    // Just echo back. The server will collect this and surface to the client.
+    return { ok: true, message: "Proposal staged. Awaiting admin confirmation via the UI." };
   }
 
   if (name === "generate_pdf_report") {
@@ -280,27 +623,108 @@ async function executeTool(name: string, args: Record<string, unknown>, db: Retu
   return { error: `Unknown tool: ${name}` };
 }
 
-const SYSTEM_PROMPT = `You are the Step Gym AI Assistant, helping admin users analyze data and produce downloadable PDF reports.
+const SYSTEM_PROMPT = `You are the Step Gym AI Assistant, helping admin users analyze data, generate PDF reports, and manage scheduling for teachers.
 
 CONTEXT:
-- Step Gym is a children's gym/learning center management app.
-- Tables: students, staff, rooms, attendance_records, invoices, progress_evaluations.
+- Step Gym is a children's gym management app.
+- Tables: students, staff, rooms, attendance_records, invoices, progress_evaluations, staff_schedules, room_lessons.
+- Two scheduling models:
+  1. staff_schedules — recurring weekly slots per month (day_of_week 1=Mon..6=Sat, with start_time/end_time/class_category in BABY|TODDLER|KIDS|PRETEEN, plus schedule_month + schedule_year).
+  2. room_lessons — one-off lessons on a specific lesson_date with a single staff_id (the teacher).
+- Today is ${new Date().toISOString().slice(0, 10)}.
 - The current user is an admin/super_admin.
 
-BEHAVIOR:
+LANGUAGE:
 - Always reply in the SAME language the user writes in (default Bahasa Indonesia).
-- When asked about data, ALWAYS call the appropriate query_* tool — never invent numbers.
-- Render tabular results as concise markdown tables when small (<= 15 rows). For larger results, summarize and offer to generate a PDF.
-- When the user asks for a downloadable report, PDF, export, or printable: call generate_pdf_report with clean columns and rows. After it succeeds, briefly tell the user the PDF is ready to download.
-- Be concise and helpful. Don't expose raw IDs unless asked.
-- If a query returns 0 rows, say so clearly.`;
+
+DATA RULES:
+- ALWAYS call tools to get real data — never invent numbers, names, or IDs.
+- To find a staff_id by name, call query_staff with the name filter first.
+- Render small tabular results as markdown tables; for large results, summarize and offer a PDF.
+
+SCHEDULING RULES (IMPORTANT):
+- To create or change a schedule, ALWAYS use propose_changes — NEVER claim a change is saved before the admin clicks Apply in the UI.
+- Before proposing, verify availability with query_available_staff and read the existing slot with query_staff_schedule or query_room_lessons.
+- If the user's request is ambiguous (missing time, class category, month, or which teacher), ask UP TO 3 clarifying questions in one message instead of guessing.
+- If no staff is available for the requested slot, explain why (cite which staff are busy and where), and offer concrete alternatives (other staff, other times).
+- Conflict scope (a "conflict" = same staff in 2+ slots that overlap in time):
+  * staff_schedules: same staff_id + same day_of_week + overlapping time within the same month/year.
+  * room_lessons: same staff_id + same lesson_date + overlapping time.
+- When detect_schedule_conflicts returns conflicts, REPORT them first, then ask the admin whether to auto-fix. If they agree, find a replacement teacher with query_available_staff and propose a swap (unassign + assign, or assign_room_lesson with new staff_id) via propose_changes.
+- propose_changes.changes items must be fully specified — include staff_id, day_of_week, start_time, end_time, class_category, month, year (for staff_schedule changes) or room_lesson_id, staff_id (for room_lesson changes). Also include staff_name and a label for display.
+- After calling propose_changes, write a brief natural-language summary of what will change. The UI will render Apply/Discard buttons automatically.`;
+
+// ---------- Apply proposal ----------
+interface ChangeItem {
+  type: "assign_staff_schedule" | "unassign_staff_schedule" | "assign_room_lesson" | "unassign_room_lesson";
+  staff_id?: string;
+  day_of_week?: number;
+  start_time?: string;
+  end_time?: string;
+  class_category?: string;
+  month?: number;
+  year?: number;
+  room_lesson_id?: string;
+  staff_name?: string;
+  label?: string;
+}
+
+// deno-lint-ignore no-explicit-any
+async function applyProposal(proposal: { changes: ChangeItem[] }, db: any) {
+  const results: Array<{ ok: boolean; change: ChangeItem; error?: string }> = [];
+  for (const c of proposal.changes) {
+    try {
+      if (c.type === "assign_staff_schedule") {
+        if (!c.staff_id || !c.day_of_week || !c.start_time || !c.end_time || !c.class_category || !c.month || !c.year) {
+          throw new Error("Missing required fields for assign_staff_schedule");
+        }
+        const { error } = await db.from("staff_schedules").insert({
+          staff_id: c.staff_id,
+          day_of_week: c.day_of_week,
+          start_time: normTime(c.start_time),
+          end_time: normTime(c.end_time),
+          class_category: c.class_category,
+          schedule_month: c.month,
+          schedule_year: c.year,
+        });
+        if (error) throw error;
+      } else if (c.type === "unassign_staff_schedule") {
+        if (!c.staff_id || !c.day_of_week || !c.start_time || !c.end_time || !c.class_category || !c.month || !c.year) {
+          throw new Error("Missing required fields for unassign_staff_schedule");
+        }
+        const { error } = await db.from("staff_schedules").delete()
+          .eq("staff_id", c.staff_id)
+          .eq("day_of_week", c.day_of_week)
+          .eq("start_time", normTime(c.start_time))
+          .eq("end_time", normTime(c.end_time))
+          .eq("class_category", c.class_category)
+          .eq("schedule_month", c.month)
+          .eq("schedule_year", c.year);
+        if (error) throw error;
+      } else if (c.type === "assign_room_lesson") {
+        if (!c.room_lesson_id || !c.staff_id) throw new Error("Missing room_lesson_id or staff_id");
+        const { error } = await db.from("room_lessons").update({ staff_id: c.staff_id }).eq("id", c.room_lesson_id);
+        if (error) throw error;
+      } else if (c.type === "unassign_room_lesson") {
+        if (!c.room_lesson_id) throw new Error("Missing room_lesson_id");
+        const { error } = await db.from("room_lessons").update({ staff_id: null }).eq("id", c.room_lesson_id);
+        if (error) throw error;
+      } else {
+        throw new Error(`Unknown change type: ${c.type}`);
+      }
+      results.push({ ok: true, change: c });
+    } catch (e) {
+      results.push({ ok: false, change: c, error: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  return results;
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   if (!OPENAI_API_KEY) return json({ error: "OPENAI_API_KEY not configured" }, 500);
 
-  // ---- Auth + admin check ----
   const authHeader = req.headers.get("Authorization") ?? "";
   if (!authHeader.startsWith("Bearer ")) return json({ error: "Missing Authorization" }, 401);
 
@@ -320,13 +744,27 @@ serve(async (req) => {
     return json({ error: "Forbidden: admin access required" }, 403);
   }
 
-  // ---- Chat loop ----
-  let body: { messages?: Array<{ role: string; content: string }> };
-  try {
-    body = await req.json();
-  } catch {
-    return json({ error: "Invalid JSON" }, 400);
+  // deno-lint-ignore no-explicit-any
+  let body: any;
+  try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
+
+  // ---- Apply branch ----
+  if (body?.action === "apply") {
+    const proposal = body.proposal;
+    if (!proposal || !Array.isArray(proposal.changes)) {
+      return json({ error: "Invalid proposal" }, 400);
+    }
+    const results = await applyProposal(proposal, admin);
+    const okCount = results.filter((r) => r.ok).length;
+    return json({
+      ok: okCount === results.length,
+      applied: okCount,
+      total: results.length,
+      results,
+    });
   }
+
+  // ---- Chat branch ----
   const incoming = Array.isArray(body.messages) ? body.messages : [];
   if (incoming.length === 0) return json({ error: "messages required" }, 400);
 
@@ -335,8 +773,10 @@ serve(async (req) => {
   const toolEvents: Array<{ name: string; args: unknown; ok: boolean }> = [];
   // deno-lint-ignore no-explicit-any
   const pdfs: any[] = [];
+  // deno-lint-ignore no-explicit-any
+  const proposals: any[] = [];
 
-  for (let step = 0; step < 8; step++) {
+  for (let step = 0; step < 10; step++) {
     const resp = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
@@ -356,33 +796,34 @@ serve(async (req) => {
     }
 
     const data = await resp.json();
-    const choice = data.choices?.[0];
-    const msg = choice?.message;
+    const msg = data.choices?.[0]?.message;
     if (!msg) return json({ error: "No response from model" }, 500);
 
     messages.push(msg);
 
     const toolCalls = msg.tool_calls as Array<{ id: string; function: { name: string; arguments: string } }> | undefined;
     if (!toolCalls || toolCalls.length === 0) {
-      return json({ reply: msg.content ?? "", toolCalls: toolEvents, pdfs });
+      return json({ reply: msg.content ?? "", toolCalls: toolEvents, pdfs, proposals });
     }
 
     for (const call of toolCalls) {
       let parsedArgs: Record<string, unknown> = {};
-      try {
-        parsedArgs = JSON.parse(call.function.arguments || "{}");
-      } catch {
-        // ignore
-      }
+      try { parsedArgs = JSON.parse(call.function.arguments || "{}"); } catch { /* noop */ }
       let result: unknown;
       let ok = true;
       try {
         result = await executeTool(call.function.name, parsedArgs, admin);
-        // Capture PDFs but don't push them back into the model context (too big)
         if (call.function.name === "generate_pdf_report" && result && typeof result === "object" && "pdf" in result) {
           // deno-lint-ignore no-explicit-any
           pdfs.push((result as any).pdf);
-          result = { ok: true, message: "PDF generated and attached to the response." };
+          result = { ok: true, message: "PDF generated and attached." };
+        }
+        if (call.function.name === "propose_changes") {
+          proposals.push({
+            id: crypto.randomUUID(),
+            summary: parsedArgs.summary,
+            changes: parsedArgs.changes,
+          });
         }
       } catch (e) {
         ok = false;
