@@ -110,12 +110,12 @@ export function FloatingAIAssistant() {
         onClick={() => setOpen((v) => !v)}
         size="icon"
         className={cn(
-          "fixed bottom-5 right-5 z-50 h-12 w-12 rounded-full shadow-lg transition-transform",
+          "fixed bottom-5 right-5 z-50 h-16 w-16 rounded-full shadow-lg transition-transform",
           "hover:scale-105"
         )}
         aria-label={open ? "Close AI Assistant" : "Open AI Assistant"}
       >
-        {open ? <X className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}
+        {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-7 w-7" />}
       </Button>
 
       {open && (
