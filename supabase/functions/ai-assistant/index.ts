@@ -192,6 +192,17 @@ const tools = [
     },
   },
 
+  // ---- scheduling: form tool ----
+  {
+    type: "function",
+    function: {
+      name: "request_schedule_form",
+      description:
+        "Use this WHENEVER the admin wants to create, plan, or batch-assign teacher schedules and the request is not already fully specified (missing month/class/days/teacher). Returns a structured questionnaire to the UI; the admin will fill it in and submit. After calling this tool, write a short message like 'Silakan isi form berikut.' and STOP — do NOT call propose_changes in the same turn.",
+      parameters: { type: "object", properties: {} },
+    },
+  },
+
   // ---- scheduling: proposal tools ----
   {
     type: "function",
