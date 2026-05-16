@@ -65,6 +65,7 @@ interface PeriodSkillData {
   periodEndDate: string;
   periodCreatedAt: string;
   evaluationName: string | null;
+  evaluatorName?: string | null;
   bodyManagement: ProgressSkillData | null;
   locomotorSkills: ProgressSkillData | null;
   objectControl: ProgressSkillData | null;
