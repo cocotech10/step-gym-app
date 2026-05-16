@@ -89,7 +89,7 @@ export function AppSidebar() {
                   >
                     <NavLink to="/ai-assistant" className="!justify-center group-data-[collapsible=icon]:!px-0">
                       <Sparkles className="h-4 w-4 shrink-0" />
-                      <span>Step AI</span>
+                      <span className="group-data-[collapsible=icon]:hidden">Step AI</span>
                     </NavLink>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
