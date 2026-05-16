@@ -877,7 +877,7 @@ serve(async (req) => {
   // deno-lint-ignore no-explicit-any
   const forms: any[] = [];
 
-  for (let step = 0; step < 10; step++) {
+  for (let step = 0; step < 25; step++) {
     const resp = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
