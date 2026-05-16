@@ -126,16 +126,27 @@ export function FloatingAIAssistant() {
               <Sparkles className="h-4 w-4 text-primary" />
               <h2 className="text-sm font-semibold">AI Assistant</h2>
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs"
-              onClick={reset}
-              disabled={sending || messages.length === 0}
-            >
-              <RefreshCw className="h-3 w-3 mr-1" />
-              New
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-xs"
+                onClick={reset}
+                disabled={sending || messages.length === 0}
+              >
+                <RefreshCw className="h-3 w-3 mr-1" />
+                New
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={() => setOpen(false)}
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
 
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
