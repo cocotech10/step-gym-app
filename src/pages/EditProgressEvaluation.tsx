@@ -387,7 +387,8 @@ export default function EditProgressEvaluation() {
           name: name.trim(),
           description: description.trim() || null,
           evaluation_date: evaluationDate,
-        })
+          staff_id: staffId || null,
+        } as any)
         .eq("id", id);
 
       if (updateError) throw updateError;
