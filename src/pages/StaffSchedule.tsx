@@ -866,7 +866,7 @@ export default function StaffSchedule() {
         open={addSlotOpen}
         onOpenChange={setAddSlotOpen}
         onAdded={fetchData}
-        nextSortOrder={timeSlots.length}
+        existingSlots={timeSlots}
         scheduleMonth={selectedMonth}
         scheduleYear={selectedYear}
       />
