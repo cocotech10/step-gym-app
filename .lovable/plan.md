@@ -1,86 +1,41 @@
+# Perbaikan AI Assistant: Schedule Wizard + UI
 
-# AI Assistant — Scheduling Helper
+## Masalah saat ini
+Saat user minta "buatkan jadwal", AI mencoba menebak intent dari teks bebas → sering error / proposal tidak konsisten. Solusi: ganti dengan **questionnaire terstruktur** yang dikirim AI sebagai 1 pesan, lalu user jawab di UI dan klik Konfirmasi → baru AI generate proposal.
 
-Memperluas floating AI Assistant supaya bisa membantu admin **menjadwalkan teacher** di dua tempat: **Staff Schedule** (mingguan per bulan) dan **Room Lessons** (lesson per tanggal). Termasuk **deteksi konflik** (teacher dobel-booking di waktu yang sama) dan **auto-fix opsional**. Semua perubahan butuh **konfirmasi admin** sebelum disimpan. Aturan rasio/breaks dihilangkan dulu untuk versi ini.
+## Perubahan
 
-## Yang dibangun
+### 1. Edge function `ai-assistant`
+- Tambah tool baru `request_schedule_form` yang LLM panggil ketika user minta menjadwalkan teacher. Tool mengembalikan paket `schedule_form` ke frontend berisi 4–5 pertanyaan singkat:
+  1. **Bulan & tahun** (select: bulan ini / bulan depan / custom input)
+  2. **Class category** (choice: BABY / TODDLER / KIDS / PRETEEN / Semua)
+  3. **Hari** (multi-choice: Mon–Sat, default semua)
+  4. **Teacher** (choice dari `query_staff` aktif role teacher / "auto-assign" / input nama)
+  5. **Catatan tambahan** (text bebas, opsional)
+- System prompt diperbarui: bila user menyebut jadwal/schedule/assign teacher → panggil `request_schedule_form` dulu, **jangan** langsung `propose_changes`.
+- Tambah handler `action: "submit_form"` di edge function: menerima jawaban form + history → LLM dijalankan ulang dengan jawaban sebagai context terstruktur → keluarkan `propose_changes` seperti biasa (alur Apply/Discard tetap sama).
 
-### 1. Tools baru di edge function `ai-assistant`
+### 2. UI `FloatingAIAssistant.tsx`
+- **Background AI reply**: ganti dari transparan ke `bg-muted/50` (abu-abu terang sesuai tema) dengan padding & rounded corner; user bubble tetap `bg-primary`.
+- **Komponen baru `ScheduleFormCard`** ditampilkan di assistant message jika response berisi `schedule_form`:
+  - Layout **carousel horizontal**: 1 pertanyaan per slide, swipe / tombol panah ‹ › untuk navigasi, indikator titik di bawah.
+  - Tiap pertanyaan render sesuai tipe: `single_choice` (radio chips), `multi_choice` (toggle chips), `text` (input), `month_year` (select bulan + input tahun).
+  - Setiap opsi punya "Lainnya…" yang membuka text input bila dipilih.
+  - Tombol **Konfirmasi & Kirim** muncul di slide terakhir (atau selalu di footer, disabled sampai semua required terjawab).
+- Saat Konfirmasi → invoke `ai-assistant` dengan `{ action: "submit_form", answers, messages }` → tampilkan loader → response normal (proposal card seperti sekarang).
+- Form card disabled & ditandai "✓ Terkirim" setelah submit.
 
-**Read tools (tambahan):**
-- `query_staff_schedule({ month, year, day_of_week?, class_category? })` — lihat siapa di-assign di bulan tertentu.
-- `query_room_lessons({ from_date, to_date, room_id?, staff_id? })` — list lesson + teacher per tanggal.
-- `query_available_staff({ day_of_week?, date?, start_time, end_time, class_category? })` — staff aktif yang tidak bentrok di waktu itu (cek `staff_schedules` + `room_lessons`).
-- `detect_schedule_conflicts({ scope: 'staff_schedule'|'room_lessons'|'both', month?, year?, from_date?, to_date? })` — return daftar konflik (staff yang muncul di ≥2 cell di waktu sama).
+### 3. File yang diubah
+- `supabase/functions/ai-assistant/index.ts` — tambah tool `request_schedule_form`, handler `submit_form`, update system prompt.
+- `src/components/ai-assistant/FloatingAIAssistant.tsx` — background AI bubble + integrasi form.
+- `src/components/ai-assistant/ScheduleFormCard.tsx` — komponen carousel baru.
 
-**Write tools (semua return `proposal` dulu, tidak langsung tulis):**
-- `propose_assign_staff_schedule({ staff_id, day_of_week, start_time, end_time, class_category, month, year })`
-- `propose_unassign_staff_schedule({ schedule_id })`
-- `propose_assign_room_lesson({ room_lesson_id, staff_id })` — set/replace teacher di room_lessons.
-- `propose_swap_staff({ from_schedule_id, to_staff_id })` — ganti teacher di slot.
-- `propose_bulk({ changes: [...] })` — kumpulan perubahan (untuk auto-fix konflik atau auto-schedule).
+### Tidak diubah
+- Alur Apply / Discard proposal (tetap sama).
+- Tools query lain, PDF generation, scheduling rules.
+- Skema database.
 
-**Apply tool (single-step setelah konfirmasi):**
-- `apply_proposal({ proposal_id })` — eksekusi proposal yang sudah disetujui admin.
-
-Setiap proposal disimpan **di memory request** (state-less antar request) — atau lebih sederhana: proposal dikirim balik ke client sebagai struktur JSON, lalu saat user klik "Apply", client kirim ulang proposal ke endpoint `apply_proposal` di edge function yang sama untuk dieksekusi. Tidak perlu tabel baru.
-
-### 2. UI di `FloatingAIAssistant.tsx`
-
-- Saat assistant balas dengan `proposals` di payload, render **ProposalCard** di bawah message: ringkasan perubahan (tabel: action, staff, slot, before → after) + tombol **Apply** dan **Discard**.
-- Klik **Apply** → panggil `ai-assistant` dengan `{ action: 'apply', proposal }`, tampilkan toast sukses + refresh halaman terkait (kalau admin sedang di `/staff-schedule`, trigger refetch via custom event).
-- Bila ada konflik terdeteksi, assistant menampilkan list konflik dan menawarkan tombol "Cari auto-fix" yang men-trigger prompt internal untuk membuat proposal swap.
-
-### 3. System prompt update
-
-Tambah konteks:
-- Jelaskan dua model jadwal: `staff_schedules` (recurring weekly per month/year) vs `room_lessons` (one-off per tanggal).
-- Aturan ketat: **selalu** pakai `propose_*` tool — **jangan pernah** klaim sudah menyimpan kecuali setelah `apply_proposal` sukses.
-- Bila ambigu (mis. "jadwalkan Sarah Senin pagi" tanpa class/jam), **balik bertanya** maksimal 3 pertanyaan.
-- Bila tidak ada staff available untuk slot, jelaskan kenapa (mis. "John sudah di-assign di KIDS jam 09:00, Maya tidak aktif") dan tawarkan alternatif.
-- Bila menemukan konflik, laporkan dulu, lalu tanyakan apakah mau auto-fix.
-
-### 4. Hal yang TIDAK dibangun
-
-- Enforcement rasio staff/student & 2-hour break rule (sengaja di-skip per request).
-- Auto-apply tanpa konfirmasi.
-- Riwayat percakapan persisten.
-- Notifikasi ke teacher tentang perubahan jadwal.
-
-## Detail teknis
-
-**File diubah:**
-- `supabase/functions/ai-assistant/index.ts` — tambah 4 read + 5 write + 1 apply tool, update system prompt, handle `action: 'apply'` di request body.
-- `src/components/ai-assistant/FloatingAIAssistant.tsx` — render `ProposalCard`, tombol Apply/Discard, custom event `schedule:refresh` setelah apply sukses.
-- `src/pages/StaffSchedule.tsx` — listen `schedule:refresh` event → refetch.
-- (opsional) halaman room lessons listener serupa.
-
-**Bentuk proposal (JSON):**
-```ts
-type Proposal = {
-  id: string;           // uuid client-side
-  summary: string;      // human readable
-  changes: Array<
-    | { type: 'assign_staff_schedule'; staff_id; staff_name; day_of_week; start_time; end_time; class_category; month; year }
-    | { type: 'unassign_staff_schedule'; schedule_id; staff_name; slot_label }
-    | { type: 'assign_room_lesson'; room_lesson_id; lesson_label; staff_id; staff_name; previous_staff_name? }
-  >;
-};
-```
-
-**Flow apply:** client kirim `{ action: 'apply', proposal }` → edge function validasi (admin role + setiap change dicek ulang konflik) → eksekusi insert/update/delete ke `staff_schedules` / `room_lessons` dalam loop transactional-ish (best effort, return per-change result).
-
-**Deteksi konflik (definisi):** satu staff_id muncul di ≥2 baris dengan:
-- Untuk `staff_schedules`: `month`, `year`, `day_of_week`, overlap `[start_time, end_time)`.
-- Untuk `room_lessons`: `lesson_date`, overlap `[start_time, end_time)`.
-- Cross-table: staff schedule mingguan (mis. Senin 09:00) vs room_lesson di tanggal yang jatuh di Senin di bulan yang sama.
-
-## Contoh interaksi
-
-> Admin: "Tolong jadwalkan Maya jadi teacher KIDS Senin pagi bulan ini."
-> AI: "Slot KIDS Senin pagi yang tersedia: 08:00–09:00 atau 09:00–10:00. Pilih yang mana?"
-> Admin: "09:00–10:00"
-> AI: *(propose_assign_staff_schedule)* "Saya siapkan perubahan: assign Maya ke Senin 09:00–10:00 KIDS untuk November 2026. [Apply] [Discard]"
-
-> Admin: "Cek apakah ada konflik jadwal bulan ini."
-> AI: *(detect_schedule_conflicts)* "Ada 1 konflik: John di-assign ke KIDS dan TODDLER Senin 09:00–10:00. Mau saya cari pengganti otomatis untuk salah satunya?"
+## Catatan teknis
+- Carousel pakai state index lokal + `transform: translateX` (tanpa library tambahan).
+- Tipe `schedule_form` di-share lewat interface TS di frontend; edge function kirim shape JSON yang sama.
+- Validasi minimal di client (required), validasi penuh tetap di LLM saat generate proposal.

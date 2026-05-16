@@ -192,6 +192,17 @@ const tools = [
     },
   },
 
+  // ---- scheduling: form tool ----
+  {
+    type: "function",
+    function: {
+      name: "request_schedule_form",
+      description:
+        "Use this WHENEVER the admin wants to create, plan, or batch-assign teacher schedules and the request is not already fully specified (missing month/class/days/teacher). Returns a structured questionnaire to the UI; the admin will fill it in and submit. After calling this tool, write a short message like 'Silakan isi form berikut.' and STOP — do NOT call propose_changes in the same turn.",
+      parameters: { type: "object", properties: {} },
+    },
+  },
+
   // ---- scheduling: proposal tools ----
   {
     type: "function",
@@ -623,7 +634,94 @@ async function executeTool(name: string, args: Record<string, unknown>, db: any)
   return { error: `Unknown tool: ${name}` };
 }
 
+async function buildScheduleForm(db: any) {
+  const { data: staffRows } = await db
+    .from("staff")
+    .select("id, name, class_category")
+    .eq("status", "active")
+    .eq("role", "teacher")
+    .order("name");
+  const teachers = (staffRows ?? []).map((s: any) => ({ value: s.id, label: s.name }));
+  const now = new Date();
+  const thisMY = `${now.getMonth() + 1}/${now.getFullYear()}`;
+  const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const nextMY = `${next.getMonth() + 1}/${next.getFullYear()}`;
+  return {
+    id: crypto.randomUUID(),
+    title: "Buat Jadwal Teacher",
+    questions: [
+      {
+        id: "period",
+        label: "Bulan & tahun jadwal?",
+        type: "single_choice",
+        required: true,
+        options: [
+          { value: thisMY, label: `Bulan ini (${thisMY})` },
+          { value: nextMY, label: `Bulan depan (${nextMY})` },
+        ],
+        allowOther: true,
+        otherPlaceholder: "MM/YYYY (mis. 3/2026)",
+      },
+      {
+        id: "class_category",
+        label: "Class category?",
+        type: "single_choice",
+        required: true,
+        options: [
+          { value: "BABY", label: "BABY" },
+          { value: "TODDLER", label: "TODDLER" },
+          { value: "KIDS", label: "KIDS" },
+          { value: "PRETEEN", label: "PRETEEN" },
+          { value: "ALL", label: "Semua" },
+        ],
+      },
+      {
+        id: "days",
+        label: "Hari mana saja?",
+        type: "multi_choice",
+        required: true,
+        options: [
+          { value: "1", label: "Senin" },
+          { value: "2", label: "Selasa" },
+          { value: "3", label: "Rabu" },
+          { value: "4", label: "Kamis" },
+          { value: "5", label: "Jumat" },
+          { value: "6", label: "Sabtu" },
+        ],
+      },
+      {
+        id: "teacher",
+        label: "Teacher yang dijadwalkan?",
+        type: "single_choice",
+        required: true,
+        options: [
+          { value: "AUTO", label: "Auto-assign (AI pilih yang tersedia)" },
+          ...teachers,
+        ],
+        allowOther: true,
+        otherPlaceholder: "Nama teacher lain",
+      },
+      {
+        id: "notes",
+        label: "Catatan tambahan (opsional)",
+        type: "text",
+        required: false,
+        placeholder: "mis. jam 9–10 saja, hindari pagi, dll.",
+      },
+    ],
+  };
+}
+
 const SYSTEM_PROMPT = `You are the Step Gym AI Assistant, helping admin users analyze data, generate PDF reports, and manage scheduling for teachers.
+
+CONTEXT:
+- Step Gym is a children's gym management app.
+- Tables: students, staff, rooms, attendance_records, invoices, progress_evaluations, staff_schedules, room_lessons.
+- Two scheduling models:
+  1. staff_schedules — recurring weekly slots per month (day_of_week 1=Mon..6=Sat, with start_time/end_time/class_category in BABY|TODDLER|KIDS|PRETEEN, plus schedule_month + schedule_year).
+  2. room_lessons — one-off lessons on a specific lesson_date with a single staff_id (the teacher).
+- Today is ${new Date().toISOString().slice(0, 10)}.
+- The current user is an admin/super_admin.
 
 CONTEXT:
 - Step Gym is a children's gym management app.
@@ -643,9 +741,10 @@ DATA RULES:
 - Render small tabular results as markdown tables; for large results, summarize and offer a PDF.
 
 SCHEDULING RULES (IMPORTANT):
+- When the admin asks to CREATE / PLAN / BATCH-ASSIGN a schedule and the request is not already fully specified, your FIRST action MUST be to call request_schedule_form (a UI form will collect month, class, days, teacher, notes). Reply with a short message like "Silakan isi form di bawah." and stop in that turn.
+- Only call propose_changes once the admin has submitted the form (a user message tagged [SCHEDULE FORM SUBMITTED] will appear) OR when the original request is unambiguous (a single specific slot with named teacher, time, class).
 - To create or change a schedule, ALWAYS use propose_changes — NEVER claim a change is saved before the admin clicks Apply in the UI.
 - Before proposing, verify availability with query_available_staff and read the existing slot with query_staff_schedule or query_room_lessons.
-- If the user's request is ambiguous (missing time, class category, month, or which teacher), ask UP TO 3 clarifying questions in one message instead of guessing.
 - If no staff is available for the requested slot, explain why (cite which staff are busy and where), and offer concrete alternatives (other staff, other times).
 - Conflict scope (a "conflict" = same staff in 2+ slots that overlap in time):
   * staff_schedules: same staff_id + same day_of_week + overlapping time within the same month/year.
@@ -775,6 +874,8 @@ serve(async (req) => {
   const pdfs: any[] = [];
   // deno-lint-ignore no-explicit-any
   const proposals: any[] = [];
+  // deno-lint-ignore no-explicit-any
+  const forms: any[] = [];
 
   for (let step = 0; step < 10; step++) {
     const resp = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -803,7 +904,7 @@ serve(async (req) => {
 
     const toolCalls = msg.tool_calls as Array<{ id: string; function: { name: string; arguments: string } }> | undefined;
     if (!toolCalls || toolCalls.length === 0) {
-      return json({ reply: msg.content ?? "", toolCalls: toolEvents, pdfs, proposals });
+      return json({ reply: msg.content ?? "", toolCalls: toolEvents, pdfs, proposals, forms });
     }
 
     for (const call of toolCalls) {
@@ -812,7 +913,13 @@ serve(async (req) => {
       let result: unknown;
       let ok = true;
       try {
-        result = await executeTool(call.function.name, parsedArgs, admin);
+        if (call.function.name === "request_schedule_form") {
+          const form = await buildScheduleForm(admin);
+          forms.push(form);
+          result = { ok: true, message: "Form sent to UI. Wait for user to submit before proposing changes." };
+        } else {
+          result = await executeTool(call.function.name, parsedArgs, admin);
+        }
         if (call.function.name === "generate_pdf_report" && result && typeof result === "object" && "pdf" in result) {
           // deno-lint-ignore no-explicit-any
           pdfs.push((result as any).pdf);

@@ -9,6 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { ScheduleFormCard, ScheduleForm, FormAnswer } from "./ScheduleFormCard";
 
 interface PdfAttachment {
   filename: string;
@@ -38,11 +39,16 @@ interface Proposal {
   status?: "pending" | "applied" | "discarded";
 }
 
+interface FormState extends ScheduleForm {
+  status?: "pending" | "submitted";
+}
+
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   pdfs?: PdfAttachment[];
   proposals?: Proposal[];
+  forms?: FormState[];
 }
 
 const SUGGESTIONS = [
@@ -112,16 +118,21 @@ export function FloatingAIAssistant() {
     setMessages(nextMessages);
     setInput("");
     setSending(true);
+    await invokeWith(nextMessages);
+  };
 
+  const invokeWith = async (history: ChatMessage[]) => {
+    setSending(true);
     try {
       const { data, error } = await supabase.functions.invoke("ai-assistant", {
-        body: { messages: nextMessages.map((m) => ({ role: m.role, content: m.content })) },
+        body: { messages: history.map((m) => ({ role: m.role, content: m.content })) },
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
       const pdfs = (data?.pdfs ?? []) as PdfAttachment[];
       const proposals = (data?.proposals ?? []) as Proposal[];
+      const forms = (data?.forms ?? []) as ScheduleForm[];
       setMessages((prev) => [
         ...prev,
         {
@@ -129,6 +140,7 @@ export function FloatingAIAssistant() {
           content: data?.reply ?? "",
           pdfs: pdfs.length ? pdfs : undefined,
           proposals: proposals.length ? proposals.map((p) => ({ ...p, status: "pending" as const })) : undefined,
+          forms: forms.length ? forms.map((f) => ({ ...f, status: "pending" as const })) : undefined,
         },
       ]);
       pdfs.forEach(downloadPdf);
@@ -139,6 +151,26 @@ export function FloatingAIAssistant() {
     } finally {
       setSending(false);
     }
+  };
+
+  const submitForm = async (msgIdx: number, formId: string, answers: FormAnswer[]) => {
+    // Mark form as submitted
+    setMessages((prev) =>
+      prev.map((m, i) =>
+        i === msgIdx
+          ? { ...m, forms: m.forms?.map((f) => (f.id === formId ? { ...f, status: "submitted" as const } : f)) }
+          : m
+      )
+    );
+    const summary =
+      "[SCHEDULE FORM SUBMITTED]\n" +
+      answers.map((a) => `- ${a.label} → ${a.displayValue}`).join("\n") +
+      "\n\nSilakan lanjutkan: cek availability via tools, lalu propose_changes.";
+    const userMsg: ChatMessage = { role: "user", content: summary };
+    const nextMessages = [...messages, userMsg];
+    // Need fresh state including the marked-as-submitted form
+    setMessages((prev) => [...prev, userMsg]);
+    await invokeWith([...nextMessages]);
   };
 
   const applyProposal = async (msgIdx: number, proposal: Proposal) => {
@@ -267,12 +299,14 @@ export function FloatingAIAssistant() {
                     {m.content}
                   </div>
                 ) : (
-                  <div className="max-w-full">
-                    <div className="prose prose-sm dark:prose-invert max-w-none text-sm prose-table:my-2 prose-table:text-xs prose-th:px-2 prose-td:px-2 prose-th:py-1 prose-td:py-1 prose-headings:mt-2 prose-headings:text-sm prose-p:my-1.5 prose-pre:text-xs">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                        {m.content || "_(no content)_"}
-                      </ReactMarkdown>
-                    </div>
+                  <div className="max-w-full bg-muted/60 rounded-2xl px-3 py-2">
+                    {m.content && (
+                      <div className="prose prose-sm dark:prose-invert max-w-none text-sm prose-table:my-2 prose-table:text-xs prose-th:px-2 prose-td:px-2 prose-th:py-1 prose-td:py-1 prose-headings:mt-2 prose-headings:text-sm prose-p:my-1.5 prose-pre:text-xs">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {m.content}
+                        </ReactMarkdown>
+                      </div>
+                    )}
                     {m.pdfs?.map((pdf) => (
                       <Button
                         key={pdf.filename}
@@ -284,6 +318,14 @@ export function FloatingAIAssistant() {
                         <Download className="h-3 w-3 mr-1" />
                         {pdf.filename}
                       </Button>
+                    ))}
+                    {m.forms?.map((f) => (
+                      <ScheduleFormCard
+                        key={f.id}
+                        form={f}
+                        submitted={f.status === "submitted"}
+                        onSubmit={(answers) => submitForm(i, f.id, answers)}
+                      />
                     ))}
                     {m.proposals?.map((p) => (
                       <Card key={p.id} className="mt-2 p-2.5 border-primary/30 bg-primary/5">
