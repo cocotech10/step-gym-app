@@ -6,16 +6,28 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
+interface TimeSlot {
+  id: string;
+  start_time: string;
+  end_time: string;
+  sort_order: number;
+}
+
 interface AddTimeSlotDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAdded: () => void;
-  nextSortOrder: number;
+  existingSlots: TimeSlot[];
   scheduleMonth: number;
   scheduleYear: number;
 }
 
-export function AddTimeSlotDialog({ open, onOpenChange, onAdded, nextSortOrder, scheduleMonth, scheduleYear }: AddTimeSlotDialogProps) {
+const toMin = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+};
+
+export function AddTimeSlotDialog({ open, onOpenChange, onAdded, existingSlots, scheduleMonth, scheduleYear }: AddTimeSlotDialogProps) {
   const [startTime, setStartTime] = useState("10:00");
   const [endTime, setEndTime] = useState("11:00");
   const [saving, setSaving] = useState(false);
@@ -23,17 +35,60 @@ export function AddTimeSlotDialog({ open, onOpenChange, onAdded, nextSortOrder, 
 
   const handleSave = async () => {
     if (!startTime || !endTime) return;
+
+    if (toMin(endTime) <= toMin(startTime)) {
+      toast({
+        title: "Invalid time range",
+        description: "End time must be greater than start time.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (existingSlots.some((s) => s.start_time === startTime && s.end_time === endTime)) {
+      toast({ title: "Duplicate time slot", description: "This time slot already exists.", variant: "destructive" });
+      return;
+    }
+
     setSaving(true);
     try {
-      const { error } = await supabase.from("staff_schedules").insert({
+      // Build new ordered list by start_time (then end_time) and assign sort_order accordingly
+      const combined = [
+        ...existingSlots.map((s) => ({ id: s.id, start_time: s.start_time, end_time: s.end_time, isNew: false })),
+        { id: "__new__", start_time: startTime, end_time: endTime, isNew: true },
+      ].sort((a, b) => {
+        const d = toMin(a.start_time) - toMin(b.start_time);
+        return d !== 0 ? d : toMin(a.end_time) - toMin(b.end_time);
+      });
+
+      const newSortOrder = combined.findIndex((s) => s.isNew);
+
+      const { error: insertErr } = await supabase.from("staff_schedules").insert({
         start_time: startTime,
         end_time: endTime,
-        sort_order: nextSortOrder,
+        sort_order: newSortOrder,
         is_time_slot_marker: true,
         schedule_month: scheduleMonth,
         schedule_year: scheduleYear,
       } as any);
-      if (error) throw error;
+      if (insertErr) throw insertErr;
+
+      // Re-number existing slots so order matches chronological start_time
+      const updates = combined
+        .filter((s) => !s.isNew)
+        .map((s, idx) => {
+          const order = combined.findIndex((c) => c.id === s.id);
+          return { id: s.id, sort_order: order };
+        })
+        .filter((u) => {
+          const original = existingSlots.find((es) => es.id === u.id);
+          return original && original.sort_order !== u.sort_order;
+        });
+
+      for (const u of updates) {
+        await supabase.from("staff_schedules").update({ sort_order: u.sort_order }).eq("id", u.id);
+      }
+
       toast({ title: "Time slot added" });
       onAdded();
       onOpenChange(false);
