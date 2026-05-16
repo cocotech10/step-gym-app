@@ -64,7 +64,6 @@ const App = () => (
             <Route path="/objectives" element={<ProtectedRoute><Objectives /></ProtectedRoute>} />
             <Route path="/objectives/create" element={<ProtectedRoute><CreateObjective /></ProtectedRoute>} />
             <Route path="/objectives/:id/edit" element={<ProtectedRoute><EditObjective /></ProtectedRoute>} />
-            <Route path="/ai-assistant" element={<ProtectedRoute><AIAssistant /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AuthProvider>
