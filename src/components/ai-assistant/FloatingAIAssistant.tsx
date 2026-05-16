@@ -299,12 +299,14 @@ export function FloatingAIAssistant() {
                     {m.content}
                   </div>
                 ) : (
-                  <div className="max-w-full">
-                    <div className="prose prose-sm dark:prose-invert max-w-none text-sm prose-table:my-2 prose-table:text-xs prose-th:px-2 prose-td:px-2 prose-th:py-1 prose-td:py-1 prose-headings:mt-2 prose-headings:text-sm prose-p:my-1.5 prose-pre:text-xs">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                        {m.content || "_(no content)_"}
-                      </ReactMarkdown>
-                    </div>
+                  <div className="max-w-full bg-muted/60 rounded-2xl px-3 py-2">
+                    {m.content && (
+                      <div className="prose prose-sm dark:prose-invert max-w-none text-sm prose-table:my-2 prose-table:text-xs prose-th:px-2 prose-td:px-2 prose-th:py-1 prose-td:py-1 prose-headings:mt-2 prose-headings:text-sm prose-p:my-1.5 prose-pre:text-xs">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {m.content}
+                        </ReactMarkdown>
+                      </div>
+                    )}
                     {m.pdfs?.map((pdf) => (
                       <Button
                         key={pdf.filename}
@@ -316,6 +318,14 @@ export function FloatingAIAssistant() {
                         <Download className="h-3 w-3 mr-1" />
                         {pdf.filename}
                       </Button>
+                    ))}
+                    {m.forms?.map((f) => (
+                      <ScheduleFormCard
+                        key={f.id}
+                        form={f}
+                        submitted={f.status === "submitted"}
+                        onSubmit={(answers) => submitForm(i, f.id, answers)}
+                      />
                     ))}
                     {m.proposals?.map((p) => (
                       <Card key={p.id} className="mt-2 p-2.5 border-primary/30 bg-primary/5">
