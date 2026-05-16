@@ -679,14 +679,30 @@ export default function CreateProgressEvaluation() {
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="evaluationDate" className="text-sm">Evaluation Date *</Label>
-              <Input
-                id="evaluationDate"
-                type="date"
-                value={evaluationDate}
-                onChange={(e) => setEvaluationDate(e.target.value)}
-              />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="evaluationDate" className="text-sm">Evaluation Date *</Label>
+                <Input
+                  id="evaluationDate"
+                  type="date"
+                  value={evaluationDate}
+                  onChange={(e) => setEvaluationDate(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="staffId" className="text-sm">Staff (Optional)</Label>
+                <Select value={staffId || "none"} onValueChange={(v) => setStaffId(v === "none" ? "" : v)}>
+                  <SelectTrigger id="staffId">
+                    <SelectValue placeholder="Select staff" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">— None —</SelectItem>
+                    {staffList.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="description" className="text-sm">Description (Optional)</Label>
