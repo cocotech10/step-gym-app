@@ -115,7 +115,7 @@ export function FloatingAIAssistant() {
         )}
         aria-label={open ? "Close AI Assistant" : "Open AI Assistant"}
       >
-        {open ? <X className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}
+        {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-7 w-7" />}
       </Button>
 
       {open && (
