@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Send, Sparkles, Download, Loader2, RefreshCw, X, MessageCircle } from "lucide-react";
+import { Send, Sparkles, Download, Loader2, RefreshCw, X } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Button } from "@/components/ui/button";
