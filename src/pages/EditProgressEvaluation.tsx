@@ -180,6 +180,15 @@ export default function EditProgressEvaluation() {
       setName(evalData.name);
       setDescription(evalData.description || "");
       setEvaluationDate(evalData.evaluation_date || format(new Date(evalData.created_at), "yyyy-MM-dd"));
+      setStaffId((evalData as any).staff_id || "");
+
+      // Fetch active staff for dropdown
+      const { data: staffData } = await supabase
+        .from("staff")
+        .select("id, name")
+        .eq("status", "active")
+        .order("name");
+      setStaffList(staffData || []);
 
       // Fetch linked lesson info if room_lesson_id exists
       if (evalData.room_lesson_id) {
