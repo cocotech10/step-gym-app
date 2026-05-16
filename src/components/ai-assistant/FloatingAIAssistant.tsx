@@ -112,25 +112,13 @@ export function FloatingAIAssistant() {
 
   return (
     <>
-      <Button
-        onClick={() => setOpen((v) => !v)}
-        size="icon"
-        className={cn(
-          "fixed bottom-5 right-5 z-50 h-16 w-16 rounded-full shadow-lg transition-transform [&_svg]:!size-8",
-          "hover:scale-105"
-        )}
-        aria-label={open ? "Close AI Assistant" : "Open AI Assistant"}
-      >
-        {open ? <X className="h-8 w-8" /> : <MessageCircle className="h-9 w-9" />}
-      </Button>
-
       {open && (
         <div
           className={cn(
             "fixed z-40 bg-background border shadow-2xl rounded-xl overflow-hidden flex flex-col",
-            "bottom-20 right-5",
+            "bottom-5 right-5",
             "w-[calc(100vw-2.5rem)] sm:w-[400px]",
-            "h-[calc(100vh-7rem)] sm:h-[600px] max-h-[80vh]"
+            "h-[calc(100vh-2.5rem)] sm:h-[600px] max-h-[90vh]"
           )}
         >
           <div className="flex items-center justify-between px-4 py-3 border-b bg-background">
