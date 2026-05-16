@@ -285,6 +285,47 @@ export function FloatingAIAssistant() {
                         {pdf.filename}
                       </Button>
                     ))}
+                    {m.proposals?.map((p) => (
+                      <Card key={p.id} className="mt-2 p-2.5 border-primary/30 bg-primary/5">
+                        <div className="flex items-start justify-between gap-2 mb-1.5">
+                          <p className="text-xs font-medium flex-1">{p.summary}</p>
+                          {p.status === "applied" && (
+                            <span className="text-[10px] text-emerald-600 font-medium">✓ Applied</span>
+                          )}
+                          {p.status === "discarded" && (
+                            <span className="text-[10px] text-muted-foreground">Discarded</span>
+                          )}
+                        </div>
+                        <ul className="space-y-0.5 mb-2">
+                          {p.changes.map((c, idx) => (
+                            <li key={idx} className="text-[11px] text-muted-foreground">
+                              • {describeChange(c)}
+                            </li>
+                          ))}
+                        </ul>
+                        {(!p.status || p.status === "pending") && (
+                          <div className="flex gap-1.5">
+                            <Button
+                              size="sm"
+                              className="h-6 text-[11px] px-2"
+                              onClick={() => applyProposal(i, p)}
+                            >
+                              <Check className="h-3 w-3 mr-1" />
+                              Apply
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-6 text-[11px] px-2"
+                              onClick={() => discardProposal(i, p.id)}
+                            >
+                              <XCircle className="h-3 w-3 mr-1" />
+                              Discard
+                            </Button>
+                          </div>
+                        )}
+                      </Card>
+                    ))}
                   </div>
                 )}
               </div>
