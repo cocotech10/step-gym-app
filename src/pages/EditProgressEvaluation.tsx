@@ -99,6 +99,8 @@ export default function EditProgressEvaluation() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [evaluationDate, setEvaluationDate] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [staffId, setStaffId] = useState<string>("");
+  const [staffList, setStaffList] = useState<{ id: string; name: string }[]>([]);
   
   // Dynamic FMS data
   const { aspectsData: ASPECTS_DATA, loading: loadingFMS } = useFMSData();
