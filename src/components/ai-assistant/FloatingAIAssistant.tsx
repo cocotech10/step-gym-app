@@ -9,6 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { ScheduleFormCard, ScheduleForm, FormAnswer } from "./ScheduleFormCard";
 
 interface PdfAttachment {
   filename: string;
@@ -36,6 +37,10 @@ interface Proposal {
   summary: string;
   changes: ProposalChange[];
   status?: "pending" | "applied" | "discarded";
+}
+
+interface FormState extends ScheduleForm {
+  status?: "pending" | "submitted";
 }
 
 interface ChatMessage {
