@@ -1,7 +1,6 @@
 import { ReactNode } from "react";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
-import { FloatingAIAssistant } from "@/components/ai-assistant/FloatingAIAssistant";
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -20,7 +19,6 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             {children}
           </div>
         </main>
-        <FloatingAIAssistant />
       </div>
     </SidebarProvider>
   );
