@@ -187,6 +187,7 @@ export default function EditProgressEvaluation() {
         .from("staff")
         .select("id, name")
         .eq("status", "active")
+        .eq("role", "teacher")
         .order("name");
       setStaffList(staffData || []);
 
