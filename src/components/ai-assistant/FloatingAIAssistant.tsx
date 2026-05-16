@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Send, Sparkles, Download, Loader2, RefreshCw, X, MessageCircle, Check, XCircle } from "lucide-react";
+import { Send, Sparkles, Download, Loader2, RefreshCw, X, MessageCircle } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { ScheduleFormCard, ScheduleForm, FormAnswer } from "./ScheduleFormCard";
 
 interface PdfAttachment {
   filename: string;
@@ -17,62 +16,18 @@ interface PdfAttachment {
   title: string;
 }
 
-interface ProposalChange {
-  type: "assign_staff_schedule" | "unassign_staff_schedule" | "assign_room_lesson" | "unassign_room_lesson";
-  staff_id?: string;
-  staff_name?: string;
-  day_of_week?: number;
-  start_time?: string;
-  end_time?: string;
-  class_category?: string;
-  month?: number;
-  year?: number;
-  room_lesson_id?: string;
-  previous_staff_name?: string;
-  label?: string;
-}
-
-interface Proposal {
-  id: string;
-  summary: string;
-  changes: ProposalChange[];
-  status?: "pending" | "applied" | "discarded";
-}
-
-interface FormState extends ScheduleForm {
-  status?: "pending" | "submitted";
-}
-
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   pdfs?: PdfAttachment[];
-  proposals?: Proposal[];
-  forms?: FormState[];
 }
 
 const SUGGESTIONS = [
   "Berapa total siswa aktif per room?",
-  "Cek konflik jadwal staff bulan ini",
-  "Bantu jadwalkan teacher untuk bulan ini",
+  "Ringkasan kehadiran minggu ini",
+  "Daftar invoice yang belum lunas",
   "Laporan PDF kehadiran minggu ini",
 ];
-
-const DAY_NAMES = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-function describeChange(c: ProposalChange): string {
-  const time = c.start_time && c.end_time ? `${c.start_time.slice(0, 5)}–${c.end_time.slice(0, 5)}` : "";
-  switch (c.type) {
-    case "assign_staff_schedule":
-      return `Assign ${c.staff_name ?? "staff"} → ${DAY_NAMES[c.day_of_week ?? 0]} ${time} ${c.class_category ?? ""} (${c.month}/${c.year})`;
-    case "unassign_staff_schedule":
-      return `Unassign ${c.staff_name ?? "staff"} from ${DAY_NAMES[c.day_of_week ?? 0]} ${time} ${c.class_category ?? ""} (${c.month}/${c.year})`;
-    case "assign_room_lesson":
-      return `Set teacher → ${c.staff_name ?? "staff"} for ${c.label ?? "lesson"}${c.previous_staff_name ? ` (was ${c.previous_staff_name})` : ""}`;
-    case "unassign_room_lesson":
-      return `Remove teacher from ${c.label ?? "lesson"}`;
-  }
-}
 
 function downloadPdf(pdf: PdfAttachment) {
   const bin = atob(pdf.base64);
@@ -118,29 +73,20 @@ export function FloatingAIAssistant() {
     setMessages(nextMessages);
     setInput("");
     setSending(true);
-    await invokeWith(nextMessages);
-  };
-
-  const invokeWith = async (history: ChatMessage[]) => {
-    setSending(true);
     try {
       const { data, error } = await supabase.functions.invoke("ai-assistant", {
-        body: { messages: history.map((m) => ({ role: m.role, content: m.content })) },
+        body: { messages: nextMessages.map((m) => ({ role: m.role, content: m.content })) },
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
       const pdfs = (data?.pdfs ?? []) as PdfAttachment[];
-      const proposals = (data?.proposals ?? []) as Proposal[];
-      const forms = (data?.forms ?? []) as ScheduleForm[];
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
           content: data?.reply ?? "",
           pdfs: pdfs.length ? pdfs : undefined,
-          proposals: proposals.length ? proposals.map((p) => ({ ...p, status: "pending" as const })) : undefined,
-          forms: forms.length ? forms.map((f) => ({ ...f, status: "pending" as const })) : undefined,
         },
       ]);
       pdfs.forEach(downloadPdf);
@@ -153,74 +99,6 @@ export function FloatingAIAssistant() {
     }
   };
 
-  const submitForm = async (msgIdx: number, formId: string, answers: FormAnswer[]) => {
-    // Mark form as submitted
-    setMessages((prev) =>
-      prev.map((m, i) =>
-        i === msgIdx
-          ? { ...m, forms: m.forms?.map((f) => (f.id === formId ? { ...f, status: "submitted" as const } : f)) }
-          : m
-      )
-    );
-    const summary =
-      "[SCHEDULE FORM SUBMITTED]\n" +
-      answers.map((a) => `- ${a.label} → ${a.displayValue}`).join("\n") +
-      "\n\nSilakan lanjutkan: cek availability via tools, lalu propose_changes.";
-    const userMsg: ChatMessage = { role: "user", content: summary };
-    const nextMessages = [...messages, userMsg];
-    // Need fresh state including the marked-as-submitted form
-    setMessages((prev) => [...prev, userMsg]);
-    await invokeWith([...nextMessages]);
-  };
-
-  const applyProposal = async (msgIdx: number, proposal: Proposal) => {
-    try {
-      const { data, error } = await supabase.functions.invoke("ai-assistant", {
-        body: { action: "apply", proposal },
-      });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-      const applied = data?.applied ?? 0;
-      const total = data?.total ?? 0;
-      if (applied === total) {
-        toast.success(`Applied ${applied} change${applied !== 1 ? "s" : ""}`);
-      } else {
-        toast.warning(`Applied ${applied}/${total} changes`);
-      }
-      setMessages((prev) =>
-        prev.map((m, i) =>
-          i === msgIdx
-            ? {
-                ...m,
-                proposals: m.proposals?.map((p) =>
-                  p.id === proposal.id ? { ...p, status: "applied" as const } : p
-                ),
-              }
-            : m
-        )
-      );
-      window.dispatchEvent(new CustomEvent("schedule:refresh"));
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : "Gagal menerapkan perubahan";
-      toast.error(msg);
-    }
-  };
-
-  const discardProposal = (msgIdx: number, proposalId: string) => {
-    setMessages((prev) =>
-      prev.map((m, i) =>
-        i === msgIdx
-          ? {
-              ...m,
-              proposals: m.proposals?.map((p) =>
-                p.id === proposalId ? { ...p, status: "discarded" as const } : p
-              ),
-            }
-          : m
-      )
-    );
-  };
-
   const reset = () => {
     if (sending) return;
     setMessages([]);
@@ -228,7 +106,6 @@ export function FloatingAIAssistant() {
 
   return (
     <>
-      {/* Floating Toggle Button */}
       <Button
         onClick={() => setOpen((v) => !v)}
         size="icon"
@@ -241,7 +118,6 @@ export function FloatingAIAssistant() {
         {open ? <X className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}
       </Button>
 
-      {/* Chat Panel */}
       {open && (
         <div
           className={cn(
@@ -251,7 +127,6 @@ export function FloatingAIAssistant() {
             "h-[calc(100vh-7rem)] sm:h-[600px] max-h-[80vh]"
           )}
         >
-          {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b bg-background">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-primary" />
@@ -269,7 +144,6 @@ export function FloatingAIAssistant() {
             </Button>
           </div>
 
-          {/* Messages */}
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
             {messages.length === 0 && (
               <div className="text-center pt-4">
@@ -319,55 +193,6 @@ export function FloatingAIAssistant() {
                         {pdf.filename}
                       </Button>
                     ))}
-                    {m.forms?.map((f) => (
-                      <ScheduleFormCard
-                        key={f.id}
-                        form={f}
-                        submitted={f.status === "submitted"}
-                        onSubmit={(answers) => submitForm(i, f.id, answers)}
-                      />
-                    ))}
-                    {m.proposals?.map((p) => (
-                      <Card key={p.id} className="mt-2 p-2.5 border-primary/30 bg-primary/5">
-                        <div className="flex items-start justify-between gap-2 mb-1.5">
-                          <p className="text-xs font-medium flex-1">{p.summary}</p>
-                          {p.status === "applied" && (
-                            <span className="text-[10px] text-emerald-600 font-medium">✓ Applied</span>
-                          )}
-                          {p.status === "discarded" && (
-                            <span className="text-[10px] text-muted-foreground">Discarded</span>
-                          )}
-                        </div>
-                        <ul className="space-y-0.5 mb-2">
-                          {p.changes.map((c, idx) => (
-                            <li key={idx} className="text-[11px] text-muted-foreground">
-                              • {describeChange(c)}
-                            </li>
-                          ))}
-                        </ul>
-                        {(!p.status || p.status === "pending") && (
-                          <div className="flex gap-1.5">
-                            <Button
-                              size="sm"
-                              className="h-6 text-[11px] px-2"
-                              onClick={() => applyProposal(i, p)}
-                            >
-                              <Check className="h-3 w-3 mr-1" />
-                              Apply
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-6 text-[11px] px-2"
-                              onClick={() => discardProposal(i, p.id)}
-                            >
-                              <XCircle className="h-3 w-3 mr-1" />
-                              Discard
-                            </Button>
-                          </div>
-                        )}
-                      </Card>
-                    ))}
                   </div>
                 )}
               </div>
@@ -381,7 +206,6 @@ export function FloatingAIAssistant() {
             )}
           </div>
 
-          {/* Input */}
           <div className="border-t p-2 bg-background">
             <div className="relative">
               <Textarea
