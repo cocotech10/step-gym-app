@@ -102,6 +102,8 @@ export default function CreateProgressEvaluation() {
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
   const [evaluationDate, setEvaluationDate] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [staffId, setStaffId] = useState<string>("");
+  const [staffList, setStaffList] = useState<{ id: string; name: string }[]>([]);
   const [description, setDescription] = useState("");
   
   // Dynamic FMS data from DB
