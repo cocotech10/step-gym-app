@@ -108,7 +108,7 @@ export default function AIAssistant() {
 
   return (
     <DashboardLayout>
-      <div className="flex flex-col h-[calc(100vh-4rem)] max-w-4xl mx-auto w-full">
+      <div className="flex flex-col h-[calc(100vh-3.5rem-3rem)] max-w-4xl mx-auto w-full bg-background border rounded-lg shadow-sm">
         <div className="flex items-center justify-between px-4 py-3 border-b">
           <div className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-primary" />
