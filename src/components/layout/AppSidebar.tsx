@@ -74,7 +74,29 @@ export function AppSidebar() {
         <div className={`px-4 py-2 mb-4 flex justify-center ${collapsed ? "hidden" : ""}`}>
           <img src={logoStep} alt="Step Gym" className="h-12 w-auto" />
         </div>
-        
+
+        {/* AI Assistant - admin only, top of menu */}
+        {staffInfo && ["super_admin", "administrator"].includes(staffInfo.role) && (
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={isActive("/ai-assistant")}
+                    className="bg-blue-600 text-white hover:bg-blue-700 hover:text-white data-[active=true]:bg-blue-700 data-[active=true]:text-white"
+                  >
+                    <NavLink to="/ai-assistant">
+                      <Sparkles className="h-4 w-4" />
+                      <span>AI Assistant</span>
+                    </NavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
+
         <SidebarGroup>
           <Collapsible defaultOpen={isStudentMenuActive || (!isBillingMenuActive && !isStaffMenuActive)}>
             <CollapsibleTrigger asChild>
