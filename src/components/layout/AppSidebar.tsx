@@ -10,8 +10,7 @@ import {
   ClipboardList,
   Target,
   LogOut,
-  CalendarClock,
-  Sparkles
+  CalendarClock
 } from "lucide-react";
 import logoStep from "@/assets/logo_step.png";
 import { useAuth } from "@/contexts/AuthContext";
