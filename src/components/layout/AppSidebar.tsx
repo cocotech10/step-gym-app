@@ -10,7 +10,9 @@ import {
   ClipboardList,
   Target,
   LogOut,
-  CalendarClock
+  CalendarClock,
+  Sparkles
+
 } from "lucide-react";
 import logoStep from "@/assets/logo_step.png";
 import { useAuth } from "@/contexts/AuthContext";
@@ -180,6 +182,25 @@ export function AppSidebar() {
             </CollapsibleContent>
           </Collapsible>
         </SidebarGroup>
+
+        {/* AI Assistant - admin only */}
+        {staffInfo && ["super_admin", "administrator"].includes(staffInfo.role) && (
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    onClick={() => window.dispatchEvent(new Event("toggle-ai-assistant"))}
+                    className="bg-blue-600 text-white hover:bg-blue-700 hover:text-white focus-visible:ring-blue-500 data-[active=true]:bg-blue-700"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    <span>AI Assistant</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
 
         {/* User section at bottom */}
         <div className="mt-auto border-t pt-4 px-2">

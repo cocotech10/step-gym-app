@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Send, Sparkles, Download, Loader2, RefreshCw, X, MessageCircle } from "lucide-react";
+import { Send, Sparkles, Download, Loader2, RefreshCw, X } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Button } from "@/components/ui/button";
@@ -61,6 +61,12 @@ export function FloatingAIAssistant() {
     if (open && !sending) textareaRef.current?.focus();
   }, [open, sending]);
 
+  useEffect(() => {
+    const handler = () => setOpen((v) => !v);
+    window.addEventListener("toggle-ai-assistant", handler);
+    return () => window.removeEventListener("toggle-ai-assistant", handler);
+  }, []);
+
   if (!staffInfo || !["super_admin", "administrator"].includes(staffInfo.role)) {
     return null;
   }
@@ -106,25 +112,13 @@ export function FloatingAIAssistant() {
 
   return (
     <>
-      <Button
-        onClick={() => setOpen((v) => !v)}
-        size="icon"
-        className={cn(
-          "fixed bottom-5 right-5 z-50 h-16 w-16 rounded-full shadow-lg transition-transform [&_svg]:!size-8",
-          "hover:scale-105"
-        )}
-        aria-label={open ? "Close AI Assistant" : "Open AI Assistant"}
-      >
-        {open ? <X className="h-8 w-8" /> : <MessageCircle className="h-9 w-9" />}
-      </Button>
-
       {open && (
         <div
           className={cn(
             "fixed z-40 bg-background border shadow-2xl rounded-xl overflow-hidden flex flex-col",
-            "bottom-20 right-5",
+            "bottom-5 right-5",
             "w-[calc(100vw-2.5rem)] sm:w-[400px]",
-            "h-[calc(100vh-7rem)] sm:h-[600px] max-h-[80vh]"
+            "h-[calc(100vh-2.5rem)] sm:h-[600px] max-h-[90vh]"
           )}
         >
           <div className="flex items-center justify-between px-4 py-3 border-b bg-background">
@@ -132,16 +126,27 @@ export function FloatingAIAssistant() {
               <Sparkles className="h-4 w-4 text-primary" />
               <h2 className="text-sm font-semibold">AI Assistant</h2>
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs"
-              onClick={reset}
-              disabled={sending || messages.length === 0}
-            >
-              <RefreshCw className="h-3 w-3 mr-1" />
-              New
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-xs"
+                onClick={reset}
+                disabled={sending || messages.length === 0}
+              >
+                <RefreshCw className="h-3 w-3 mr-1" />
+                New
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={() => setOpen(false)}
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
 
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
