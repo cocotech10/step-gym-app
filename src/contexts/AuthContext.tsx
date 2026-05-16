@@ -70,16 +70,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = async (email: string, password: string) => {
-    // First check if email exists in staff table and is active
-    const staff = await checkStaffAccess(email);
-    if (!staff) {
-      return { error: "Access denied. Only registered staff members can sign in." };
-    }
-
+    // Sign in first so RLS-protected staff table is readable
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    
+
     if (error) {
       return { error: error.message };
+    }
+
+    // Then verify the user is a registered active staff member
+    const staff = await checkStaffAccess(email);
+    if (!staff) {
+      await supabase.auth.signOut();
+      return { error: "Access denied. Only registered staff members can sign in." };
     }
 
     setStaffInfo(staff);
