@@ -272,6 +272,7 @@ export default function CreateProgressEvaluation() {
         .from("staff")
         .select("id, name")
         .eq("status", "active")
+        .eq("role", "teacher")
         .order("name");
       setStaffList(data || []);
     };
