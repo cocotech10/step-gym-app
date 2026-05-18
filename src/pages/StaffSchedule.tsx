@@ -876,6 +876,7 @@ export default function StaffSchedule() {
                           <div className="flex flex-wrap gap-1 justify-center">
                             {staff.map((s) => {
                               const color = getStaffColor(s.staff_id);
+                              const dimmed = filterStaffId !== "all" && s.staff_id !== filterStaffId;
                               return (
                                 <Badge
                                   key={s.staff_id}
@@ -895,7 +896,7 @@ export default function StaffSchedule() {
                                     );
                                   }}
                                   onClick={(e) => e.stopPropagation()}
-                                  className={`${color.bg} ${color.text} ${color.border} border text-[10px] px-1.5 py-0 gap-0.5 font-medium hover:opacity-80 cursor-grab active:cursor-grabbing`}
+                                  className={`${color.bg} ${color.text} ${color.border} border text-[10px] px-1.5 py-0 gap-0.5 font-medium hover:opacity-80 cursor-grab active:cursor-grabbing transition-opacity ${dimmed ? "opacity-15 hover:opacity-40" : ""}`}
                                 >
                                   {s.staff_name}
                                   <button
