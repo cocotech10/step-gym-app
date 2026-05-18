@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash2, X, CalendarPlus, ChevronLeft, ChevronRight, Copy, Wand2, Info } from "lucide-react";
+import { Plus, Trash2, X, CalendarPlus, ChevronLeft, ChevronRight, Copy, Wand2, Info, Filter } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -96,6 +96,9 @@ export default function StaffSchedule() {
   const [autoScheduling, setAutoScheduling] = useState(false);
   const [autoScheduleDialogOpen, setAutoScheduleDialogOpen] = useState(false);
   const [useRatioRule, setUseRatioRule] = useState(true);
+  const [staffList, setStaffList] = useState<{ id: string; name: string }[]>([]);
+  const [filterStaffId, setFilterStaffId] = useState<string>("all");
+  const [monthlyStaffEntries, setMonthlyStaffEntries] = useState<{ day_of_week: number; start_time: string; end_time: string; class_category: string; week_number: number }[]>([]);
   const { toast } = useToast();
 
   const weeksOfMonth = useMemo(() => getWeeksOfMonth(selectedMonth, selectedYear), [selectedMonth, selectedYear]);
@@ -162,6 +165,57 @@ export default function StaffSchedule() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  // Fetch active staff list once for the filter dropdown
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase
+        .from("staff")
+        .select("id, name")
+        .eq("status", "active")
+        .order("name");
+      setStaffList(data ?? []);
+    })();
+  }, []);
+
+  // Fetch all month rows for the filtered staff (across all weeks) for the monthly count
+  useEffect(() => {
+    if (filterStaffId === "all") {
+      setMonthlyStaffEntries([]);
+      return;
+    }
+    (async () => {
+      const { data } = await supabase
+        .from("staff_schedules")
+        .select("day_of_week, start_time, end_time, class_category, week_number")
+        .eq("schedule_month", selectedMonth)
+        .eq("schedule_year", selectedYear)
+        .eq("staff_id", filterStaffId)
+        .eq("is_time_slot_marker", false)
+        .is("event_name", null);
+      setMonthlyStaffEntries(data ?? []);
+    })();
+  }, [filterStaffId, selectedMonth, selectedYear, scheduleEntries]);
+
+  const toMinutes = (t: string) => {
+    const [h, m] = String(t).split(":").map(Number);
+    return (h || 0) * 60 + (m || 0);
+  };
+
+  const filteredStaff = staffList.find((s) => s.id === filterStaffId);
+  const weekSessions = filterStaffId === "all"
+    ? 0
+    : scheduleEntries.filter((e) => e.staff_id === filterStaffId).length;
+  const weekHours = filterStaffId === "all"
+    ? 0
+    : scheduleEntries
+        .filter((e) => e.staff_id === filterStaffId)
+        .reduce((s, e) => s + Math.max(0, (toMinutes(e.end_time) - toMinutes(e.start_time)) / 60), 0);
+  const monthSessions = monthlyStaffEntries.length;
+  const monthHours = monthlyStaffEntries.reduce(
+    (s, e) => s + Math.max(0, (toMinutes(e.end_time) - toMinutes(e.start_time)) / 60),
+    0,
+  );
 
   useEffect(() => {
     const handler = () => fetchData();
@@ -691,6 +745,40 @@ export default function StaffSchedule() {
           })}
         </div>
 
+        {/* Staff filter + live counts */}
+        <div className="flex items-center justify-between gap-3 flex-wrap rounded-lg border bg-card px-3 py-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Filter className="h-4 w-4 text-muted-foreground" />
+            <Label className="text-sm text-muted-foreground">Filter by Staff</Label>
+            <Select value={filterStaffId} onValueChange={setFilterStaffId}>
+              <SelectTrigger className="h-8 w-[220px]">
+                <SelectValue placeholder="All staff" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All staff</SelectItem>
+                {staffList.map((s) => (
+                  <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {filterStaffId !== "all" && (
+              <Button variant="ghost" size="sm" className="h-8" onClick={() => setFilterStaffId("all")}>
+                <X className="h-3.5 w-3.5 mr-1" /> Clear
+              </Button>
+            )}
+          </div>
+          {filterStaffId !== "all" && filteredStaff && (
+            <div className="flex items-center gap-2 text-sm flex-wrap">
+              <Badge variant="secondary" className="font-normal">
+                Week {selectedWeek}: <span className="ml-1 font-semibold">{weekSessions}</span> sesi · {weekHours.toFixed(1)}j
+              </Badge>
+              <Badge variant="secondary" className="font-normal">
+                {MONTH_NAMES[selectedMonth]}: <span className="ml-1 font-semibold">{monthSessions}</span> sesi · {monthHours.toFixed(1)}j
+              </Badge>
+            </div>
+          )}
+        </div>
+
         <div className="overflow-x-auto border rounded-lg">
           <table className="w-full text-sm">
             <thead>
@@ -788,6 +876,7 @@ export default function StaffSchedule() {
                           <div className="flex flex-wrap gap-1 justify-center">
                             {staff.map((s) => {
                               const color = getStaffColor(s.staff_id);
+                              const dimmed = filterStaffId !== "all" && s.staff_id !== filterStaffId;
                               return (
                                 <Badge
                                   key={s.staff_id}
@@ -807,7 +896,7 @@ export default function StaffSchedule() {
                                     );
                                   }}
                                   onClick={(e) => e.stopPropagation()}
-                                  className={`${color.bg} ${color.text} ${color.border} border text-[10px] px-1.5 py-0 gap-0.5 font-medium hover:opacity-80 cursor-grab active:cursor-grabbing`}
+                                  className={`${color.bg} ${color.text} ${color.border} border text-[10px] px-1.5 py-0 gap-0.5 font-medium hover:opacity-80 cursor-grab active:cursor-grabbing transition-opacity ${dimmed ? "opacity-15 hover:opacity-40" : ""}`}
                                 >
                                   {s.staff_name}
                                   <button
