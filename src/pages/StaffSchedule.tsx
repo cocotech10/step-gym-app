@@ -934,6 +934,7 @@ export default function StaffSchedule() {
           onSaved={fetchData}
           scheduleMonth={selectedMonth}
           scheduleYear={selectedYear}
+          weekNumber={selectedWeek}
           timeSlots={timeSlots}
           scheduleEntries={scheduleEntries}
         />
