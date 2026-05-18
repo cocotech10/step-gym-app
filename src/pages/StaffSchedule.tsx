@@ -637,11 +637,14 @@ export default function StaffSchedule() {
               <Wand2 className="h-4 w-4 mr-1" /> Auto Schedule
             </Button>
             <Button onClick={() => {
-              setCopyTargetMonth(selectedMonth === 12 ? 1 : selectedMonth + 1);
-              setCopyTargetYear(selectedMonth === 12 ? selectedYear + 1 : selectedYear);
+              const nextWeek = selectedWeek < weeksOfMonth.length ? selectedWeek + 1 : 1;
+              const wrap = selectedWeek >= weeksOfMonth.length;
+              setCopyTargetMonth(wrap && selectedMonth === 12 ? 1 : wrap ? selectedMonth + 1 : selectedMonth);
+              setCopyTargetYear(wrap && selectedMonth === 12 ? selectedYear + 1 : selectedYear);
+              setCopyTargetWeek(nextWeek);
               setCopyDialogOpen(true);
             }} size="sm" variant="outline">
-              <Copy className="h-4 w-4 mr-1" /> Copy Schedule
+              <Copy className="h-4 w-4 mr-1" /> Copy Week
             </Button>
             <Button onClick={() => setAddEventOpen(true)} size="sm" variant="outline">
               <CalendarPlus className="h-4 w-4 mr-1" /> Add Event
