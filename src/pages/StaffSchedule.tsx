@@ -934,7 +934,7 @@ export default function StaffSchedule() {
             <Switch id="ratio-rule" checked={useRatioRule} onCheckedChange={setUseRatioRule} />
           </div>
           <p className="text-sm font-medium">
-            This will fill empty cells for <strong>{MONTH_NAMES[selectedMonth]} {selectedYear}</strong>. Existing assignments will not be changed.
+            This will fill empty cells for <strong>Week {selectedWeek}</strong> of <strong>{MONTH_NAMES[selectedMonth]} {selectedYear}</strong>. Existing assignments will not be changed.
           </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAutoScheduleDialogOpen(false)}>Cancel</Button>
