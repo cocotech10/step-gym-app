@@ -96,6 +96,9 @@ export default function StaffSchedule() {
   const [autoScheduling, setAutoScheduling] = useState(false);
   const [autoScheduleDialogOpen, setAutoScheduleDialogOpen] = useState(false);
   const [useRatioRule, setUseRatioRule] = useState(true);
+  const [staffList, setStaffList] = useState<{ id: string; name: string }[]>([]);
+  const [filterStaffId, setFilterStaffId] = useState<string>("all");
+  const [monthlyStaffEntries, setMonthlyStaffEntries] = useState<{ day_of_week: number; start_time: string; end_time: string; class_category: string; week_number: number }[]>([]);
   const { toast } = useToast();
 
   const weeksOfMonth = useMemo(() => getWeeksOfMonth(selectedMonth, selectedYear), [selectedMonth, selectedYear]);
