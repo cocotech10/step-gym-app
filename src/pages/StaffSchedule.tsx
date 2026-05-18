@@ -951,7 +951,7 @@ export default function StaffSchedule() {
                           variant="ghost"
                           size="icon"
                           className="h-6 w-6 text-destructive"
-                          onClick={() => deleteTimeSlot(slot)}
+                          onClick={() => requestDeleteTimeSlot(slot)}
                         >
                           <Trash2 className="h-3 w-3" />
                         </Button>
