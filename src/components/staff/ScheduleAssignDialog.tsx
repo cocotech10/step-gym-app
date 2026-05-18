@@ -24,6 +24,7 @@ interface ScheduleAssignDialogProps {
   onSaved: () => void;
   scheduleMonth: number;
   scheduleYear: number;
+  weekNumber: number;
   timeSlots: TimeSlot[];
   scheduleEntries: ScheduleEntry[];
 }
@@ -41,6 +42,7 @@ export function ScheduleAssignDialog({
   onSaved,
   scheduleMonth,
   scheduleYear,
+  weekNumber,
   timeSlots,
   scheduleEntries,
 }: ScheduleAssignDialogProps) {
@@ -152,6 +154,7 @@ export function ScheduleAssignDialog({
         .eq("class_category", classCategory)
         .eq("schedule_month", scheduleMonth)
         .eq("schedule_year", scheduleYear)
+        .eq("week_number", weekNumber)
         .is("event_name", null)
         .not("staff_id", "is", null);
 
@@ -164,6 +167,7 @@ export function ScheduleAssignDialog({
           class_category: classCategory,
           schedule_month: scheduleMonth,
           schedule_year: scheduleYear,
+          week_number: weekNumber,
         }));
         const { error } = await supabase.from("staff_schedules").insert(rows as any);
         if (error) throw error;

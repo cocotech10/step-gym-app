@@ -42,9 +42,10 @@ interface AddEventDialogProps {
   timeSlots: TimeSlot[];
   scheduleMonth: number;
   scheduleYear: number;
+  weekNumber: number;
 }
 
-export function AddEventDialog({ open, onOpenChange, onAdded, timeSlots, scheduleMonth, scheduleYear }: AddEventDialogProps) {
+export function AddEventDialog({ open, onOpenChange, onAdded, timeSlots, scheduleMonth, scheduleYear, weekNumber }: AddEventDialogProps) {
   const [name, setName] = useState("");
   const [dayOfWeek, setDayOfWeek] = useState<number>(6);
   const [selectedSlotId, setSelectedSlotId] = useState("");
@@ -77,6 +78,7 @@ export function AddEventDialog({ open, onOpenChange, onAdded, timeSlots, schedul
         class_category: cat,
         schedule_month: scheduleMonth,
         schedule_year: scheduleYear,
+        week_number: weekNumber,
       }));
       const { error } = await supabase.from("staff_schedules").insert(rows as any);
       if (error) throw error;

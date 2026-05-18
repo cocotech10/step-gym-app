@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Plus, Trash2, X, CalendarPlus, ChevronLeft, ChevronRight, Copy, Wand2, Info } from "lucide-react";
@@ -13,6 +13,7 @@ import { AddEventDialog } from "@/components/staff/AddEventDialog";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { checkConsecutiveHours, RATIO_CONFIG, type ScheduleEntry as ScheduleEntryType } from "@/lib/scheduleUtils";
+import { getWeeksOfMonth, formatWeekRange, getCurrentWeekOfMonth } from "@/lib/weekUtils";
 
 const STAFF_TAG_COLORS = [
   { bg: "bg-blue-100 dark:bg-blue-900/40", text: "text-blue-700 dark:text-blue-300", border: "border-blue-300 dark:border-blue-700" },
@@ -80,6 +81,7 @@ export default function StaffSchedule() {
   const now = new Date();
   const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+  const [selectedWeek, setSelectedWeek] = useState<number>(() => getCurrentWeekOfMonth(now.getMonth() + 1, now.getFullYear()));
   const [timeSlots, setTimeSlots] = useState<TimeSlot[]>([]);
   const [scheduleEntries, setScheduleEntries] = useState<ScheduleEntry[]>([]);
   const [scheduleEvents, setScheduleEvents] = useState<ScheduleEvent[]>([]);
@@ -90,10 +92,18 @@ export default function StaffSchedule() {
   const [copyDialogOpen, setCopyDialogOpen] = useState(false);
   const [copyTargetMonth, setCopyTargetMonth] = useState(selectedMonth === 12 ? 1 : selectedMonth + 1);
   const [copyTargetYear, setCopyTargetYear] = useState(selectedMonth === 12 ? selectedYear + 1 : selectedYear);
+  const [copyTargetWeek, setCopyTargetWeek] = useState<number>(1);
   const [autoScheduling, setAutoScheduling] = useState(false);
   const [autoScheduleDialogOpen, setAutoScheduleDialogOpen] = useState(false);
   const [useRatioRule, setUseRatioRule] = useState(true);
   const { toast } = useToast();
+
+  const weeksOfMonth = useMemo(() => getWeeksOfMonth(selectedMonth, selectedYear), [selectedMonth, selectedYear]);
+
+  // Clamp selectedWeek when month changes (e.g., new month has fewer weeks)
+  useEffect(() => {
+    if (selectedWeek > weeksOfMonth.length) setSelectedWeek(weeksOfMonth.length);
+  }, [weeksOfMonth, selectedWeek]);
 
   const fetchData = useCallback(async () => {
     const { data } = await supabase
@@ -105,18 +115,26 @@ export default function StaffSchedule() {
 
     if (!data) return;
 
-    const slots: TimeSlot[] = data
+    // Time slot markers are shared across weeks — dedupe by start/end
+    const slotMap = new Map<string, TimeSlot>();
+    data
       .filter((r: any) => r.is_time_slot_marker === true)
-      .map((r: any) => ({
-        id: r.id,
-        start_time: r.start_time,
-        end_time: r.end_time,
-        sort_order: r.sort_order ?? 0,
-      }));
-    setTimeSlots(slots);
+      .forEach((r: any) => {
+        const key = `${r.start_time}-${r.end_time}`;
+        if (!slotMap.has(key)) {
+          slotMap.set(key, {
+            id: r.id,
+            start_time: r.start_time,
+            end_time: r.end_time,
+            sort_order: r.sort_order ?? 0,
+          });
+        }
+      });
+    setTimeSlots(Array.from(slotMap.values()).sort((a, b) => a.sort_order - b.sort_order));
 
+    // Events and staff entries are per-week
     const events: ScheduleEvent[] = data
-      .filter((r: any) => r.event_name && !r.is_time_slot_marker)
+      .filter((r: any) => r.event_name && !r.is_time_slot_marker && r.week_number === selectedWeek)
       .map((r: any) => ({
         id: r.id,
         name: r.event_name,
@@ -129,7 +147,7 @@ export default function StaffSchedule() {
     setScheduleEvents(events);
 
     const entries: ScheduleEntry[] = data
-      .filter((r: any) => r.staff_id && !r.event_name && !r.is_time_slot_marker)
+      .filter((r: any) => r.staff_id && !r.event_name && !r.is_time_slot_marker && r.week_number === selectedWeek)
       .map((r: any) => ({
         staff_id: r.staff_id,
         staff_name: (r.staff as any)?.name ?? "Unknown",
@@ -139,7 +157,7 @@ export default function StaffSchedule() {
         class_category: r.class_category,
       }));
     setScheduleEntries(entries);
-  }, [selectedMonth, selectedYear]);
+  }, [selectedMonth, selectedYear, selectedWeek]);
 
   useEffect(() => {
     fetchData();
@@ -172,40 +190,70 @@ export default function StaffSchedule() {
   const copyToMonth = async () => {
     const targetMonth = copyTargetMonth;
     const targetYear = copyTargetYear;
+    const targetWeek = copyTargetWeek;
 
-    if (targetMonth === selectedMonth && targetYear === selectedYear) {
-      toast({ title: "Cannot copy", description: "Target month is the same as the current month.", variant: "destructive" });
+    if (targetMonth === selectedMonth && targetYear === selectedYear && targetWeek === selectedWeek) {
+      toast({ title: "Cannot copy", description: "Target is the same as the source.", variant: "destructive" });
       return;
     }
 
     setCopying(true);
     try {
+      // Copy only the current WEEK (entries + events). Time slot markers are handled separately.
       const { data: currentData } = await supabase
         .from("staff_schedules")
         .select("*")
         .eq("schedule_month", selectedMonth)
-        .eq("schedule_year", selectedYear);
+        .eq("schedule_year", selectedYear)
+        .eq("week_number", selectedWeek)
+        .eq("is_time_slot_marker", false);
 
       if (!currentData || currentData.length === 0) {
-        toast({ title: "Nothing to copy", description: "Current month has no schedule data.", variant: "destructive" });
+        toast({ title: "Nothing to copy", description: "Current week has no schedule data.", variant: "destructive" });
         setCopying(false);
         return;
       }
 
-      const { count } = await supabase
+      // Remove existing entries/events for the target week first
+      await supabase
         .from("staff_schedules")
-        .select("id", { count: "exact", head: true })
+        .delete()
         .eq("schedule_month", targetMonth)
-        .eq("schedule_year", targetYear);
+        .eq("schedule_year", targetYear)
+        .eq("week_number", targetWeek)
+        .eq("is_time_slot_marker", false);
 
-      if (count && count > 0) {
-        const confirmed = window.confirm(
-          `${MONTH_NAMES[targetMonth]} ${targetYear} already has ${count} schedule entries. Do you want to add the copied data alongside existing entries?`
-        );
-        if (!confirmed) {
-          setCopying(false);
-          return;
-        }
+      // Ensure target month has the same time slot markers as source
+      const { data: targetMarkers } = await supabase
+        .from("staff_schedules")
+        .select("start_time,end_time")
+        .eq("schedule_month", targetMonth)
+        .eq("schedule_year", targetYear)
+        .eq("is_time_slot_marker", true);
+      const targetMarkerKeys = new Set((targetMarkers || []).map((m: any) => `${m.start_time}-${m.end_time}`));
+
+      const { data: sourceMarkers } = await supabase
+        .from("staff_schedules")
+        .select("start_time,end_time,sort_order")
+        .eq("schedule_month", selectedMonth)
+        .eq("schedule_year", selectedYear)
+        .eq("is_time_slot_marker", true)
+        .eq("week_number", 1);
+
+      const markersToCreate = (sourceMarkers || [])
+        .filter((m: any) => !targetMarkerKeys.has(`${m.start_time}-${m.end_time}`))
+        .map((m: any) => ({
+          start_time: m.start_time,
+          end_time: m.end_time,
+          sort_order: m.sort_order,
+          is_time_slot_marker: true,
+          schedule_month: targetMonth,
+          schedule_year: targetYear,
+          week_number: 1,
+        }));
+
+      if (markersToCreate.length > 0) {
+        await supabase.from("staff_schedules").insert(markersToCreate as any);
       }
 
       const newRows = currentData.map((row: any) => {
@@ -214,16 +262,18 @@ export default function StaffSchedule() {
           ...rest,
           schedule_month: targetMonth,
           schedule_year: targetYear,
+          week_number: targetWeek,
         };
       });
 
       const { error } = await supabase.from("staff_schedules").insert(newRows as any);
       if (error) throw error;
 
-      toast({ title: "Schedule copied", description: `Copied to ${MONTH_NAMES[targetMonth]} ${targetYear}` });
+      toast({ title: "Schedule copied", description: `Copied to ${MONTH_NAMES[targetMonth]} ${targetYear} — Week ${targetWeek}` });
       setCopyDialogOpen(false);
       setSelectedMonth(targetMonth);
       setSelectedYear(targetYear);
+      setSelectedWeek(targetWeek);
     } catch (e: any) {
       toast({ title: "Error copying", description: e.message, variant: "destructive" });
     } finally {
@@ -345,7 +395,8 @@ export default function StaffSchedule() {
       .eq("end_time", from.endTime)
       .eq("class_category", from.category)
       .eq("schedule_month", selectedMonth)
-      .eq("schedule_year", selectedYear);
+      .eq("schedule_year", selectedYear)
+      .eq("week_number", selectedWeek);
 
     if (error) {
       toast({ title: "Error moving staff", description: error.message, variant: "destructive" });
@@ -365,7 +416,8 @@ export default function StaffSchedule() {
       .eq("end_time", endTime)
       .eq("class_category", category)
       .eq("schedule_month", selectedMonth)
-      .eq("schedule_year", selectedYear);
+      .eq("schedule_year", selectedYear)
+      .eq("week_number", selectedWeek);
     toast({ title: "Staff removed" });
     fetchData();
   };
@@ -442,6 +494,7 @@ export default function StaffSchedule() {
         class_category: string;
         schedule_month: number;
         schedule_year: number;
+        week_number: number;
       }[] = [];
 
       // 4. Iterate each cell: timeslot × category × day
@@ -538,6 +591,7 @@ export default function StaffSchedule() {
                 class_category: category,
                 schedule_month: selectedMonth,
                 schedule_year: selectedYear,
+                week_number: selectedWeek,
               });
             }
           }
@@ -583,11 +637,14 @@ export default function StaffSchedule() {
               <Wand2 className="h-4 w-4 mr-1" /> Auto Schedule
             </Button>
             <Button onClick={() => {
-              setCopyTargetMonth(selectedMonth === 12 ? 1 : selectedMonth + 1);
-              setCopyTargetYear(selectedMonth === 12 ? selectedYear + 1 : selectedYear);
+              const nextWeek = selectedWeek < weeksOfMonth.length ? selectedWeek + 1 : 1;
+              const wrap = selectedWeek >= weeksOfMonth.length;
+              setCopyTargetMonth(wrap && selectedMonth === 12 ? 1 : wrap ? selectedMonth + 1 : selectedMonth);
+              setCopyTargetYear(wrap && selectedMonth === 12 ? selectedYear + 1 : selectedYear);
+              setCopyTargetWeek(nextWeek);
               setCopyDialogOpen(true);
             }} size="sm" variant="outline">
-              <Copy className="h-4 w-4 mr-1" /> Copy Schedule
+              <Copy className="h-4 w-4 mr-1" /> Copy Week
             </Button>
             <Button onClick={() => setAddEventOpen(true)} size="sm" variant="outline">
               <CalendarPlus className="h-4 w-4 mr-1" /> Add Event
@@ -609,6 +666,29 @@ export default function StaffSchedule() {
           <Button variant="ghost" size="icon" onClick={goToNextMonth}>
             <ChevronRight className="h-5 w-5" />
           </Button>
+        </div>
+
+        {/* Week tabs */}
+        <div className="flex items-center justify-center gap-1 flex-wrap">
+          {weeksOfMonth.map((w) => {
+            const active = w.num === selectedWeek;
+            return (
+              <button
+                key={w.num}
+                onClick={() => setSelectedWeek(w.num)}
+                className={`px-3 py-1.5 rounded-md text-sm transition-colors border ${
+                  active
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-background text-foreground/70 border-border hover:bg-muted"
+                }`}
+              >
+                <span className="font-medium">Week {w.num}</span>
+                <span className={`ml-2 text-xs ${active ? "opacity-90" : "text-muted-foreground"}`}>
+                  {formatWeekRange(w)}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="overflow-x-auto border rounded-lg">
@@ -766,34 +846,55 @@ export default function StaffSchedule() {
       </div>
 
       <Dialog open={copyDialogOpen} onOpenChange={setCopyDialogOpen}>
-        <DialogContent className="sm:max-w-[360px]">
+        <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
-            <DialogTitle>Copy Schedule To</DialogTitle>
+            <DialogTitle>Copy Week Schedule</DialogTitle>
+            <DialogDescription>
+              Copy <strong>Week {selectedWeek}</strong> of {MONTH_NAMES[selectedMonth]} {selectedYear} to another week.
+              Existing assignments in the target week will be replaced.
+            </DialogDescription>
           </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            Copy all entries from <strong>{MONTH_NAMES[selectedMonth]} {selectedYear}</strong> to:
-          </p>
-          <div className="flex gap-2">
-            <Select value={String(copyTargetMonth)} onValueChange={(v) => setCopyTargetMonth(Number(v))}>
-              <SelectTrigger className="flex-1">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {MONTH_NAMES.slice(1).map((name, i) => (
-                  <SelectItem key={i + 1} value={String(i + 1)}>{name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={String(copyTargetYear)} onValueChange={(v) => setCopyTargetYear(Number(v))}>
-              <SelectTrigger className="w-[100px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Array.from({ length: 5 }, (_, i) => selectedYear - 1 + i).map((y) => (
-                  <SelectItem key={y} value={String(y)}>{y}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="space-y-3">
+            <div>
+              <Label className="text-xs text-muted-foreground">Target Month</Label>
+              <div className="flex gap-2 mt-1">
+                <Select value={String(copyTargetMonth)} onValueChange={(v) => setCopyTargetMonth(Number(v))}>
+                  <SelectTrigger className="flex-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MONTH_NAMES.slice(1).map((name, i) => (
+                      <SelectItem key={i + 1} value={String(i + 1)}>{name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select value={String(copyTargetYear)} onValueChange={(v) => setCopyTargetYear(Number(v))}>
+                  <SelectTrigger className="w-[100px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from({ length: 5 }, (_, i) => selectedYear - 1 + i).map((y) => (
+                      <SelectItem key={y} value={String(y)}>{y}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">Target Week</Label>
+              <Select value={String(copyTargetWeek)} onValueChange={(v) => setCopyTargetWeek(Number(v))}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {getWeeksOfMonth(copyTargetMonth, copyTargetYear).map((w) => (
+                    <SelectItem key={w.num} value={String(w.num)}>
+                      Week {w.num} — {formatWeekRange(w)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCopyDialogOpen(false)}>Cancel</Button>
@@ -833,7 +934,7 @@ export default function StaffSchedule() {
             <Switch id="ratio-rule" checked={useRatioRule} onCheckedChange={setUseRatioRule} />
           </div>
           <p className="text-sm font-medium">
-            This will fill empty cells for <strong>{MONTH_NAMES[selectedMonth]} {selectedYear}</strong>. Existing assignments will not be changed.
+            This will fill empty cells for <strong>Week {selectedWeek}</strong> of <strong>{MONTH_NAMES[selectedMonth]} {selectedYear}</strong>. Existing assignments will not be changed.
           </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAutoScheduleDialogOpen(false)}>Cancel</Button>
@@ -857,6 +958,7 @@ export default function StaffSchedule() {
           onSaved={fetchData}
           scheduleMonth={selectedMonth}
           scheduleYear={selectedYear}
+          weekNumber={selectedWeek}
           timeSlots={timeSlots}
           scheduleEntries={scheduleEntries}
         />
@@ -878,6 +980,7 @@ export default function StaffSchedule() {
         timeSlots={timeSlots}
         scheduleMonth={selectedMonth}
         scheduleYear={selectedYear}
+        weekNumber={selectedWeek}
       />
     </DashboardLayout>
   );

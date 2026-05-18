@@ -828,6 +828,7 @@ export type Database = {
           sort_order: number | null
           staff_id: string | null
           start_time: string
+          week_number: number
         }
         Insert: {
           class_category?: string | null
@@ -844,6 +845,7 @@ export type Database = {
           sort_order?: number | null
           staff_id?: string | null
           start_time: string
+          week_number?: number
         }
         Update: {
           class_category?: string | null
@@ -860,6 +862,7 @@ export type Database = {
           sort_order?: number | null
           staff_id?: string | null
           start_time?: string
+          week_number?: number
         }
         Relationships: [
           {
