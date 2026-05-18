@@ -363,7 +363,8 @@ export default function StaffSchedule() {
       .eq("end_time", from.endTime)
       .eq("class_category", from.category)
       .eq("schedule_month", selectedMonth)
-      .eq("schedule_year", selectedYear);
+      .eq("schedule_year", selectedYear)
+      .eq("week_number", selectedWeek);
 
     if (error) {
       toast({ title: "Error moving staff", description: error.message, variant: "destructive" });
@@ -383,7 +384,8 @@ export default function StaffSchedule() {
       .eq("end_time", endTime)
       .eq("class_category", category)
       .eq("schedule_month", selectedMonth)
-      .eq("schedule_year", selectedYear);
+      .eq("schedule_year", selectedYear)
+      .eq("week_number", selectedWeek);
     toast({ title: "Staff removed" });
     fetchData();
   };
