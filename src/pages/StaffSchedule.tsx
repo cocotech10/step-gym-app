@@ -745,6 +745,40 @@ export default function StaffSchedule() {
           })}
         </div>
 
+        {/* Staff filter + live counts */}
+        <div className="flex items-center justify-between gap-3 flex-wrap rounded-lg border bg-card px-3 py-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Filter className="h-4 w-4 text-muted-foreground" />
+            <Label className="text-sm text-muted-foreground">Filter by Staff</Label>
+            <Select value={filterStaffId} onValueChange={setFilterStaffId}>
+              <SelectTrigger className="h-8 w-[220px]">
+                <SelectValue placeholder="All staff" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All staff</SelectItem>
+                {staffList.map((s) => (
+                  <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {filterStaffId !== "all" && (
+              <Button variant="ghost" size="sm" className="h-8" onClick={() => setFilterStaffId("all")}>
+                <X className="h-3.5 w-3.5 mr-1" /> Clear
+              </Button>
+            )}
+          </div>
+          {filterStaffId !== "all" && filteredStaff && (
+            <div className="flex items-center gap-2 text-sm flex-wrap">
+              <Badge variant="secondary" className="font-normal">
+                Week {selectedWeek}: <span className="ml-1 font-semibold">{weekSessions}</span> sesi · {weekHours.toFixed(1)}j
+              </Badge>
+              <Badge variant="secondary" className="font-normal">
+                {MONTH_NAMES[selectedMonth]}: <span className="ml-1 font-semibold">{monthSessions}</span> sesi · {monthHours.toFixed(1)}j
+              </Badge>
+            </div>
+          )}
+        </div>
+
         <div className="overflow-x-auto border rounded-lg">
           <table className="w-full text-sm">
             <thead>
