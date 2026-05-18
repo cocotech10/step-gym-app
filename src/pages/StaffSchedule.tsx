@@ -190,40 +190,70 @@ export default function StaffSchedule() {
   const copyToMonth = async () => {
     const targetMonth = copyTargetMonth;
     const targetYear = copyTargetYear;
+    const targetWeek = copyTargetWeek;
 
-    if (targetMonth === selectedMonth && targetYear === selectedYear) {
-      toast({ title: "Cannot copy", description: "Target month is the same as the current month.", variant: "destructive" });
+    if (targetMonth === selectedMonth && targetYear === selectedYear && targetWeek === selectedWeek) {
+      toast({ title: "Cannot copy", description: "Target is the same as the source.", variant: "destructive" });
       return;
     }
 
     setCopying(true);
     try {
+      // Copy only the current WEEK (entries + events). Time slot markers are handled separately.
       const { data: currentData } = await supabase
         .from("staff_schedules")
         .select("*")
         .eq("schedule_month", selectedMonth)
-        .eq("schedule_year", selectedYear);
+        .eq("schedule_year", selectedYear)
+        .eq("week_number", selectedWeek)
+        .eq("is_time_slot_marker", false);
 
       if (!currentData || currentData.length === 0) {
-        toast({ title: "Nothing to copy", description: "Current month has no schedule data.", variant: "destructive" });
+        toast({ title: "Nothing to copy", description: "Current week has no schedule data.", variant: "destructive" });
         setCopying(false);
         return;
       }
 
-      const { count } = await supabase
+      // Remove existing entries/events for the target week first
+      await supabase
         .from("staff_schedules")
-        .select("id", { count: "exact", head: true })
+        .delete()
         .eq("schedule_month", targetMonth)
-        .eq("schedule_year", targetYear);
+        .eq("schedule_year", targetYear)
+        .eq("week_number", targetWeek)
+        .eq("is_time_slot_marker", false);
 
-      if (count && count > 0) {
-        const confirmed = window.confirm(
-          `${MONTH_NAMES[targetMonth]} ${targetYear} already has ${count} schedule entries. Do you want to add the copied data alongside existing entries?`
-        );
-        if (!confirmed) {
-          setCopying(false);
-          return;
-        }
+      // Ensure target month has the same time slot markers as source
+      const { data: targetMarkers } = await supabase
+        .from("staff_schedules")
+        .select("start_time,end_time")
+        .eq("schedule_month", targetMonth)
+        .eq("schedule_year", targetYear)
+        .eq("is_time_slot_marker", true);
+      const targetMarkerKeys = new Set((targetMarkers || []).map((m: any) => `${m.start_time}-${m.end_time}`));
+
+      const { data: sourceMarkers } = await supabase
+        .from("staff_schedules")
+        .select("start_time,end_time,sort_order")
+        .eq("schedule_month", selectedMonth)
+        .eq("schedule_year", selectedYear)
+        .eq("is_time_slot_marker", true)
+        .eq("week_number", 1);
+
+      const markersToCreate = (sourceMarkers || [])
+        .filter((m: any) => !targetMarkerKeys.has(`${m.start_time}-${m.end_time}`))
+        .map((m: any) => ({
+          start_time: m.start_time,
+          end_time: m.end_time,
+          sort_order: m.sort_order,
+          is_time_slot_marker: true,
+          schedule_month: targetMonth,
+          schedule_year: targetYear,
+          week_number: 1,
+        }));
+
+      if (markersToCreate.length > 0) {
+        await supabase.from("staff_schedules").insert(markersToCreate as any);
       }
 
       const newRows = currentData.map((row: any) => {
@@ -232,16 +262,18 @@ export default function StaffSchedule() {
           ...rest,
           schedule_month: targetMonth,
           schedule_year: targetYear,
+          week_number: targetWeek,
         };
       });
 
       const { error } = await supabase.from("staff_schedules").insert(newRows as any);
       if (error) throw error;
 
-      toast({ title: "Schedule copied", description: `Copied to ${MONTH_NAMES[targetMonth]} ${targetYear}` });
+      toast({ title: "Schedule copied", description: `Copied to ${MONTH_NAMES[targetMonth]} ${targetYear} — Week ${targetWeek}` });
       setCopyDialogOpen(false);
       setSelectedMonth(targetMonth);
       setSelectedYear(targetYear);
+      setSelectedWeek(targetWeek);
     } catch (e: any) {
       toast({ title: "Error copying", description: e.message, variant: "destructive" });
     } finally {
