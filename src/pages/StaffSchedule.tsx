@@ -115,18 +115,26 @@ export default function StaffSchedule() {
 
     if (!data) return;
 
-    const slots: TimeSlot[] = data
+    // Time slot markers are shared across weeks — dedupe by start/end
+    const slotMap = new Map<string, TimeSlot>();
+    data
       .filter((r: any) => r.is_time_slot_marker === true)
-      .map((r: any) => ({
-        id: r.id,
-        start_time: r.start_time,
-        end_time: r.end_time,
-        sort_order: r.sort_order ?? 0,
-      }));
-    setTimeSlots(slots);
+      .forEach((r: any) => {
+        const key = `${r.start_time}-${r.end_time}`;
+        if (!slotMap.has(key)) {
+          slotMap.set(key, {
+            id: r.id,
+            start_time: r.start_time,
+            end_time: r.end_time,
+            sort_order: r.sort_order ?? 0,
+          });
+        }
+      });
+    setTimeSlots(Array.from(slotMap.values()).sort((a, b) => a.sort_order - b.sort_order));
 
+    // Events and staff entries are per-week
     const events: ScheduleEvent[] = data
-      .filter((r: any) => r.event_name && !r.is_time_slot_marker)
+      .filter((r: any) => r.event_name && !r.is_time_slot_marker && r.week_number === selectedWeek)
       .map((r: any) => ({
         id: r.id,
         name: r.event_name,
@@ -139,7 +147,7 @@ export default function StaffSchedule() {
     setScheduleEvents(events);
 
     const entries: ScheduleEntry[] = data
-      .filter((r: any) => r.staff_id && !r.event_name && !r.is_time_slot_marker)
+      .filter((r: any) => r.staff_id && !r.event_name && !r.is_time_slot_marker && r.week_number === selectedWeek)
       .map((r: any) => ({
         staff_id: r.staff_id,
         staff_name: (r.staff as any)?.name ?? "Unknown",
@@ -149,7 +157,7 @@ export default function StaffSchedule() {
         class_category: r.class_category,
       }));
     setScheduleEntries(entries);
-  }, [selectedMonth, selectedYear]);
+  }, [selectedMonth, selectedYear, selectedWeek]);
 
   useEffect(() => {
     fetchData();
