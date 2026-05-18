@@ -177,7 +177,12 @@ export function ScheduleAssignDialog({
       onSaved();
       onOpenChange(false);
     } catch (e: any) {
-      toast({ title: "Error saving schedule", description: e.message, variant: "destructive" });
+      const isDup = e?.code === "23505" || /duplicate key|unique constraint/i.test(e?.message ?? "");
+      toast({
+        title: isDup ? "Penugasan sudah ada" : "Error saving schedule",
+        description: isDup ? "Salah satu staff sudah pernah ditugaskan di slot ini — coba muat ulang halaman." : e.message,
+        variant: "destructive",
+      });
     } finally {
       setSaving(false);
     }

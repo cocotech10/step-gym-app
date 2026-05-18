@@ -6,6 +6,16 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { ScheduleAssignDialog } from "@/components/staff/ScheduleAssignDialog";
 import { AddTimeSlotDialog } from "@/components/staff/AddTimeSlotDialog";
@@ -88,6 +98,8 @@ export default function StaffSchedule() {
   const [cellDialog, setCellDialog] = useState<CellDialog | null>(null);
   const [addSlotOpen, setAddSlotOpen] = useState(false);
   const [addEventOpen, setAddEventOpen] = useState(false);
+  const [slotToDelete, setSlotToDelete] = useState<TimeSlot | null>(null);
+  const [slotDeleteImpact, setSlotDeleteImpact] = useState<{ assignments: number; events: number }>({ assignments: 0, events: 0 });
   const [copying, setCopying] = useState(false);
   const [copyDialogOpen, setCopyDialogOpen] = useState(false);
   const [copyTargetMonth, setCopyTargetMonth] = useState(selectedMonth === 12 ? 1 : selectedMonth + 1);
@@ -482,15 +494,33 @@ export default function StaffSchedule() {
     fetchData();
   };
 
-  const deleteTimeSlot = async (slot: TimeSlot) => {
+  const requestDeleteTimeSlot = async (slot: TimeSlot) => {
+    // Count impacted rows across ALL weeks of this month so admin sees the real impact
+    const { data } = await supabase
+      .from("staff_schedules")
+      .select("staff_id, event_name")
+      .eq("schedule_month", selectedMonth)
+      .eq("schedule_year", selectedYear)
+      .eq("start_time", slot.start_time)
+      .eq("end_time", slot.end_time)
+      .eq("is_time_slot_marker", false);
+    const assignments = (data ?? []).filter((r: any) => r.staff_id && !r.event_name).length;
+    const events = (data ?? []).filter((r: any) => r.event_name).length;
+    setSlotDeleteImpact({ assignments, events });
+    setSlotToDelete(slot);
+  };
+
+  const confirmDeleteTimeSlot = async () => {
+    if (!slotToDelete) return;
     await supabase
       .from("staff_schedules")
       .delete()
-      .eq("start_time", slot.start_time)
-      .eq("end_time", slot.end_time)
+      .eq("start_time", slotToDelete.start_time)
+      .eq("end_time", slotToDelete.end_time)
       .eq("schedule_month", selectedMonth)
       .eq("schedule_year", selectedYear);
-    toast({ title: "Time slot removed" });
+    toast({ title: "Time slot removed", description: "Semua penugasan & event di slot ini juga ikut terhapus." });
+    setSlotToDelete(null);
     fetchData();
   };
 
@@ -921,7 +951,7 @@ export default function StaffSchedule() {
                           variant="ghost"
                           size="icon"
                           className="h-6 w-6 text-destructive"
-                          onClick={() => deleteTimeSlot(slot)}
+                          onClick={() => requestDeleteTimeSlot(slot)}
                         >
                           <Trash2 className="h-3 w-3" />
                         </Button>
@@ -1071,6 +1101,32 @@ export default function StaffSchedule() {
         scheduleYear={selectedYear}
         weekNumber={selectedWeek}
       />
+
+      <AlertDialog open={!!slotToDelete} onOpenChange={(open) => !open && setSlotToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus Time Slot?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Slot <strong>{slotToDelete && formatTime(slotToDelete.start_time)}–{slotToDelete && formatTime(slotToDelete.end_time)}</strong> akan dihapus dari {MONTH_NAMES[selectedMonth]} {selectedYear}.
+              {(slotDeleteImpact.assignments > 0 || slotDeleteImpact.events > 0) ? (
+                <>
+                  {" "}Ini juga akan menghapus <strong>{slotDeleteImpact.assignments}</strong> penugasan staff
+                  {slotDeleteImpact.events > 0 && <> dan <strong>{slotDeleteImpact.events}</strong> event</>}
+                  {" "}di seluruh minggu pada bulan ini. Tindakan ini tidak bisa dibatalkan.
+                </>
+              ) : (
+                <> Tidak ada penugasan/event di slot ini.</>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDeleteTimeSlot} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Hapus
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   );
 }
