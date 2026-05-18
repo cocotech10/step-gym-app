@@ -81,6 +81,7 @@ export default function StaffSchedule() {
   const now = new Date();
   const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+  const [selectedWeek, setSelectedWeek] = useState<number>(() => getCurrentWeekOfMonth(now.getMonth() + 1, now.getFullYear()));
   const [timeSlots, setTimeSlots] = useState<TimeSlot[]>([]);
   const [scheduleEntries, setScheduleEntries] = useState<ScheduleEntry[]>([]);
   const [scheduleEvents, setScheduleEvents] = useState<ScheduleEvent[]>([]);
@@ -91,10 +92,18 @@ export default function StaffSchedule() {
   const [copyDialogOpen, setCopyDialogOpen] = useState(false);
   const [copyTargetMonth, setCopyTargetMonth] = useState(selectedMonth === 12 ? 1 : selectedMonth + 1);
   const [copyTargetYear, setCopyTargetYear] = useState(selectedMonth === 12 ? selectedYear + 1 : selectedYear);
+  const [copyTargetWeek, setCopyTargetWeek] = useState<number>(1);
   const [autoScheduling, setAutoScheduling] = useState(false);
   const [autoScheduleDialogOpen, setAutoScheduleDialogOpen] = useState(false);
   const [useRatioRule, setUseRatioRule] = useState(true);
   const { toast } = useToast();
+
+  const weeksOfMonth = useMemo(() => getWeeksOfMonth(selectedMonth, selectedYear), [selectedMonth, selectedYear]);
+
+  // Clamp selectedWeek when month changes (e.g., new month has fewer weeks)
+  useEffect(() => {
+    if (selectedWeek > weeksOfMonth.length) setSelectedWeek(weeksOfMonth.length);
+  }, [weeksOfMonth, selectedWeek]);
 
   const fetchData = useCallback(async () => {
     const { data } = await supabase
