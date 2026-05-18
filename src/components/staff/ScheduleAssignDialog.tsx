@@ -24,6 +24,7 @@ interface ScheduleAssignDialogProps {
   onSaved: () => void;
   scheduleMonth: number;
   scheduleYear: number;
+  weekNumber: number;
   timeSlots: TimeSlot[];
   scheduleEntries: ScheduleEntry[];
 }
