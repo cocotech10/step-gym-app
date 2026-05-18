@@ -558,6 +558,7 @@ export default function StaffSchedule() {
                 class_category: category,
                 schedule_month: selectedMonth,
                 schedule_year: selectedYear,
+                week_number: selectedWeek,
               });
             }
           }
