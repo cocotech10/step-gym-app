@@ -665,6 +665,29 @@ export default function StaffSchedule() {
           </Button>
         </div>
 
+        {/* Week tabs */}
+        <div className="flex items-center justify-center gap-1 flex-wrap">
+          {weeksOfMonth.map((w) => {
+            const active = w.num === selectedWeek;
+            return (
+              <button
+                key={w.num}
+                onClick={() => setSelectedWeek(w.num)}
+                className={`px-3 py-1.5 rounded-md text-sm transition-colors border ${
+                  active
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-background text-foreground/70 border-border hover:bg-muted"
+                }`}
+              >
+                <span className="font-medium">Week {w.num}</span>
+                <span className={`ml-2 text-xs ${active ? "opacity-90" : "text-muted-foreground"}`}>
+                  {formatWeekRange(w)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
         <div className="overflow-x-auto border rounded-lg">
           <table className="w-full text-sm">
             <thead>
