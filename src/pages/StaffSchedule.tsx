@@ -462,6 +462,7 @@ export default function StaffSchedule() {
         class_category: string;
         schedule_month: number;
         schedule_year: number;
+        week_number: number;
       }[] = [];
 
       // 4. Iterate each cell: timeslot × category × day
