@@ -42,9 +42,10 @@ interface AddEventDialogProps {
   timeSlots: TimeSlot[];
   scheduleMonth: number;
   scheduleYear: number;
+  weekNumber: number;
 }
 
-export function AddEventDialog({ open, onOpenChange, onAdded, timeSlots, scheduleMonth, scheduleYear }: AddEventDialogProps) {
+export function AddEventDialog({ open, onOpenChange, onAdded, timeSlots, scheduleMonth, scheduleYear, weekNumber }: AddEventDialogProps) {
   const [name, setName] = useState("");
   const [dayOfWeek, setDayOfWeek] = useState<number>(6);
   const [selectedSlotId, setSelectedSlotId] = useState("");
