@@ -78,6 +78,7 @@ export function AddEventDialog({ open, onOpenChange, onAdded, timeSlots, schedul
         class_category: cat,
         schedule_month: scheduleMonth,
         schedule_year: scheduleYear,
+        week_number: weekNumber,
       }));
       const { error } = await supabase.from("staff_schedules").insert(rows as any);
       if (error) throw error;
