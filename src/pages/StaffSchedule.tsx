@@ -98,6 +98,8 @@ export default function StaffSchedule() {
   const [cellDialog, setCellDialog] = useState<CellDialog | null>(null);
   const [addSlotOpen, setAddSlotOpen] = useState(false);
   const [addEventOpen, setAddEventOpen] = useState(false);
+  const [slotToDelete, setSlotToDelete] = useState<TimeSlot | null>(null);
+  const [slotDeleteImpact, setSlotDeleteImpact] = useState<{ assignments: number; events: number }>({ assignments: 0, events: 0 });
   const [copying, setCopying] = useState(false);
   const [copyDialogOpen, setCopyDialogOpen] = useState(false);
   const [copyTargetMonth, setCopyTargetMonth] = useState(selectedMonth === 12 ? 1 : selectedMonth + 1);
