@@ -494,15 +494,33 @@ export default function StaffSchedule() {
     fetchData();
   };
 
-  const deleteTimeSlot = async (slot: TimeSlot) => {
+  const requestDeleteTimeSlot = async (slot: TimeSlot) => {
+    // Count impacted rows across ALL weeks of this month so admin sees the real impact
+    const { data } = await supabase
+      .from("staff_schedules")
+      .select("staff_id, event_name")
+      .eq("schedule_month", selectedMonth)
+      .eq("schedule_year", selectedYear)
+      .eq("start_time", slot.start_time)
+      .eq("end_time", slot.end_time)
+      .eq("is_time_slot_marker", false);
+    const assignments = (data ?? []).filter((r: any) => r.staff_id && !r.event_name).length;
+    const events = (data ?? []).filter((r: any) => r.event_name).length;
+    setSlotDeleteImpact({ assignments, events });
+    setSlotToDelete(slot);
+  };
+
+  const confirmDeleteTimeSlot = async () => {
+    if (!slotToDelete) return;
     await supabase
       .from("staff_schedules")
       .delete()
-      .eq("start_time", slot.start_time)
-      .eq("end_time", slot.end_time)
+      .eq("start_time", slotToDelete.start_time)
+      .eq("end_time", slotToDelete.end_time)
       .eq("schedule_month", selectedMonth)
       .eq("schedule_year", selectedYear);
-    toast({ title: "Time slot removed" });
+    toast({ title: "Time slot removed", description: "Semua penugasan & event di slot ini juga ikut terhapus." });
+    setSlotToDelete(null);
     fetchData();
   };
 
