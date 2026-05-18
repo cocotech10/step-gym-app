@@ -956,6 +956,7 @@ export default function StaffSchedule() {
         timeSlots={timeSlots}
         scheduleMonth={selectedMonth}
         scheduleYear={selectedYear}
+        weekNumber={selectedWeek}
       />
     </DashboardLayout>
   );
