@@ -42,6 +42,7 @@ export function ScheduleAssignDialog({
   onSaved,
   scheduleMonth,
   scheduleYear,
+  weekNumber,
   timeSlots,
   scheduleEntries,
 }: ScheduleAssignDialogProps) {
