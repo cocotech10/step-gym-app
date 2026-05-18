@@ -115,6 +115,27 @@ const tools = [
   {
     type: "function",
     function: {
+      name: "query_staff_schedule",
+      description:
+        "Query the staff teaching schedule. Returns per-staff aggregates (sessions count, total hours, days worked, classes taught) AND optionally raw rows. Each row represents one teaching slot (staff_name × day_of_week × start_time-end_time × class_category × week_number). Use this to answer 'how many times did teacher X teach in month/week Y', 'who taught the most', 'which classes is teacher X assigned to', etc. Filters can be combined.",
+      parameters: {
+        type: "object",
+        properties: {
+          schedule_month: { type: "integer", minimum: 1, maximum: 12, description: "Month (1-12). Required for meaningful results." },
+          schedule_year: { type: "integer", description: "Year, e.g. 2026. Defaults to current year if omitted." },
+          week_number: { type: "integer", minimum: 1, maximum: 6, description: "Week of month (1-6). Omit to aggregate across all weeks of the month." },
+          staff_name: { type: "string", description: "Partial staff name filter (case-insensitive)." },
+          class_category: { type: "string", enum: ["BABY", "TODDLER", "KIDS", "PRETEEN"] },
+          day_of_week: { type: "integer", minimum: 1, maximum: 6, description: "1=Mon, 2=Tue, ..., 6=Sat." },
+          include_rows: { type: "boolean", default: false, description: "If true, also include the raw schedule rows (capped). Set true only when the user wants details." },
+        },
+        required: ["schedule_month"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "generate_pdf_report",
       description: "Generate a downloadable PDF report.",
       parameters: {
