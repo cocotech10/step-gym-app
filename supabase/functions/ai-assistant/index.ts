@@ -423,7 +423,18 @@ CONTEXT:
 
 STAFF SCHEDULE:
 - Schedules are organized per month, with separate week tabs (Week 1..5) within each month for staff rotations.
-- To answer "how many times/hours did teacher X teach in month/week Y", call query_staff_schedule with schedule_month (and optional week_number). The result already contains a per_staff aggregate with sessions, total_hours, classes, and weeks_active — use those numbers directly instead of recounting rows.
+- ALWAYS call query_staff_schedule with the MOST SPECIFIC filters the user mentioned:
+  • Specific teacher → pass staff_name (partial, case-insensitive).
+  • Month mentioned → pass schedule_month (1-12); add schedule_year if mentioned.
+  • Specific week (e.g. "minggu ke-2") → pass week_number.
+  • Class (BABY/TODDLER/KIDS/PRETEEN) → pass class_category.
+  • Specific day → pass day_of_week (1=Mon..6=Sat).
+- READING THE RESULT:
+  • When you passed staff_name, ALWAYS use \`matched_staff\` as the answer. NEVER report \`totals.*\` in that case — totals are across ALL staff and will be wrong for a single-teacher question.
+  • \`matched_staff.sessions\` = jumlah kali mengajar. \`matched_staff.total_hours\` = total jam.
+  • Use \`sessions_by_week\`, \`sessions_by_class\`, \`sessions_by_day\` for per-week / per-class / per-day breakdowns.
+  • If \`matched_staff.found\` is false → say no schedule was found for that name in that period; do NOT fall back to totals.
+  • If \`matched_staff.multiple_matches\` is set → ask the user which one (list the candidates) instead of summing.
 - 1 "session" = 1 scheduled slot. day_of_week: 1=Mon..6=Sat.
 
 LANGUAGE:
