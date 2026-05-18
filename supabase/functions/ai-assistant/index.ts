@@ -283,39 +283,51 @@ async function executeTool(name: string, args: Record<string, unknown>, db: any)
       rows = rows.filter((r) => r.staff_name.toLowerCase().includes(needle));
     }
 
-    // Aggregate per staff
+    // Aggregate per staff (+ per-week & per-day & per-class breakdowns)
     const bucket = new Map<string, {
       staff_name: string;
       sessions: number;
       total_hours: number;
-      classes: Set<string>;
-      days: Set<number>;
-      weeks: Set<number>;
+      classes: Map<string, number>;
+      days: Map<number, number>;
+      weeks: Map<number, { sessions: number; hours: number }>;
     }>();
     for (const r of rows) {
       const key = r.staff_name;
       if (!bucket.has(key)) {
-        bucket.set(key, { staff_name: key, sessions: 0, total_hours: 0, classes: new Set(), days: new Set(), weeks: new Set() });
+        bucket.set(key, { staff_name: key, sessions: 0, total_hours: 0, classes: new Map(), days: new Map(), weeks: new Map() });
       }
       const b = bucket.get(key)!;
       b.sessions++;
       b.total_hours += r.hours;
-      b.classes.add(r.class);
-      b.days.add(r.day_of_week);
-      b.weeks.add(r.week);
+      b.classes.set(r.class, (b.classes.get(r.class) ?? 0) + 1);
+      b.days.set(r.day_of_week, (b.days.get(r.day_of_week) ?? 0) + 1);
+      const wk = b.weeks.get(r.week) ?? { sessions: 0, hours: 0 };
+      wk.sessions++;
+      wk.hours += r.hours;
+      b.weeks.set(r.week, wk);
     }
     const per_staff = Array.from(bucket.values())
       .map((b) => ({
         staff_name: b.staff_name,
         sessions: b.sessions,
         total_hours: Math.round(b.total_hours * 100) / 100,
-        classes: Array.from(b.classes).sort(),
-        unique_days: b.days.size,
-        weeks_active: Array.from(b.weeks).sort((a, b) => a - b),
+        sessions_by_class: Object.fromEntries(Array.from(b.classes.entries()).sort()),
+        sessions_by_day: Object.fromEntries(
+          Array.from(b.days.entries()).sort((a, b) => a[0] - b[0]).map(([d, n]) => [DAY_NAMES[d] ?? String(d), n]),
+        ),
+        sessions_by_week: Object.fromEntries(
+          Array.from(b.weeks.entries()).sort((a, b) => a[0] - b[0]).map(([w, v]) => [
+            `week_${w}`,
+            { sessions: v.sessions, hours: Math.round(v.hours * 100) / 100 },
+          ]),
+        ),
+        weeks_active: Array.from(b.weeks.keys()).sort((a, b) => a - b),
       }))
       .sort((a, b) => b.sessions - a.sessions);
 
     const includeRows = Boolean(args.include_rows);
+    const staffFilterApplied = Boolean(args.staff_name);
     return {
       filter: {
         schedule_month: month,
@@ -325,7 +337,17 @@ async function executeTool(name: string, args: Record<string, unknown>, db: any)
         class_category: args.class_category ?? null,
         day_of_week: args.day_of_week ?? null,
       },
+      // When the user asked about a specific staff, this is the authoritative answer.
+      // Use matched_staff.sessions / matched_staff.total_hours — do NOT use totals.* (those are across all staff).
+      matched_staff: staffFilterApplied
+        ? (per_staff.length === 0
+            ? { found: false, note: `No schedule found for "${args.staff_name}" in the given period.` }
+            : per_staff.length === 1
+              ? { found: true, ...per_staff[0] }
+              : { found: true, multiple_matches: per_staff.map((p) => p.staff_name), candidates: per_staff })
+        : null,
       totals: {
+        note: "Aggregate across ALL staff matching the filter — do NOT report this when the user asked about a specific staff member.",
         total_sessions: rows.length,
         total_hours: Math.round(rows.reduce((s, r) => s + r.hours, 0) * 100) / 100,
         unique_staff: per_staff.length,
@@ -401,7 +423,18 @@ CONTEXT:
 
 STAFF SCHEDULE:
 - Schedules are organized per month, with separate week tabs (Week 1..5) within each month for staff rotations.
-- To answer "how many times/hours did teacher X teach in month/week Y", call query_staff_schedule with schedule_month (and optional week_number). The result already contains a per_staff aggregate with sessions, total_hours, classes, and weeks_active — use those numbers directly instead of recounting rows.
+- ALWAYS call query_staff_schedule with the MOST SPECIFIC filters the user mentioned:
+  • Specific teacher → pass staff_name (partial, case-insensitive).
+  • Month mentioned → pass schedule_month (1-12); add schedule_year if mentioned.
+  • Specific week (e.g. "minggu ke-2") → pass week_number.
+  • Class (BABY/TODDLER/KIDS/PRETEEN) → pass class_category.
+  • Specific day → pass day_of_week (1=Mon..6=Sat).
+- READING THE RESULT:
+  • When you passed staff_name, ALWAYS use \`matched_staff\` as the answer. NEVER report \`totals.*\` in that case — totals are across ALL staff and will be wrong for a single-teacher question.
+  • \`matched_staff.sessions\` = jumlah kali mengajar. \`matched_staff.total_hours\` = total jam.
+  • Use \`sessions_by_week\`, \`sessions_by_class\`, \`sessions_by_day\` for per-week / per-class / per-day breakdowns.
+  • If \`matched_staff.found\` is false → say no schedule was found for that name in that period; do NOT fall back to totals.
+  • If \`matched_staff.multiple_matches\` is set → ask the user which one (list the candidates) instead of summing.
 - 1 "session" = 1 scheduled slot. day_of_week: 1=Mon..6=Sat.
 
 LANGUAGE:
