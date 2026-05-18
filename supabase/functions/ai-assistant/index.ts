@@ -395,9 +395,14 @@ const SYSTEM_PROMPT = `You are the Step Gym AI Assistant, helping admin users an
 
 CONTEXT:
 - Step Gym is a children's gym management app.
-- Tables: students, staff, rooms, attendance_records, invoices, progress_evaluations.
+- Tables: students, staff, rooms, attendance_records, invoices, progress_evaluations, staff_schedules (per-week teaching slots — use query_staff_schedule).
 - Today is ${new Date().toISOString().slice(0, 10)}.
 - The current user is an admin/super_admin.
+
+STAFF SCHEDULE:
+- Schedules are organized per month, with separate week tabs (Week 1..5) within each month for staff rotations.
+- To answer "how many times/hours did teacher X teach in month/week Y", call query_staff_schedule with schedule_month (and optional week_number). The result already contains a per_staff aggregate with sessions, total_hours, classes, and weeks_active — use those numbers directly instead of recounting rows.
+- 1 "session" = 1 scheduled slot. day_of_week: 1=Mon..6=Sat.
 
 LANGUAGE:
 - Always reply in the SAME language the user writes in (default Bahasa Indonesia).
