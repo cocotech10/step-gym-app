@@ -115,6 +115,27 @@ const tools = [
   {
     type: "function",
     function: {
+      name: "query_staff_schedule",
+      description:
+        "Query the staff teaching schedule. Returns per-staff aggregates (sessions count, total hours, days worked, classes taught) AND optionally raw rows. Each row represents one teaching slot (staff_name × day_of_week × start_time-end_time × class_category × week_number). Use this to answer 'how many times did teacher X teach in month/week Y', 'who taught the most', 'which classes is teacher X assigned to', etc. Filters can be combined.",
+      parameters: {
+        type: "object",
+        properties: {
+          schedule_month: { type: "integer", minimum: 1, maximum: 12, description: "Month (1-12). Required for meaningful results." },
+          schedule_year: { type: "integer", description: "Year, e.g. 2026. Defaults to current year if omitted." },
+          week_number: { type: "integer", minimum: 1, maximum: 6, description: "Week of month (1-6). Omit to aggregate across all weeks of the month." },
+          staff_name: { type: "string", description: "Partial staff name filter (case-insensitive)." },
+          class_category: { type: "string", enum: ["BABY", "TODDLER", "KIDS", "PRETEEN"] },
+          day_of_week: { type: "integer", minimum: 1, maximum: 6, description: "1=Mon, 2=Tue, ..., 6=Sat." },
+          include_rows: { type: "boolean", default: false, description: "If true, also include the raw schedule rows (capped). Set true only when the user wants details." },
+        },
+        required: ["schedule_month"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "generate_pdf_report",
       description: "Generate a downloadable PDF report.",
       parameters: {
@@ -223,6 +244,97 @@ async function executeTool(name: string, args: Record<string, unknown>, db: any)
     return { count: data?.length ?? 0, rows: data ?? [] };
   }
 
+  if (name === "query_staff_schedule") {
+    const month = Number(args.schedule_month);
+    const year = Number(args.schedule_year ?? new Date().getFullYear());
+    let q = db.from("staff_schedules")
+      .select("day_of_week, start_time, end_time, class_category, week_number, event_name, is_time_slot_marker, staff:staff_id(name)")
+      .eq("schedule_month", month)
+      .eq("schedule_year", year)
+      .eq("is_time_slot_marker", false)
+      .not("staff_id", "is", null)
+      .is("event_name", null);
+    if (args.week_number !== undefined) q = q.eq("week_number", Number(args.week_number));
+    if (args.class_category) q = q.eq("class_category", args.class_category as string);
+    if (args.day_of_week !== undefined) q = q.eq("day_of_week", Number(args.day_of_week));
+    const { data, error } = await q.limit(5000);
+    if (error) throw error;
+
+    const DAY_NAMES = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const toMin = (t: string) => {
+      const [h, m] = String(t).split(":").map(Number);
+      return (h || 0) * 60 + (m || 0);
+    };
+
+    // deno-lint-ignore no-explicit-any
+    let rows: any[] = (data ?? []).map((r: any) => ({
+      staff_name: r.staff?.name ?? "Unknown",
+      day: DAY_NAMES[r.day_of_week] ?? String(r.day_of_week),
+      day_of_week: r.day_of_week,
+      start_time: String(r.start_time).slice(0, 5),
+      end_time: String(r.end_time).slice(0, 5),
+      class: r.class_category,
+      week: r.week_number,
+      hours: Math.max(0, (toMin(r.end_time) - toMin(r.start_time)) / 60),
+    }));
+
+    if (args.staff_name) {
+      const needle = String(args.staff_name).toLowerCase();
+      rows = rows.filter((r) => r.staff_name.toLowerCase().includes(needle));
+    }
+
+    // Aggregate per staff
+    const bucket = new Map<string, {
+      staff_name: string;
+      sessions: number;
+      total_hours: number;
+      classes: Set<string>;
+      days: Set<number>;
+      weeks: Set<number>;
+    }>();
+    for (const r of rows) {
+      const key = r.staff_name;
+      if (!bucket.has(key)) {
+        bucket.set(key, { staff_name: key, sessions: 0, total_hours: 0, classes: new Set(), days: new Set(), weeks: new Set() });
+      }
+      const b = bucket.get(key)!;
+      b.sessions++;
+      b.total_hours += r.hours;
+      b.classes.add(r.class);
+      b.days.add(r.day_of_week);
+      b.weeks.add(r.week);
+    }
+    const per_staff = Array.from(bucket.values())
+      .map((b) => ({
+        staff_name: b.staff_name,
+        sessions: b.sessions,
+        total_hours: Math.round(b.total_hours * 100) / 100,
+        classes: Array.from(b.classes).sort(),
+        unique_days: b.days.size,
+        weeks_active: Array.from(b.weeks).sort((a, b) => a - b),
+      }))
+      .sort((a, b) => b.sessions - a.sessions);
+
+    const includeRows = Boolean(args.include_rows);
+    return {
+      filter: {
+        schedule_month: month,
+        schedule_year: year,
+        week_number: args.week_number ?? "all weeks",
+        staff_name: args.staff_name ?? null,
+        class_category: args.class_category ?? null,
+        day_of_week: args.day_of_week ?? null,
+      },
+      totals: {
+        total_sessions: rows.length,
+        total_hours: Math.round(rows.reduce((s, r) => s + r.hours, 0) * 100) / 100,
+        unique_staff: per_staff.length,
+      },
+      per_staff,
+      rows: includeRows ? rows.slice(0, 1000) : undefined,
+    };
+  }
+
   if (name === "generate_pdf_report") {
     const title = String(args.title ?? "Report");
     const subtitle = args.subtitle ? String(args.subtitle) : "";
@@ -283,9 +395,14 @@ const SYSTEM_PROMPT = `You are the Step Gym AI Assistant, helping admin users an
 
 CONTEXT:
 - Step Gym is a children's gym management app.
-- Tables: students, staff, rooms, attendance_records, invoices, progress_evaluations.
+- Tables: students, staff, rooms, attendance_records, invoices, progress_evaluations, staff_schedules (per-week teaching slots — use query_staff_schedule).
 - Today is ${new Date().toISOString().slice(0, 10)}.
 - The current user is an admin/super_admin.
+
+STAFF SCHEDULE:
+- Schedules are organized per month, with separate week tabs (Week 1..5) within each month for staff rotations.
+- To answer "how many times/hours did teacher X teach in month/week Y", call query_staff_schedule with schedule_month (and optional week_number). The result already contains a per_staff aggregate with sessions, total_hours, classes, and weeks_active — use those numbers directly instead of recounting rows.
+- 1 "session" = 1 scheduled slot. day_of_week: 1=Mon..6=Sat.
 
 LANGUAGE:
 - Always reply in the SAME language the user writes in (default Bahasa Indonesia).
