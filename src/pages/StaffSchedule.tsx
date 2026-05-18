@@ -166,6 +166,57 @@ export default function StaffSchedule() {
     fetchData();
   }, [fetchData]);
 
+  // Fetch active staff list once for the filter dropdown
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase
+        .from("staff")
+        .select("id, name")
+        .eq("status", "active")
+        .order("name");
+      setStaffList(data ?? []);
+    })();
+  }, []);
+
+  // Fetch all month rows for the filtered staff (across all weeks) for the monthly count
+  useEffect(() => {
+    if (filterStaffId === "all") {
+      setMonthlyStaffEntries([]);
+      return;
+    }
+    (async () => {
+      const { data } = await supabase
+        .from("staff_schedules")
+        .select("day_of_week, start_time, end_time, class_category, week_number")
+        .eq("schedule_month", selectedMonth)
+        .eq("schedule_year", selectedYear)
+        .eq("staff_id", filterStaffId)
+        .eq("is_time_slot_marker", false)
+        .is("event_name", null);
+      setMonthlyStaffEntries(data ?? []);
+    })();
+  }, [filterStaffId, selectedMonth, selectedYear, scheduleEntries]);
+
+  const toMinutes = (t: string) => {
+    const [h, m] = String(t).split(":").map(Number);
+    return (h || 0) * 60 + (m || 0);
+  };
+
+  const filteredStaff = staffList.find((s) => s.id === filterStaffId);
+  const weekSessions = filterStaffId === "all"
+    ? 0
+    : scheduleEntries.filter((e) => e.staff_id === filterStaffId).length;
+  const weekHours = filterStaffId === "all"
+    ? 0
+    : scheduleEntries
+        .filter((e) => e.staff_id === filterStaffId)
+        .reduce((s, e) => s + Math.max(0, (toMinutes(e.end_time) - toMinutes(e.start_time)) / 60), 0);
+  const monthSessions = monthlyStaffEntries.length;
+  const monthHours = monthlyStaffEntries.reduce(
+    (s, e) => s + Math.max(0, (toMinutes(e.end_time) - toMinutes(e.start_time)) / 60),
+    0,
+  );
+
   useEffect(() => {
     const handler = () => fetchData();
     window.addEventListener("schedule:refresh", handler);
