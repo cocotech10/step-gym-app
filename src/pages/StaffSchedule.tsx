@@ -1101,6 +1101,32 @@ export default function StaffSchedule() {
         scheduleYear={selectedYear}
         weekNumber={selectedWeek}
       />
+
+      <AlertDialog open={!!slotToDelete} onOpenChange={(open) => !open && setSlotToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus Time Slot?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Slot <strong>{slotToDelete && formatTime(slotToDelete.start_time)}–{slotToDelete && formatTime(slotToDelete.end_time)}</strong> akan dihapus dari {MONTH_NAMES[selectedMonth]} {selectedYear}.
+              {(slotDeleteImpact.assignments > 0 || slotDeleteImpact.events > 0) ? (
+                <>
+                  {" "}Ini juga akan menghapus <strong>{slotDeleteImpact.assignments}</strong> penugasan staff
+                  {slotDeleteImpact.events > 0 && <> dan <strong>{slotDeleteImpact.events}</strong> event</>}
+                  {" "}di seluruh minggu pada bulan ini. Tindakan ini tidak bisa dibatalkan.
+                </>
+              ) : (
+                <> Tidak ada penugasan/event di slot ini.</>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDeleteTimeSlot} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Hapus
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   );
 }
