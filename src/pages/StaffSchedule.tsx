@@ -846,34 +846,55 @@ export default function StaffSchedule() {
       </div>
 
       <Dialog open={copyDialogOpen} onOpenChange={setCopyDialogOpen}>
-        <DialogContent className="sm:max-w-[360px]">
+        <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
-            <DialogTitle>Copy Schedule To</DialogTitle>
+            <DialogTitle>Copy Week Schedule</DialogTitle>
+            <DialogDescription>
+              Copy <strong>Week {selectedWeek}</strong> of {MONTH_NAMES[selectedMonth]} {selectedYear} to another week.
+              Existing assignments in the target week will be replaced.
+            </DialogDescription>
           </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            Copy all entries from <strong>{MONTH_NAMES[selectedMonth]} {selectedYear}</strong> to:
-          </p>
-          <div className="flex gap-2">
-            <Select value={String(copyTargetMonth)} onValueChange={(v) => setCopyTargetMonth(Number(v))}>
-              <SelectTrigger className="flex-1">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {MONTH_NAMES.slice(1).map((name, i) => (
-                  <SelectItem key={i + 1} value={String(i + 1)}>{name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={String(copyTargetYear)} onValueChange={(v) => setCopyTargetYear(Number(v))}>
-              <SelectTrigger className="w-[100px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Array.from({ length: 5 }, (_, i) => selectedYear - 1 + i).map((y) => (
-                  <SelectItem key={y} value={String(y)}>{y}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="space-y-3">
+            <div>
+              <Label className="text-xs text-muted-foreground">Target Month</Label>
+              <div className="flex gap-2 mt-1">
+                <Select value={String(copyTargetMonth)} onValueChange={(v) => setCopyTargetMonth(Number(v))}>
+                  <SelectTrigger className="flex-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MONTH_NAMES.slice(1).map((name, i) => (
+                      <SelectItem key={i + 1} value={String(i + 1)}>{name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select value={String(copyTargetYear)} onValueChange={(v) => setCopyTargetYear(Number(v))}>
+                  <SelectTrigger className="w-[100px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from({ length: 5 }, (_, i) => selectedYear - 1 + i).map((y) => (
+                      <SelectItem key={y} value={String(y)}>{y}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div>
+              <Label className="text-xs text-muted-foreground">Target Week</Label>
+              <Select value={String(copyTargetWeek)} onValueChange={(v) => setCopyTargetWeek(Number(v))}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {getWeeksOfMonth(copyTargetMonth, copyTargetYear).map((w) => (
+                    <SelectItem key={w.num} value={String(w.num)}>
+                      Week {w.num} — {formatWeekRange(w)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCopyDialogOpen(false)}>Cancel</Button>
