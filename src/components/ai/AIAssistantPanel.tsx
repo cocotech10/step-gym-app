@@ -42,7 +42,7 @@ function downloadPdf(pdf: PdfAttachment) {
   URL.revokeObjectURL(url);
 }
 
-export function AIAssistantPanel() {
+export function AIAssistantPanel({ hideHeader = false }: { hideHeader?: boolean } = {}) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
