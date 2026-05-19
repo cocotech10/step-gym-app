@@ -98,22 +98,32 @@ export function AIAssistantPanel({ hideHeader = false }: { hideHeader?: boolean 
 
   return (
     <div className="flex flex-col h-full min-h-0">
-      <div className="flex items-center justify-between pb-2 border-b">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-blue-600" />
-          <span className="text-sm font-semibold">Step AI</span>
+      {!hideHeader && (
+        <div className="flex items-center justify-between pb-2 border-b">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-blue-600" />
+            <span className="text-sm font-semibold">Step AI</span>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={reset}
+            disabled={sending || messages.length === 0}
+            className="h-7 text-xs"
+          >
+            <RefreshCw className="h-3 w-3 mr-1" />
+            New Chat
+          </Button>
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={reset}
-          disabled={sending || messages.length === 0}
-          className="h-7 text-xs"
-        >
-          <RefreshCw className="h-3 w-3 mr-1" />
-          New Chat
-        </Button>
-      </div>
+      )}
+      {hideHeader && messages.length > 0 && (
+        <div className="flex justify-end pb-2">
+          <Button variant="ghost" size="sm" onClick={reset} disabled={sending} className="h-7 text-xs">
+            <RefreshCw className="h-3 w-3 mr-1" />
+            New Chat
+          </Button>
+        </div>
+      )}
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto py-3 space-y-3 min-h-0">
         {messages.length === 0 && (
