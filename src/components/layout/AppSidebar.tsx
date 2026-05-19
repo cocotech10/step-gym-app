@@ -11,8 +11,6 @@ import {
   Target,
   LogOut,
   CalendarClock,
-  Sparkles
-
 } from "lucide-react";
 import logoStep from "@/assets/logo_step.png";
 import { useAuth } from "@/contexts/AuthContext";
@@ -75,28 +73,6 @@ export function AppSidebar() {
           <img src={logoStep} alt="Step Gym" className="h-12 w-auto" />
         </div>
 
-        {/* AI Assistant - admin only, top of menu */}
-        {staffInfo && ["super_admin", "administrator"].includes(staffInfo.role) && (
-          <SidebarGroup className="pb-0">
-            <SidebarGroupContent>
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={isActive("/ai-assistant")}
-                    tooltip="Step AI"
-                    className="bg-blue-600 text-white hover:bg-blue-700 hover:text-white data-[active=true]:bg-blue-700 data-[active=true]:text-white"
-                  >
-                    <NavLink to="/ai-assistant" className="!justify-center group-data-[collapsible=icon]:!px-0">
-                      <Sparkles className="h-4 w-4 shrink-0" />
-                      <span className="group-data-[collapsible=icon]:hidden">Step AI</span>
-                    </NavLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        )}
 
         <SidebarGroup>
           <Collapsible defaultOpen={isStudentMenuActive || (!isBillingMenuActive && !isStaffMenuActive)}>
