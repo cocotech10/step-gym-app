@@ -125,7 +125,7 @@ const tools = [
           schedule_year: { type: "integer", description: "Year, e.g. 2026. Defaults to current year if omitted." },
           week_number: { type: "integer", minimum: 1, maximum: 6, description: "Week of month (1-6). Omit to aggregate across all weeks of the month." },
           staff_name: { type: "string", description: "Partial staff name filter (case-insensitive)." },
-          class_category: { type: "string", enum: ["BABY", "TODDLER", "KIDS", "PRETEEN"] },
+          class_category: { type: "string", enum: ["BABY", "TODDLER", "KIDS", "PRETEEN", "PRIVATE"] },
           day_of_week: { type: "integer", minimum: 1, maximum: 6, description: "1=Mon, 2=Tue, ..., 6=Sat." },
           include_rows: { type: "boolean", default: false, description: "If true, also include the raw schedule rows (capped). Set true only when the user wants details." },
         },
@@ -427,7 +427,7 @@ STAFF SCHEDULE:
   • Specific teacher → pass staff_name (partial, case-insensitive).
   • Month mentioned → pass schedule_month (1-12); add schedule_year if mentioned.
   • Specific week (e.g. "minggu ke-2") → pass week_number.
-  • Class (BABY/TODDLER/KIDS/PRETEEN) → pass class_category.
+  • Class (BABY/TODDLER/KIDS/PRETEEN/PRIVATE) → pass class_category. Note: PRIVATE is a 1-on-1 / private session class with no min-max ratio constraint (like BABY).
   • Specific day → pass day_of_week (1=Mon..6=Sat).
 - READING THE RESULT:
   • When you passed staff_name, ALWAYS use \`matched_staff\` as the answer. NEVER report \`totals.*\` in that case — totals are across ALL staff and will be wrong for a single-teacher question.
