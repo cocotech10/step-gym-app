@@ -22,7 +22,7 @@ import { Room } from "@/types/database";
 import { toast } from "sonner";
 import { Eye, EyeOff, X } from "lucide-react";
 
-const CLASS_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN"] as const;
+const CLASS_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN", "PRIVATE"] as const;
 
 interface AddStaffDialogProps {
   open: boolean;

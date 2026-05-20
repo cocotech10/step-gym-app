@@ -298,7 +298,7 @@ async function loadPreteenBackgrounds(): Promise<{ page1: string; page2: string 
   }
 }
 
-type RoomCategory = "baby" | "toddler" | "kids" | "preteen" | null;
+type RoomCategory = "baby" | "toddler" | "kids" | "preteen" | "private" | null;
 
 // Determine room category from room name
 function getRoomCategory(roomName: string | null | undefined): RoomCategory {
@@ -308,6 +308,7 @@ function getRoomCategory(roomName: string | null | undefined): RoomCategory {
   if (upper.startsWith("TODDLER ")) return "toddler";
   if (upper.startsWith("KIDS ")) return "kids";
   if (upper.startsWith("PRETEEN ")) return "preteen";
+  if (upper.startsWith("PRIVATE ")) return "private";
   return null;
 }
 
@@ -320,7 +321,8 @@ async function preloadAllResources(category?: RoomCategory): Promise<void> {
     ];
     
     // Only load the specific background images needed
-    if (category === "baby") {
+    // PRIVATE reuses the Baby template/background
+    if (category === "baby" || category === "private") {
       baseLoads.push(loadBabyBackgrounds().catch(() => null));
     } else if (category === "toddler") {
       baseLoads.push(loadToddlerBackgrounds().catch(() => null));
@@ -424,13 +426,16 @@ export async function generateProgressReportPDF(data: ReportData): Promise<void>
   const starBase64 = starImageBase64 || await loadStarImage();
   
   // Get background from cache (already preloaded)
-  const isBabyCategory = data.student.room?.name?.startsWith("BABY ") || false;
-  const isToddlerCategory = data.student.room?.name?.startsWith("TODDLER ") || false;
-  const isKidsCategory = data.student.room?.name?.startsWith("KIDS ") || false;
-  const isPreteenCategory = data.student.room?.name?.startsWith("PRETEEN ") || false;
+  const roomName = data.student.room?.name || "";
+  const isBabyCategory = roomName.startsWith("BABY ");
+  const isPrivateCategory = roomName.startsWith("PRIVATE ");
+  const isToddlerCategory = roomName.startsWith("TODDLER ");
+  const isKidsCategory = roomName.startsWith("KIDS ");
+  const isPreteenCategory = roomName.startsWith("PRETEEN ");
   let categoryBackgrounds: { page1: string; page2: string } | null = null;
   
-  if (isBabyCategory) {
+  // PRIVATE reuses the Baby template/background
+  if (isBabyCategory || isPrivateCategory) {
     categoryBackgrounds = babyBgPage1Base64 && babyBgPage2Base64 
       ? { page1: babyBgPage1Base64, page2: babyBgPage2Base64 }
       : null;

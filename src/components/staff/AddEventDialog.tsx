@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
-const CLASS_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN"];
+const CLASS_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN", "PRIVATE"];
 const DAY_OPTIONS = [
   { value: 1, label: "Monday" },
   { value: 2, label: "Tuesday" },

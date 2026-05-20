@@ -19,6 +19,7 @@ export const RATIO_CONFIG: Record<string, { min: number; max: number } | null> =
   KIDS: { min: 4, max: 4 },
   PRETEEN: { min: 4, max: 4 },
   BABY: null,
+  PRIVATE: null,
 };
 
 export function timeToMinutes(t: string): number {
