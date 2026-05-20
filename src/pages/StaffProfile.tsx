@@ -40,13 +40,14 @@ const roleLabels: Record<string, string> = {
   teacher: "Teacher",
 };
 
-const CLASS_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN"] as const;
+const CLASS_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN", "PRIVATE"] as const;
 
 const classCategoryColors: Record<string, string> = {
   BABY: "bg-pink-100 text-pink-700",
   TODDLER: "bg-yellow-100 text-yellow-700",
   KIDS: "bg-blue-100 text-blue-700",
   PRETEEN: "bg-purple-100 text-purple-700",
+  PRIVATE: "bg-emerald-100 text-emerald-700",
 };
 
 export default function StaffProfile() {

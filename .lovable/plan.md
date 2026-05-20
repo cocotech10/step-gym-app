@@ -1,23 +1,21 @@
-## Goal
-Tambahkan kategori kelas baru **PRIVATE**. Untuk student di room dengan prefix `PRIVATE`, progress report menggunakan template/background yang sama dengan Baby class.
+## Status audit
+
+Class PRIVATE sudah terintegrasi di:
+- `src/pages/Rooms.tsx` ✅
+- `src/pages/StaffSchedule.tsx` (kolom jadwal) ✅
+- `src/components/staff/AddStaffDialog.tsx` ✅
+- `src/components/staff/AddEventDialog.tsx` ✅
+- `src/lib/scheduleUtils.ts` (RATIO_CONFIG.PRIVATE = null) ✅
+- `src/lib/generateProgressReportPDF.tsx` (pakai background Baby) ✅
+- `supabase/functions/ai-assistant/index.ts` (enum & system prompt) ✅
+
+## Yang masih kurang (perlu diperbaiki)
+
+1. **`src/pages/StaffProfile.tsx`** — `CLASS_CATEGORIES` & `CLASS_COLORS` belum punya PRIVATE → badge PRIVATE di profil staff tidak punya warna, dan PRIVATE tidak muncul saat edit assignment.
+2. **`src/components/staff/StaffTable.tsx`** — `CLASS_COLORS` belum punya warna untuk PRIVATE → badge PRIVATE di tabel staff tampil tanpa warna khas.
 
 ## Perubahan
+- Tambahkan `"PRIVATE"` ke `CLASS_CATEGORIES` di `StaffProfile.tsx`.
+- Tambahkan entry warna PRIVATE (mis. `bg-emerald-100 text-emerald-700`) di kedua color map (`StaffProfile.tsx` & `StaffTable.tsx`) — beda dari Baby (pink) supaya mudah dibedakan secara visual.
 
-### 1. Daftarkan kategori PRIVATE
-- `src/pages/Rooms.tsx` → `ROOM_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN", "PRIVATE"]`
-- `src/components/staff/AddStaffDialog.tsx` → tambahkan `"PRIVATE"` ke `CLASS_CATEGORIES`
-- `src/components/staff/AddEventDialog.tsx` → tambahkan `"PRIVATE"` ke `CLASS_CATEGORIES`
-- `src/lib/scheduleUtils.ts` → tambahkan `PRIVATE: null` (sama seperti BABY — tanpa ratio constraint, atau gunakan ratio yang sesuai bila perlu)
-
-### 2. Progress Report PDF (`src/lib/generateProgressReportPDF.tsx`)
-- Tambahkan `RoomCategory` type → tambahkan `"private"`.
-- Detection: `if (upper.startsWith("PRIVATE ")) return "private";`
-- Untuk kategori `private`, **gunakan loader & background yang sama dengan baby** (`loadBabyBackgrounds`, `babyBgPage1Base64`, `babyBgPage2Base64`) — tidak perlu file gambar baru.
-- Update blok `isBabyCategory || isPrivateCategory` agar memilih background baby.
-
-### 3. Memory
-- Update `mem://features/rooms/class-management` agar mandatory classes mencantumkan PRIVATE.
-- Update `mem://features/students/progress-report-themes` agar mencatat PRIVATE memakai tema Baby.
-
-## Catatan
-Tidak ada perubahan skema database — `class_category` sudah berupa text array bebas. Tidak ada asset gambar baru yang perlu ditambah karena PRIVATE memakai background Baby.
+Tidak ada perubahan database — `class_category` adalah text bebas dan PRIVATE sudah valid di semua filter/insert.
