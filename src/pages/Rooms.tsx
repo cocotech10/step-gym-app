@@ -73,7 +73,7 @@ interface RoomLesson {
 const HOURS = Array.from({ length: 17 }, (_, i) => i + 6);
 
 // Room categories
-const ROOM_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN"] as const;
+const ROOM_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN", "PRIVATE"] as const;
 type RoomCategory = typeof ROOM_CATEGORIES[number];
 
 export default function Rooms() {
