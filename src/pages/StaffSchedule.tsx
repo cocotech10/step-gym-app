@@ -46,7 +46,7 @@ const getStaffColor = (staffId: string) => {
   return STAFF_TAG_COLORS[Math.abs(hash) % STAFF_TAG_COLORS.length];
 };
 
-const CLASS_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN"];
+const CLASS_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN", "PRIVATE"];
 const DAYS = [1, 2, 3, 4, 5, 6];
 const DAY_NAMES = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH_NAMES = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
