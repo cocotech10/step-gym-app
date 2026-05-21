@@ -121,11 +121,12 @@ export function ScheduleAssignDialog({
     (e) => !(e.start_time === startTime && e.end_time === endTime && e.class_category === classCategory && e.day_of_week === dayOfWeek)
   );
 
-  const availableStaff = staffList.filter((s) => {
-    if (selectedIds.includes(s.id)) return true;
-
-    // Rule: staff can't teach more than 1 class in the same time slot
-    const alreadyInOtherClass = scheduleEntries.some(
+  const getDisabledReason = (s: Staff): string | null => {
+    if (selectedIds.includes(s.id)) return null;
+    if (!s.class_category?.includes(classCategory)) {
+      return `Staff ini tidak memiliki role untuk class ${classCategory}.`;
+    }
+    const conflict = scheduleEntries.find(
       (e) =>
         e.staff_id === s.id &&
         e.day_of_week === dayOfWeek &&
@@ -133,13 +134,11 @@ export function ScheduleAssignDialog({
         e.end_time === endTime &&
         e.class_category !== classCategory
     );
-    if (alreadyInOtherClass) return false;
-
-    return !checkConsecutiveHours(
-      s.id, dayOfWeek, startTime, endTime,
-      entriesExcludingCurrentCell, timeSlots, selectedIds, classCategory
-    );
-  });
+    if (conflict) {
+      return `Staff sudah ditugaskan di class ${conflict.class_category} pada slot waktu yang sama.`;
+    }
+    return null;
+  };
 
   const handleSave = async () => {
     setSaving(true);
