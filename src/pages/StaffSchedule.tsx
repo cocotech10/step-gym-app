@@ -185,6 +185,7 @@ export default function StaffSchedule() {
         .from("staff")
         .select("id, name")
         .eq("status", "active")
+        .eq("role", "teacher")
         .order("name");
       setStaffList(data ?? []);
     })();
@@ -531,7 +532,8 @@ export default function StaffSchedule() {
       const { data: allStaff } = await supabase
         .from("staff")
         .select("id, name, class_category")
-        .eq("status", "active");
+        .eq("status", "active")
+        .eq("role", "teacher");
 
       if (!allStaff || allStaff.length === 0) {
         toast({ title: "No active staff found", variant: "destructive" });
