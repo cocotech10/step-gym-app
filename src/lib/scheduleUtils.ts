@@ -28,38 +28,15 @@ export function timeToMinutes(t: string): number {
 }
 
 export function checkConsecutiveHours(
-  staffId: string,
-  dayOfWeek: number,
-  selectedSlotStart: string,
-  selectedSlotEnd: string,
-  allEntries: ScheduleEntry[],
+  _staffId: string,
+  _dayOfWeek: number,
+  _selectedSlotStart: string,
+  _selectedSlotEnd: string,
+  _allEntries: ScheduleEntry[],
   _timeSlots: TimeSlot[],
   _currentCellStaffIds: string[],
   _classCategory: string
 ): boolean {
-  const staffDayEntries = allEntries.filter(
-    (e) => e.staff_id === staffId && e.day_of_week === dayOfWeek
-  );
-
-  const workingSlots = new Set<string>();
-  staffDayEntries.forEach((e) => workingSlots.add(`${e.start_time}-${e.end_time}`));
-  workingSlots.add(`${selectedSlotStart}-${selectedSlotEnd}`);
-
-  const ranges = Array.from(workingSlots)
-    .map((s) => {
-      const [start, end] = s.split("-");
-      return { start: timeToMinutes(start), end: timeToMinutes(end) };
-    })
-    .sort((a, b) => a.start - b.start);
-
-  const merged: { start: number; end: number }[] = [];
-  for (const r of ranges) {
-    if (merged.length > 0 && r.start <= merged[merged.length - 1].end) {
-      merged[merged.length - 1].end = Math.max(merged[merged.length - 1].end, r.end);
-    } else {
-      merged.push({ ...r });
-    }
-  }
-
-  return merged.some((r) => r.end - r.start > 120);
+  return false;
 }
+
