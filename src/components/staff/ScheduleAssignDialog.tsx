@@ -221,8 +221,15 @@ export function ScheduleAssignDialog({
         </div>
 
         <div className="space-y-2 max-h-60 overflow-y-auto">
-          {staffList.map((s) => {
-            const reason = getDisabledReason(s);
+          {[...staffList]
+            .map((s) => ({ s, reason: getDisabledReason(s) }))
+            .sort((a, b) => {
+              const da = a.reason ? 1 : 0;
+              const db = b.reason ? 1 : 0;
+              if (da !== db) return da - db;
+              return a.s.name.localeCompare(b.s.name);
+            })
+            .map(({ s, reason }) => {
             const disabled = !!reason;
             return (
               <div
@@ -234,7 +241,7 @@ export function ScheduleAssignDialog({
                     toggleStaff(s.id);
                   }
                 }}
-                className={`flex items-center gap-2 p-2 rounded ${disabled ? "opacity-50 cursor-not-allowed bg-muted/30" : "cursor-pointer hover:bg-accent"}`}
+                className={`flex items-center gap-2 p-2 rounded border ${disabled ? "cursor-not-allowed bg-destructive/10 border-destructive/30 text-destructive" : "cursor-pointer hover:bg-accent border-transparent"}`}
                 title={reason ?? ""}
               >
                 <Checkbox
@@ -244,7 +251,7 @@ export function ScheduleAssignDialog({
                   onClick={(e) => e.stopPropagation()}
                 />
                 <span className="text-sm flex-1">{s.name}</span>
-                {disabled && <AlertTriangle className="h-3.5 w-3.5 text-muted-foreground" />}
+                {disabled && <AlertTriangle className="h-3.5 w-3.5" />}
               </div>
             );
           })}
