@@ -60,7 +60,6 @@ export function ScheduleAssignDialog({
       .from("staff")
       .select("id, name, class_category")
       .eq("status", "active")
-      .contains("class_category", [classCategory])
       .order("name")
       .then(({ data }) => {
         if (data) setStaffList(data as Staff[]);
@@ -122,11 +121,12 @@ export function ScheduleAssignDialog({
     (e) => !(e.start_time === startTime && e.end_time === endTime && e.class_category === classCategory && e.day_of_week === dayOfWeek)
   );
 
-  const availableStaff = staffList.filter((s) => {
-    if (selectedIds.includes(s.id)) return true;
-
-    // Rule: staff can't teach more than 1 class in the same time slot
-    const alreadyInOtherClass = scheduleEntries.some(
+  const getDisabledReason = (s: Staff): string | null => {
+    if (selectedIds.includes(s.id)) return null;
+    if (!s.class_category?.includes(classCategory)) {
+      return `Staff ini tidak memiliki role untuk class ${classCategory}.`;
+    }
+    const conflict = scheduleEntries.find(
       (e) =>
         e.staff_id === s.id &&
         e.day_of_week === dayOfWeek &&
@@ -134,13 +134,11 @@ export function ScheduleAssignDialog({
         e.end_time === endTime &&
         e.class_category !== classCategory
     );
-    if (alreadyInOtherClass) return false;
-
-    return !checkConsecutiveHours(
-      s.id, dayOfWeek, startTime, endTime,
-      entriesExcludingCurrentCell, timeSlots, selectedIds, classCategory
-    );
-  });
+    if (conflict) {
+      return `Staff sudah ditugaskan di class ${conflict.class_category} pada slot waktu yang sama.`;
+    }
+    return null;
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -222,17 +220,35 @@ export function ScheduleAssignDialog({
         </div>
 
         <div className="space-y-2 max-h-60 overflow-y-auto">
-          {availableStaff.map((s) => (
-            <label key={s.id} className="flex items-center gap-2 cursor-pointer p-2 rounded hover:bg-accent">
-              <Checkbox
-                checked={selectedIds.includes(s.id)}
-                onCheckedChange={() => toggleStaff(s.id)}
-              />
-              <span className="text-sm">{s.name}</span>
-            </label>
-          ))}
-          {availableStaff.length === 0 && (
-            <p className="text-sm text-muted-foreground">No available staff for {classCategory} class.</p>
+          {staffList.map((s) => {
+            const reason = getDisabledReason(s);
+            const disabled = !!reason;
+            return (
+              <div
+                key={s.id}
+                onClick={() => {
+                  if (disabled) {
+                    toast({ title: "Tidak dapat ditambahkan", description: reason!, variant: "destructive" });
+                  } else {
+                    toggleStaff(s.id);
+                  }
+                }}
+                className={`flex items-center gap-2 p-2 rounded ${disabled ? "opacity-50 cursor-not-allowed bg-muted/30" : "cursor-pointer hover:bg-accent"}`}
+                title={reason ?? ""}
+              >
+                <Checkbox
+                  checked={selectedIds.includes(s.id)}
+                  disabled={disabled}
+                  onCheckedChange={() => !disabled && toggleStaff(s.id)}
+                  onClick={(e) => e.stopPropagation()}
+                />
+                <span className="text-sm flex-1">{s.name}</span>
+                {disabled && <AlertTriangle className="h-3.5 w-3.5 text-muted-foreground" />}
+              </div>
+            );
+          })}
+          {staffList.length === 0 && (
+            <p className="text-sm text-muted-foreground">No active staff found.</p>
           )}
         </div>
         <DialogFooter>
