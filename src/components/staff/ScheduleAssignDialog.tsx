@@ -60,7 +60,6 @@ export function ScheduleAssignDialog({
       .from("staff")
       .select("id, name, class_category")
       .eq("status", "active")
-      .contains("class_category", [classCategory])
       .order("name")
       .then(({ data }) => {
         if (data) setStaffList(data as Staff[]);
