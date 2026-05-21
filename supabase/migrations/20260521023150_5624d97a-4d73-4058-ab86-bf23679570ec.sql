@@ -1,0 +1,2 @@
+ALTER TABLE public.staff_schedules DROP CONSTRAINT staff_schedules_class_category_check;
+ALTER TABLE public.staff_schedules ADD CONSTRAINT staff_schedules_class_category_check CHECK (class_category = ANY (ARRAY['BABY'::text, 'TODDLER'::text, 'KIDS'::text, 'PRETEEN'::text, 'PRIVATE'::text]));
