@@ -1036,7 +1036,7 @@ export default function StaffSchedule() {
           </DialogHeader>
           <ul className="text-sm text-muted-foreground space-y-1 list-disc pl-5">
             <li>Staff are only assigned to their designated class categories</li>
-            <li>Satu staff tidak dapat di-assign ke lebih dari 1 room/class yang berbeda pada time slot yang sama di hari yang sama</li>
+            <li>A staff member cannot be assigned to more than one room/class in the same time slot on the same day</li>
 
             {useRatioRule && (
               <li>Assignments follow student-to-staff ratios (Toddler 1:2-3, Kids/Preteen 1:4)</li>
