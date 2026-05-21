@@ -236,7 +236,7 @@ export function ScheduleAssignDialog({
                 key={s.id}
                 onClick={() => {
                   if (disabled) {
-                    toast({ title: "Tidak dapat ditambahkan", description: reason!, variant: "destructive" });
+                    toast({ title: "Cannot assign staff", description: reason!, variant: "destructive" });
                   } else {
                     toggleStaff(s.id);
                   }
