@@ -1034,8 +1034,8 @@ export default function StaffSchedule() {
           </DialogHeader>
           <ul className="text-sm text-muted-foreground space-y-1 list-disc pl-5">
             <li>Staff are only assigned to their designated class categories</li>
-            <li>Staff will not exceed 2 consecutive hours without a break</li>
             <li>One staff cannot teach more than 1 class in the same time slot</li>
+
             {useRatioRule && (
               <li>Assignments follow student-to-staff ratios (Toddler 1:2-3, Kids/Preteen 1:4)</li>
             )}
