@@ -220,17 +220,35 @@ export function ScheduleAssignDialog({
         </div>
 
         <div className="space-y-2 max-h-60 overflow-y-auto">
-          {availableStaff.map((s) => (
-            <label key={s.id} className="flex items-center gap-2 cursor-pointer p-2 rounded hover:bg-accent">
-              <Checkbox
-                checked={selectedIds.includes(s.id)}
-                onCheckedChange={() => toggleStaff(s.id)}
-              />
-              <span className="text-sm">{s.name}</span>
-            </label>
-          ))}
-          {availableStaff.length === 0 && (
-            <p className="text-sm text-muted-foreground">No available staff for {classCategory} class.</p>
+          {staffList.map((s) => {
+            const reason = getDisabledReason(s);
+            const disabled = !!reason;
+            return (
+              <div
+                key={s.id}
+                onClick={() => {
+                  if (disabled) {
+                    toast({ title: "Tidak dapat ditambahkan", description: reason!, variant: "destructive" });
+                  } else {
+                    toggleStaff(s.id);
+                  }
+                }}
+                className={`flex items-center gap-2 p-2 rounded ${disabled ? "opacity-50 cursor-not-allowed bg-muted/30" : "cursor-pointer hover:bg-accent"}`}
+                title={reason ?? ""}
+              >
+                <Checkbox
+                  checked={selectedIds.includes(s.id)}
+                  disabled={disabled}
+                  onCheckedChange={() => !disabled && toggleStaff(s.id)}
+                  onClick={(e) => e.stopPropagation()}
+                />
+                <span className="text-sm flex-1">{s.name}</span>
+                {disabled && <AlertTriangle className="h-3.5 w-3.5 text-muted-foreground" />}
+              </div>
+            );
+          })}
+          {staffList.length === 0 && (
+            <p className="text-sm text-muted-foreground">No active staff found.</p>
           )}
         </div>
         <DialogFooter>
