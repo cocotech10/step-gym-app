@@ -125,7 +125,7 @@ export function ScheduleAssignDialog({
   const getDisabledReason = (s: Staff): string | null => {
     if (selectedIds.includes(s.id)) return null;
     if (!s.class_category?.includes(classCategory)) {
-      return `Staff ini tidak memiliki role untuk class ${classCategory}.`;
+      return `This staff member is not qualified to teach the ${classCategory} class.`;
     }
     const conflict = scheduleEntries.find(
       (e) =>
@@ -136,7 +136,7 @@ export function ScheduleAssignDialog({
         e.class_category !== classCategory
     );
     if (conflict) {
-      return `Staff sudah di-assign ke class ${conflict.class_category} pada time slot & hari yang sama.`;
+      return `This staff member is already assigned to the ${conflict.class_category} class in the same time slot on the same day.`;
     }
     return null;
   };
