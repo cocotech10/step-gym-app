@@ -136,7 +136,7 @@ export function ScheduleAssignDialog({
         e.class_category !== classCategory
     );
     if (conflict) {
-      return `Staff sudah ditugaskan di class ${conflict.class_category} pada slot waktu yang sama.`;
+      return `Staff sudah di-assign ke class ${conflict.class_category} pada time slot & hari yang sama.`;
     }
     return null;
   };
