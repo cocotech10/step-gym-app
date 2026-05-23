@@ -849,7 +849,7 @@ export default function StaffSchedule() {
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h1 className="text-2xl font-bold">Staff Schedule</h1>
           <div className="flex gap-2 flex-wrap">
-            <Button onClick={downloadPDF} size="sm" variant="outline">
+            <Button onClick={() => setPdfDialogOpen(true)} size="sm" variant="outline">
               <Download className="h-4 w-4 mr-1" /> Download PDF
             </Button>
             <Button onClick={() => setAutoScheduleDialogOpen(true)} size="sm" variant="outline">
