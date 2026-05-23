@@ -1159,7 +1159,50 @@ export default function StaffSchedule() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={pdfDialogOpen} onOpenChange={(o) => !downloadingPdf && setPdfDialogOpen(o)}>
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle>Download Schedule PDF</DialogTitle>
+            <DialogDescription>
+              Choose what to export from <strong>{MONTH_NAMES[selectedMonth]} {selectedYear}</strong>.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2">
+            <Button
+              variant="outline"
+              className="justify-start h-auto py-3"
+              onClick={downloadCurrentWeekPDF}
+              disabled={downloadingPdf}
+            >
+              <Download className="h-4 w-4 mr-2" />
+              <div className="text-left">
+                <div className="font-medium">Current Week Only</div>
+                <div className="text-xs text-muted-foreground">Week {selectedWeek} · 1 page</div>
+              </div>
+            </Button>
+            <Button
+              variant="outline"
+              className="justify-start h-auto py-3"
+              onClick={downloadMonthPDF}
+              disabled={downloadingPdf}
+            >
+              <Download className="h-4 w-4 mr-2" />
+              <div className="text-left">
+                <div className="font-medium">Full Month</div>
+                <div className="text-xs text-muted-foreground">All {weeksOfMonth.length} weeks · {weeksOfMonth.length} pages</div>
+              </div>
+            </Button>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setPdfDialogOpen(false)} disabled={downloadingPdf}>
+              {downloadingPdf ? "Generating..." : "Cancel"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={autoScheduleDialogOpen} onOpenChange={setAutoScheduleDialogOpen}>
+
         <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
             <DialogTitle>Auto Schedule Staff</DialogTitle>
