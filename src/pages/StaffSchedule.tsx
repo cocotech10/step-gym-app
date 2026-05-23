@@ -717,15 +717,17 @@ export default function StaffSchedule() {
     });
   });
 
-  const downloadPDF = () => {
-    if (timeSlots.length === 0) {
-      toast({ title: "Nothing to export", description: "No time slots in this schedule.", variant: "destructive" });
-      return;
-    }
-    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-    const weekRange = weeksOfMonth.find((w) => w.num === selectedWeek);
+  const renderWeekPage = (
+    doc: jsPDF,
+    weekNum: number,
+    entries: ScheduleEntry[],
+    events: ScheduleEvent[],
+    isFirst: boolean,
+  ) => {
+    if (!isFirst) doc.addPage();
+    const weekRange = weeksOfMonth.find((w) => w.num === weekNum);
     const title = `Staff Schedule — ${MONTH_NAMES[selectedMonth]} ${selectedYear}`;
-    const subtitle = `Week ${selectedWeek}${weekRange ? ` (${formatWeekRange(weekRange)})` : ""}${filterStaffId !== "all" && filteredStaff ? ` · Filter: ${filteredStaff.name}` : ""}`;
+    const subtitle = `Week ${weekNum}${weekRange ? ` (${formatWeekRange(weekRange)})` : ""}${filterStaffId !== "all" && filteredStaff ? ` · Filter: ${filteredStaff.name}` : ""}`;
 
     doc.setFontSize(14);
     doc.setFont("helvetica", "bold");
@@ -749,11 +751,15 @@ export default function StaffSchedule() {
         }
         row.push({ content: cat, styles: { halign: "center", fontStyle: "bold", fontSize: 8 } });
         DAYS.forEach((day) => {
-          const event = getEventForCell(slot.start_time, slot.end_time, cat, day);
+          const event = events.find(
+            (e) => e.start_time === slot.start_time && e.end_time === slot.end_time && e.day_of_week === day && e.class_category === cat,
+          );
           if (event) {
             row.push({ content: event.name, styles: { fontStyle: "bold", halign: "center", fontSize: 8 } });
           } else {
-            const staff = getStaffForCell(slot.start_time, slot.end_time, cat, day);
+            const staff = entries.filter(
+              (e) => e.start_time === slot.start_time && e.end_time === slot.end_time && e.class_category === cat && e.day_of_week === day,
+            );
             row.push({ content: staff.map((s) => s.staff_name).join(", "), styles: { fontSize: 8, halign: "center" } });
           }
         });
@@ -771,10 +777,69 @@ export default function StaffSchedule() {
       columnStyles: { 0: { cellWidth: 22 }, 1: { cellWidth: 18 } },
       margin: { left: 10, right: 10 },
     });
-
-    const filename = `staff-schedule-${MONTH_NAMES[selectedMonth].toLowerCase()}-${selectedYear}-w${selectedWeek}.pdf`;
-    doc.save(filename);
   };
+
+  const downloadCurrentWeekPDF = () => {
+    if (timeSlots.length === 0) {
+      toast({ title: "Nothing to export", description: "No time slots in this schedule.", variant: "destructive" });
+      return;
+    }
+    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    renderWeekPage(doc, selectedWeek, scheduleEntries, scheduleEvents, true);
+    doc.save(`staff-schedule-${MONTH_NAMES[selectedMonth].toLowerCase()}-${selectedYear}-w${selectedWeek}.pdf`);
+    setPdfDialogOpen(false);
+  };
+
+  const downloadMonthPDF = async () => {
+    if (timeSlots.length === 0) {
+      toast({ title: "Nothing to export", description: "No time slots in this schedule.", variant: "destructive" });
+      return;
+    }
+    setDownloadingPdf(true);
+    try {
+      const { data, error } = await supabase
+        .from("staff_schedules")
+        .select("*, staff:staff_id(name)")
+        .eq("schedule_month", selectedMonth)
+        .eq("schedule_year", selectedYear)
+        .eq("is_time_slot_marker", false);
+      if (error) throw error;
+
+      const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+      weeksOfMonth.forEach((w, i) => {
+        const weekRows = (data ?? []).filter((r: any) => r.week_number === w.num);
+        const entries: ScheduleEntry[] = weekRows
+          .filter((r: any) => r.staff_id && !r.event_name)
+          .map((r: any) => ({
+            staff_id: r.staff_id,
+            staff_name: (r.staff as any)?.name ?? "Unknown",
+            day_of_week: r.day_of_week,
+            start_time: r.start_time,
+            end_time: r.end_time,
+            class_category: r.class_category,
+          }));
+        const events: ScheduleEvent[] = weekRows
+          .filter((r: any) => r.event_name)
+          .map((r: any) => ({
+            id: r.id,
+            name: r.event_name,
+            day_of_week: r.day_of_week,
+            start_time: r.start_time,
+            end_time: r.end_time,
+            class_category: r.class_category,
+            color: r.event_color || "#F59E0B",
+          }));
+        renderWeekPage(doc, w.num, entries, events, i === 0);
+      });
+      doc.save(`staff-schedule-${MONTH_NAMES[selectedMonth].toLowerCase()}-${selectedYear}-full-month.pdf`);
+      setPdfDialogOpen(false);
+    } catch (e: any) {
+      toast({ title: "Error generating PDF", description: e.message, variant: "destructive" });
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
 
 
 
