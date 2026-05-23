@@ -848,30 +848,63 @@ export default function StaffSchedule() {
       <div className="space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h1 className="text-2xl font-bold">Staff Schedule</h1>
-          <div className="flex gap-2 flex-wrap">
-            <Button onClick={() => setPdfDialogOpen(true)} size="sm" variant="outline">
-              <Download className="h-4 w-4 mr-1" /> Download PDF
-            </Button>
-            <Button onClick={() => setAutoScheduleDialogOpen(true)} size="sm" variant="outline">
-              <Wand2 className="h-4 w-4 mr-1" /> Auto Schedule
-            </Button>
-            <Button onClick={() => {
-              const nextWeek = selectedWeek < weeksOfMonth.length ? selectedWeek + 1 : 1;
-              const wrap = selectedWeek >= weeksOfMonth.length;
-              setCopyTargetMonth(wrap && selectedMonth === 12 ? 1 : wrap ? selectedMonth + 1 : selectedMonth);
-              setCopyTargetYear(wrap && selectedMonth === 12 ? selectedYear + 1 : selectedYear);
-              setCopyTargetWeek(nextWeek);
-              setCopyDialogOpen(true);
-            }} size="sm" variant="outline">
-              <Copy className="h-4 w-4 mr-1" /> Copy Week
-            </Button>
-            <Button onClick={() => setAddEventOpen(true)} size="sm" variant="outline">
-              <CalendarPlus className="h-4 w-4 mr-1" /> Add Event
-            </Button>
-            <Button onClick={() => setAddSlotOpen(true)} size="sm">
-              <Plus className="h-4 w-4 mr-1" /> Add Time Slot
-            </Button>
-          </div>
+          <TooltipProvider delayDuration={150}>
+            <div className="flex gap-2 flex-wrap">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button onClick={() => setPdfDialogOpen(true)} size="icon" variant="outline" aria-label="Download PDF">
+                    <Download className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Download PDF</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button onClick={() => setAutoScheduleDialogOpen(true)} size="icon" variant="outline" aria-label="Auto Schedule">
+                    <Wand2 className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Auto Schedule</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    onClick={() => {
+                      const nextWeek = selectedWeek < weeksOfMonth.length ? selectedWeek + 1 : 1;
+                      const wrap = selectedWeek >= weeksOfMonth.length;
+                      setCopyTargetMonth(wrap && selectedMonth === 12 ? 1 : wrap ? selectedMonth + 1 : selectedMonth);
+                      setCopyTargetYear(wrap && selectedMonth === 12 ? selectedYear + 1 : selectedYear);
+                      setCopyTargetWeek(nextWeek);
+                      setCopyDialogOpen(true);
+                    }}
+                    size="icon"
+                    variant="outline"
+                    aria-label="Copy Week"
+                  >
+                    <Copy className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Copy Week</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button onClick={() => setAddEventOpen(true)} size="icon" variant="outline" aria-label="Add Event">
+                    <CalendarPlus className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Add Event</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button onClick={() => setAddSlotOpen(true)} size="icon" aria-label="Add Time Slot">
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Add Time Slot</TooltipContent>
+              </Tooltip>
+            </div>
+          </TooltipProvider>
+
         </div>
 
         {/* Month navigation */}
