@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash2, X, CalendarPlus, ChevronLeft, ChevronRight, Copy, Wand2, Info, Filter } from "lucide-react";
+import { Plus, Trash2, X, CalendarPlus, ChevronLeft, ChevronRight, Copy, Wand2, Info, Filter, Download } from "lucide-react";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -713,12 +715,76 @@ export default function StaffSchedule() {
     });
   });
 
+  const downloadPDF = () => {
+    if (timeSlots.length === 0) {
+      toast({ title: "Nothing to export", description: "No time slots in this schedule.", variant: "destructive" });
+      return;
+    }
+    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    const weekRange = weeksOfMonth.find((w) => w.num === selectedWeek);
+    const title = `Staff Schedule — ${MONTH_NAMES[selectedMonth]} ${selectedYear}`;
+    const subtitle = `Week ${selectedWeek}${weekRange ? ` (${formatWeekRange(weekRange)})` : ""}${filterStaffId !== "all" && filteredStaff ? ` · Filter: ${filteredStaff.name}` : ""}`;
+
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "bold");
+    doc.text(title, 14, 14);
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.text(subtitle, 14, 20);
+
+    const head = [["Time", "Class", ...DAYS.map((d) => DAY_NAMES[d])]];
+    const body: any[] = [];
+
+    timeSlots.forEach((slot) => {
+      CLASS_CATEGORIES.forEach((cat, catIdx) => {
+        const row: any[] = [];
+        if (catIdx === 0) {
+          row.push({
+            content: `${formatTime(slot.start_time)}-${formatTime(slot.end_time)}`,
+            rowSpan: CLASS_CATEGORIES.length,
+            styles: { valign: "middle", halign: "center", fontStyle: "bold" },
+          });
+        }
+        row.push({ content: cat, styles: { halign: "center", fontStyle: "bold", fontSize: 8 } });
+        DAYS.forEach((day) => {
+          const event = getEventForCell(slot.start_time, slot.end_time, cat, day);
+          if (event) {
+            row.push({ content: event.name, styles: { fontStyle: "bold", halign: "center", fontSize: 8 } });
+          } else {
+            const staff = getStaffForCell(slot.start_time, slot.end_time, cat, day);
+            row.push({ content: staff.map((s) => s.staff_name).join(", "), styles: { fontSize: 8, halign: "center" } });
+          }
+        });
+        body.push(row);
+      });
+    });
+
+    autoTable(doc, {
+      head,
+      body,
+      startY: 25,
+      theme: "grid",
+      headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 9, halign: "center" },
+      styles: { fontSize: 8, cellPadding: 1.5, overflow: "linebreak" },
+      columnStyles: { 0: { cellWidth: 22 }, 1: { cellWidth: 18 } },
+      margin: { left: 10, right: 10 },
+    });
+
+    const filename = `staff-schedule-${MONTH_NAMES[selectedMonth].toLowerCase()}-${selectedYear}-w${selectedWeek}.pdf`;
+    doc.save(filename);
+  };
+
+
+
   return (
     <DashboardLayout>
       <div className="space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h1 className="text-2xl font-bold">Staff Schedule</h1>
           <div className="flex gap-2 flex-wrap">
+            <Button onClick={downloadPDF} size="sm" variant="outline">
+              <Download className="h-4 w-4 mr-1" /> Download PDF
+            </Button>
             <Button onClick={() => setAutoScheduleDialogOpen(true)} size="sm" variant="outline">
               <Wand2 className="h-4 w-4 mr-1" /> Auto Schedule
             </Button>
