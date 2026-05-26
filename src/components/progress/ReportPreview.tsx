@@ -216,6 +216,7 @@ export function ReportPreview({
   attendanceRate,
   developmentFeedback,
   futurePlanning,
+  categories,
 }: ReportPreviewProps) {
   const firstPeriod = periods[0];
   const lastPeriod = periods[periods.length - 1];
