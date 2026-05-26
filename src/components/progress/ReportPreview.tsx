@@ -181,7 +181,7 @@ function ComparisonAspectTable({
         </TableHeader>
         <TableBody>
           {items.map((item) => {
-            const { startRating, endRating } = getComparisonRatings(allPeriodSkillData, category, item.field);
+            const { startRating, endRating } = getComparisonRatings(allPeriodSkillData, categoryKey, item.field);
             // Only show if at least one rating exists
             if (startRating === 0 && endRating === 0) return null;
             
