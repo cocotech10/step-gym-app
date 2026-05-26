@@ -135,6 +135,13 @@ interface PeriodSkillData {
   locomotorSkills: ProgressSkillData | null;
   objectControl: ProgressSkillData | null;
   socialEmotional: ProgressSkillData | null;
+  categoryData?: Record<string, ProgressSkillData | null>;
+}
+
+export interface ReportCategoryDef {
+  key: string;
+  label: string;
+  items: { label: string; field: string }[];
 }
 
 interface ReportData {
@@ -146,6 +153,8 @@ interface ReportData {
   attendanceRate: number;
   developmentFeedback: string;
   futurePlanning: string;
+  /** Optional FMS-driven category definitions; falls back to legacy hardcoded categories if omitted */
+  categories?: ReportCategoryDef[];
 }
 
 // Cache for the star image
