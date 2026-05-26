@@ -87,6 +87,8 @@ interface PeriodSkillData {
   locomotorSkills: ProgressSkillData | null;
   objectControl: ProgressSkillData | null;
   socialEmotional: ProgressSkillData | null;
+  /** Generic category data keyed by FMS category_key. Includes any custom categories/sub-aspects. */
+  categoryData: Record<string, ProgressSkillData | null>;
 }
 
 interface ExistingReport {
