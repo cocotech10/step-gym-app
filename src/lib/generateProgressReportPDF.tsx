@@ -721,15 +721,32 @@ export async function generateProgressReportPDF(data: ReportData): Promise<void>
   pdf.text(`End Period: ${endDateLabel}`, (pageWidth / 4) * 3, y, { align: "center" });
   y += 12;
 
+  const LEGACY_CATEGORY_KEY_MAP: Record<string, "bodyManagement" | "locomotorSkills" | "objectControl" | "socialEmotional"> = {
+    body_management: "bodyManagement",
+    locomotor_skills: "locomotorSkills",
+    object_control: "objectControl",
+    social_emotional: "socialEmotional",
+  };
+
+  const getCategoryDataForKey = (period: PeriodSkillData | undefined, categoryKey: string): ProgressSkillData | null => {
+    if (!period) return null;
+    if (period.categoryData && period.categoryData[categoryKey] !== undefined) {
+      return period.categoryData[categoryKey];
+    }
+    const legacy = LEGACY_CATEGORY_KEY_MAP[categoryKey];
+    if (legacy) return period[legacy];
+    return null;
+  };
+
   const drawComparisonTable = (
-    title: string, 
+    title: string,
     items: { label: string; field: string }[],
-    category: "bodyManagement" | "locomotorSkills" | "objectControl" | "socialEmotional"
+    categoryKey: string
   ) => {
     // Filter items that have at least one rating
     const ratedItems = items.filter(item => {
-      const startRating = getFieldValue(firstSkillData?.[category], item.field);
-      const endRating = getFieldValue(lastSkillData?.[category], item.field);
+      const startRating = getFieldValue(getCategoryDataForKey(firstSkillData, categoryKey), item.field);
+      const endRating = getFieldValue(getCategoryDataForKey(lastSkillData, categoryKey), item.field);
       return startRating > 0 || endRating > 0;
     });
 
@@ -770,8 +787,8 @@ export async function generateProgressReportPDF(data: ReportData): Promise<void>
         pdf.rect(margin, y, contentWidth, 8, "F");
       }
       
-      const startRating = getFieldValue(firstSkillData?.[category], item.field);
-      const endRating = getFieldValue(lastSkillData?.[category], item.field);
+      const startRating = getFieldValue(getCategoryDataForKey(firstSkillData, categoryKey), item.field);
+      const endRating = getFieldValue(getCategoryDataForKey(lastSkillData, categoryKey), item.field);
       
       pdf.text(item.label, margin + 5, y + 5.5);
       drawStarRating(pdf, startRating, margin + col1W + 5, y + 5.5, starBase64);
@@ -782,38 +799,57 @@ export async function generateProgressReportPDF(data: ReportData): Promise<void>
     y += 8;
   };
 
-  // Body Management
-  drawComparisonTable("A. Body Management", [
-    { label: "Balance Static", field: "balance_static_rating" },
-    { label: "Balance Dynamic", field: "balance_dynamic_rating" },
-    { label: "Rolling", field: "rolling_rating" },
-    { label: "Hanging", field: "hanging_rating" },
-    { label: "Posture", field: "posture_rating" },
-  ], "bodyManagement");
+  // Use FMS-driven categories if provided; otherwise fall back to legacy hardcoded categories
+  const reportCategories: ReportCategoryDef[] =
+    data.categories && data.categories.length > 0
+      ? data.categories
+      : [
+          {
+            key: "body_management",
+            label: "Body Management",
+            items: [
+              { label: "Balance Static", field: "balance_static_rating" },
+              { label: "Balance Dynamic", field: "balance_dynamic_rating" },
+              { label: "Rolling", field: "rolling_rating" },
+              { label: "Hanging", field: "hanging_rating" },
+              { label: "Posture", field: "posture_rating" },
+            ],
+          },
+          {
+            key: "locomotor_skills",
+            label: "Locomotor Skills",
+            items: [
+              { label: "Running", field: "running_rating" },
+              { label: "Jumping", field: "jumping_rating" },
+              { label: "Hopping", field: "hopping_rating" },
+              { label: "Skipping", field: "skipping_rating" },
+            ],
+          },
+          {
+            key: "object_control",
+            label: "Object Control",
+            items: [
+              { label: "Throwing", field: "throwing_rating" },
+              { label: "Catching", field: "catching_rating" },
+              { label: "Kicking", field: "kicking_rating" },
+              { label: "Visual Motor Coordination", field: "visual_motor_coordination_rating" },
+            ],
+          },
+          {
+            key: "social_emotional",
+            label: "Social & Emotional",
+            items: [
+              { label: "Self-Awareness", field: "self_awareness_rating" },
+              { label: "Self-Management/Regulation", field: "self_management_regulation_rating" },
+              { label: "Social Awareness", field: "social_awareness_rating" },
+              { label: "Relationship Skills", field: "relationship_skills_rating" },
+            ],
+          },
+        ];
 
-  // Locomotor Skills
-  drawComparisonTable("B. Locomotor Skills", [
-    { label: "Running", field: "running_rating" },
-    { label: "Jumping", field: "jumping_rating" },
-    { label: "Hopping", field: "hopping_rating" },
-    { label: "Skipping", field: "skipping_rating" },
-  ], "locomotorSkills");
-
-  // Object Control
-  drawComparisonTable("C. Object Control", [
-    { label: "Throwing", field: "throwing_rating" },
-    { label: "Catching", field: "catching_rating" },
-    { label: "Kicking", field: "kicking_rating" },
-    { label: "Visual Motor Coordination", field: "visual_motor_coordination_rating" },
-  ], "objectControl");
-
-  // Social & Emotional
-  drawComparisonTable("D. Social & Emotional", [
-    { label: "Self-Awareness", field: "self_awareness_rating" },
-    { label: "Self-Management/Regulation", field: "self_management_regulation_rating" },
-    { label: "Social Awareness", field: "social_awareness_rating" },
-    { label: "Relationship Skills", field: "relationship_skills_rating" },
-  ], "socialEmotional");
+  reportCategories.forEach((cat, idx) => {
+    drawComparisonTable(`${String.fromCharCode(65 + idx)}. ${cat.label}`, cat.items, cat.key);
+  });
 
   // ========== Per-Evaluation Additional Notes ==========
   const periodsWithNotes = data.periods.filter((p) => p.additional_notes && p.additional_notes.trim());
