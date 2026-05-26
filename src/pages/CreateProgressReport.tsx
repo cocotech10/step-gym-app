@@ -126,6 +126,18 @@ export default function CreateProgressReport() {
   const [saving, setSaving] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
 
+  const { categories: fmsCategories, loading: loadingFMS } = useFMSData();
+
+  // Build dynamic category definitions for report (label + sub-aspect items with display label and field key)
+  const reportCategories = fmsCategories.map((cat) => ({
+    key: cat.key,
+    label: cat.label,
+    items: cat.subAspects.map((sa) => ({
+      label: sa.label,
+      field: `${sa.key}_rating`,
+    })),
+  }));
+
   useEffect(() => {
     if (!studentId || periodIds.length < 2) return;
     
