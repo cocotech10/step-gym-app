@@ -645,6 +645,7 @@ export default function CreateProgressReport() {
                   attendanceRate={attendanceRate}
                   developmentFeedback={developmentFeedback}
                   futurePlanning={futurePlanning}
+                  categories={reportCategories}
                 />
               </DialogContent>
             </Dialog>
