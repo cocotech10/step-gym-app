@@ -480,6 +480,7 @@ export default function CreateProgressReport() {
         attendanceRate,
         developmentFeedback,
         futurePlanning,
+        categories: reportCategories,
       });
       
       toast.success("PDF report generated and downloaded!");
