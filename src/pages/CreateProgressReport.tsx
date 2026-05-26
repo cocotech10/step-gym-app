@@ -202,6 +202,13 @@ export default function CreateProgressReport() {
             return result;
           };
 
+          // Build generic categoryData for ALL category keys present (supports custom categories/sub-aspects)
+          const allCatKeys = Array.from(new Set(ratings.map(r => r.category_key)));
+          const categoryData: Record<string, ProgressSkillData | null> = {};
+          for (const catKey of allCatKeys) {
+            categoryData[catKey] = buildCategory(catKey);
+          }
+
           allSkillData.push({
             periodId: period.id,
             periodStartDate: period.period_start_date,
@@ -213,6 +220,7 @@ export default function CreateProgressReport() {
             locomotorSkills: buildCategory("locomotor_skills"),
             objectControl: buildCategory("object_control"),
             socialEmotional: buildCategory("social_emotional"),
+            categoryData,
           });
         } else {
           // Fallback to legacy tables
@@ -234,6 +242,12 @@ export default function CreateProgressReport() {
             locomotorSkills: locomotorRes.data,
             objectControl: objectCtrlRes.data,
             socialEmotional: socialRes.data,
+            categoryData: {
+              body_management: bodyMgmtRes.data,
+              locomotor_skills: locomotorRes.data,
+              object_control: objectCtrlRes.data,
+              social_emotional: socialRes.data,
+            },
           });
         }
       }
