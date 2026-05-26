@@ -71,6 +71,13 @@ interface PeriodSkillData {
   locomotorSkills: ProgressSkillData | null;
   objectControl: ProgressSkillData | null;
   socialEmotional: ProgressSkillData | null;
+  categoryData?: Record<string, ProgressSkillData | null>;
+}
+
+export interface ReportCategoryDef {
+  key: string;
+  label: string;
+  items: { label: string; field: string }[];
 }
 
 interface ReportPreviewProps {
@@ -82,6 +89,8 @@ interface ReportPreviewProps {
   attendanceRate: number;
   developmentFeedback: string;
   futurePlanning: string;
+  /** Optional FMS-driven category definitions; falls back to legacy hardcoded categories if omitted */
+  categories?: ReportCategoryDef[];
 }
 
 function RatingStars({ rating }: { rating: number }) {
@@ -102,23 +111,41 @@ function RatingStars({ rating }: { rating: number }) {
   );
 }
 
-// Helper to get rating from first and last period for comparison
+// Map legacy typed category names to FMS category keys
+const LEGACY_CATEGORY_KEY_MAP: Record<string, "bodyManagement" | "locomotorSkills" | "objectControl" | "socialEmotional"> = {
+  body_management: "bodyManagement",
+  locomotor_skills: "locomotorSkills",
+  object_control: "objectControl",
+  social_emotional: "socialEmotional",
+};
+
+function getCategoryData(period: PeriodSkillData | undefined, categoryKey: string): ProgressSkillData | null {
+  if (!period) return null;
+  if (period.categoryData && period.categoryData[categoryKey] !== undefined) {
+    return period.categoryData[categoryKey];
+  }
+  const legacy = LEGACY_CATEGORY_KEY_MAP[categoryKey];
+  if (legacy) return period[legacy];
+  return null;
+}
+
+// Helper to get rating from first and last period for comparison (by FMS category key)
 function getComparisonRatings(
   allPeriodSkillData: PeriodSkillData[],
-  category: "bodyManagement" | "locomotorSkills" | "objectControl" | "socialEmotional",
+  categoryKey: string,
   field: string
 ): { startRating: number; endRating: number } {
   const firstPeriod = allPeriodSkillData[0];
   const lastPeriod = allPeriodSkillData[allPeriodSkillData.length - 1];
-  
+
   const getFieldValue = (data: ProgressSkillData | null, fieldName: string): number => {
     if (!data) return 0;
     return (data as Record<string, number | string | null | undefined>)[fieldName] as number || 0;
   };
 
   return {
-    startRating: getFieldValue(firstPeriod?.[category], field),
-    endRating: getFieldValue(lastPeriod?.[category], field),
+    startRating: getFieldValue(getCategoryData(firstPeriod, categoryKey), field),
+    endRating: getFieldValue(getCategoryData(lastPeriod, categoryKey), field),
   };
 }
 
@@ -126,16 +153,16 @@ function ComparisonAspectTable({
   title,
   items,
   allPeriodSkillData,
-  category,
+  categoryKey,
 }: {
   title: string;
   items: { label: string; field: string }[];
   allPeriodSkillData: PeriodSkillData[];
-  category: "bodyManagement" | "locomotorSkills" | "objectControl" | "socialEmotional";
+  categoryKey: string;
 }) {
   // Filter items that have at least one rating in any period
   const hasAnyRating = items.some(item => {
-    const { startRating, endRating } = getComparisonRatings(allPeriodSkillData, category, item.field);
+    const { startRating, endRating } = getComparisonRatings(allPeriodSkillData, categoryKey, item.field);
     return startRating > 0 || endRating > 0;
   });
 
@@ -154,7 +181,7 @@ function ComparisonAspectTable({
         </TableHeader>
         <TableBody>
           {items.map((item) => {
-            const { startRating, endRating } = getComparisonRatings(allPeriodSkillData, category, item.field);
+            const { startRating, endRating } = getComparisonRatings(allPeriodSkillData, categoryKey, item.field);
             // Only show if at least one rating exists
             if (startRating === 0 && endRating === 0) return null;
             
@@ -189,6 +216,7 @@ export function ReportPreview({
   attendanceRate,
   developmentFeedback,
   futurePlanning,
+  categories,
 }: ReportPreviewProps) {
   const firstPeriod = periods[0];
   const lastPeriod = periods[periods.length - 1];
@@ -438,33 +466,28 @@ export function ReportPreview({
             )}
           </CardHeader>
           <CardContent className="space-y-6">
-            <ComparisonAspectTable
-              title="A. Body Management"
-              items={bodyManagementItems}
-              allPeriodSkillData={allPeriodSkillData}
-              category="bodyManagement"
-            />
+            {(() => {
+              // Prefer dynamic FMS-driven categories; otherwise fall back to legacy hardcoded ones
+              const dynamicCategories: ReportCategoryDef[] =
+                categories && categories.length > 0
+                  ? categories
+                  : [
+                      { key: "body_management", label: "Body Management", items: bodyManagementItems },
+                      { key: "locomotor_skills", label: "Locomotor Skills", items: locomotorItems },
+                      { key: "object_control", label: "Object Control", items: objectControlItems },
+                      { key: "social_emotional", label: "Social & Emotional", items: socialEmotionalItems },
+                    ];
 
-            <ComparisonAspectTable
-              title="B. Locomotor Skills"
-              items={locomotorItems}
-              allPeriodSkillData={allPeriodSkillData}
-              category="locomotorSkills"
-            />
-
-            <ComparisonAspectTable
-              title="C. Object Control"
-              items={objectControlItems}
-              allPeriodSkillData={allPeriodSkillData}
-              category="objectControl"
-            />
-
-            <ComparisonAspectTable
-              title="D. Social & Emotional"
-              items={socialEmotionalItems}
-              allPeriodSkillData={allPeriodSkillData}
-              category="socialEmotional"
-            />
+              return dynamicCategories.map((cat, idx) => (
+                <ComparisonAspectTable
+                  key={cat.key}
+                  title={`${String.fromCharCode(65 + idx)}. ${cat.label}`}
+                  items={cat.items}
+                  allPeriodSkillData={allPeriodSkillData}
+                  categoryKey={cat.key}
+                />
+              ));
+            })()}
 
             {allPeriodSkillData.length === 0 && (
               <div className="text-center text-muted-foreground py-8">

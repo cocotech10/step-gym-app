@@ -13,6 +13,7 @@ import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { generateProgressReportPDF, preloadResourcesForStudent } from "@/lib/generateProgressReportPDF";
 import { ReportPreview } from "@/components/progress/ReportPreview";
+import { useFMSData } from "@/hooks/useFMSData";
 import {
   Dialog,
   DialogContent,
@@ -86,6 +87,8 @@ interface PeriodSkillData {
   locomotorSkills: ProgressSkillData | null;
   objectControl: ProgressSkillData | null;
   socialEmotional: ProgressSkillData | null;
+  /** Generic category data keyed by FMS category_key. Includes any custom categories/sub-aspects. */
+  categoryData: Record<string, ProgressSkillData | null>;
 }
 
 interface ExistingReport {
@@ -122,6 +125,18 @@ export default function CreateProgressReport() {
   const [generatingPDF, setGeneratingPDF] = useState(false);
   const [saving, setSaving] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+
+  const { categories: fmsCategories, loading: loadingFMS } = useFMSData();
+
+  // Build dynamic category definitions for report (label + sub-aspect items with display label and field key)
+  const reportCategories = fmsCategories.map((cat) => ({
+    key: cat.key,
+    label: cat.label,
+    items: cat.subAspects.map((sa) => ({
+      label: sa.label,
+      field: `${sa.key}_rating`,
+    })),
+  }));
 
   useEffect(() => {
     if (!studentId || periodIds.length < 2) return;
@@ -199,6 +214,13 @@ export default function CreateProgressReport() {
             return result;
           };
 
+          // Build generic categoryData for ALL category keys present (supports custom categories/sub-aspects)
+          const allCatKeys = Array.from(new Set(ratings.map(r => r.category_key)));
+          const categoryData: Record<string, ProgressSkillData | null> = {};
+          for (const catKey of allCatKeys) {
+            categoryData[catKey] = buildCategory(catKey);
+          }
+
           allSkillData.push({
             periodId: period.id,
             periodStartDate: period.period_start_date,
@@ -210,6 +232,7 @@ export default function CreateProgressReport() {
             locomotorSkills: buildCategory("locomotor_skills"),
             objectControl: buildCategory("object_control"),
             socialEmotional: buildCategory("social_emotional"),
+            categoryData,
           });
         } else {
           // Fallback to legacy tables
@@ -231,6 +254,12 @@ export default function CreateProgressReport() {
             locomotorSkills: locomotorRes.data,
             objectControl: objectCtrlRes.data,
             socialEmotional: socialRes.data,
+            categoryData: {
+              body_management: bodyMgmtRes.data,
+              locomotor_skills: locomotorRes.data,
+              object_control: objectCtrlRes.data,
+              social_emotional: socialRes.data,
+            },
           });
         }
       }
@@ -451,6 +480,7 @@ export default function CreateProgressReport() {
         attendanceRate,
         developmentFeedback,
         futurePlanning,
+        categories: reportCategories,
       });
       
       toast.success("PDF report generated and downloaded!");
@@ -616,6 +646,7 @@ export default function CreateProgressReport() {
                   attendanceRate={attendanceRate}
                   developmentFeedback={developmentFeedback}
                   futurePlanning={futurePlanning}
+                  categories={reportCategories}
                 />
               </DialogContent>
             </Dialog>
