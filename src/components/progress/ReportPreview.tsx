@@ -465,33 +465,28 @@ export function ReportPreview({
             )}
           </CardHeader>
           <CardContent className="space-y-6">
-            <ComparisonAspectTable
-              title="A. Body Management"
-              items={bodyManagementItems}
-              allPeriodSkillData={allPeriodSkillData}
-              category="bodyManagement"
-            />
+            {(() => {
+              // Prefer dynamic FMS-driven categories; otherwise fall back to legacy hardcoded ones
+              const dynamicCategories: ReportCategoryDef[] =
+                categories && categories.length > 0
+                  ? categories
+                  : [
+                      { key: "body_management", label: "Body Management", items: bodyManagementItems },
+                      { key: "locomotor_skills", label: "Locomotor Skills", items: locomotorItems },
+                      { key: "object_control", label: "Object Control", items: objectControlItems },
+                      { key: "social_emotional", label: "Social & Emotional", items: socialEmotionalItems },
+                    ];
 
-            <ComparisonAspectTable
-              title="B. Locomotor Skills"
-              items={locomotorItems}
-              allPeriodSkillData={allPeriodSkillData}
-              category="locomotorSkills"
-            />
-
-            <ComparisonAspectTable
-              title="C. Object Control"
-              items={objectControlItems}
-              allPeriodSkillData={allPeriodSkillData}
-              category="objectControl"
-            />
-
-            <ComparisonAspectTable
-              title="D. Social & Emotional"
-              items={socialEmotionalItems}
-              allPeriodSkillData={allPeriodSkillData}
-              category="socialEmotional"
-            />
+              return dynamicCategories.map((cat, idx) => (
+                <ComparisonAspectTable
+                  key={cat.key}
+                  title={`${String.fromCharCode(65 + idx)}. ${cat.label}`}
+                  items={cat.items}
+                  allPeriodSkillData={allPeriodSkillData}
+                  categoryKey={cat.key}
+                />
+              ));
+            })()}
 
             {allPeriodSkillData.length === 0 && (
               <div className="text-center text-muted-foreground py-8">
