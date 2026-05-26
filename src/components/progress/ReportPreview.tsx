@@ -111,23 +111,41 @@ function RatingStars({ rating }: { rating: number }) {
   );
 }
 
-// Helper to get rating from first and last period for comparison
+// Map legacy typed category names to FMS category keys
+const LEGACY_CATEGORY_KEY_MAP: Record<string, "bodyManagement" | "locomotorSkills" | "objectControl" | "socialEmotional"> = {
+  body_management: "bodyManagement",
+  locomotor_skills: "locomotorSkills",
+  object_control: "objectControl",
+  social_emotional: "socialEmotional",
+};
+
+function getCategoryData(period: PeriodSkillData | undefined, categoryKey: string): ProgressSkillData | null {
+  if (!period) return null;
+  if (period.categoryData && period.categoryData[categoryKey] !== undefined) {
+    return period.categoryData[categoryKey];
+  }
+  const legacy = LEGACY_CATEGORY_KEY_MAP[categoryKey];
+  if (legacy) return period[legacy];
+  return null;
+}
+
+// Helper to get rating from first and last period for comparison (by FMS category key)
 function getComparisonRatings(
   allPeriodSkillData: PeriodSkillData[],
-  category: "bodyManagement" | "locomotorSkills" | "objectControl" | "socialEmotional",
+  categoryKey: string,
   field: string
 ): { startRating: number; endRating: number } {
   const firstPeriod = allPeriodSkillData[0];
   const lastPeriod = allPeriodSkillData[allPeriodSkillData.length - 1];
-  
+
   const getFieldValue = (data: ProgressSkillData | null, fieldName: string): number => {
     if (!data) return 0;
     return (data as Record<string, number | string | null | undefined>)[fieldName] as number || 0;
   };
 
   return {
-    startRating: getFieldValue(firstPeriod?.[category], field),
-    endRating: getFieldValue(lastPeriod?.[category], field),
+    startRating: getFieldValue(getCategoryData(firstPeriod, categoryKey), field),
+    endRating: getFieldValue(getCategoryData(lastPeriod, categoryKey), field),
   };
 }
 
@@ -135,16 +153,16 @@ function ComparisonAspectTable({
   title,
   items,
   allPeriodSkillData,
-  category,
+  categoryKey,
 }: {
   title: string;
   items: { label: string; field: string }[];
   allPeriodSkillData: PeriodSkillData[];
-  category: "bodyManagement" | "locomotorSkills" | "objectControl" | "socialEmotional";
+  categoryKey: string;
 }) {
   // Filter items that have at least one rating in any period
   const hasAnyRating = items.some(item => {
-    const { startRating, endRating } = getComparisonRatings(allPeriodSkillData, category, item.field);
+    const { startRating, endRating } = getComparisonRatings(allPeriodSkillData, categoryKey, item.field);
     return startRating > 0 || endRating > 0;
   });
 
