@@ -238,7 +238,6 @@ export default function StaffSchedule() {
         .from("staff")
         .select("id, name")
         .eq("status", "active")
-        .eq("role", "teacher")
         .order("name");
       setStaffList(data ?? []);
     })();
@@ -546,7 +545,7 @@ export default function StaffSchedule() {
         .from("staff")
         .select("id, name")
         .eq("status", "active")
-        .eq("role", "teacher");
+        .order("name");
 
       if (!allStaff || allStaff.length === 0) {
         toast({ title: "No active staff found", variant: "destructive" });
