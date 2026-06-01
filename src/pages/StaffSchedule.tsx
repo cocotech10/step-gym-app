@@ -413,6 +413,11 @@ export default function StaffSchedule() {
       (e) => e.start_time === startTime && e.end_time === endTime && e.day_of_week === day && e.class_category === category
     );
 
+  const getRoomsForCell = (startTime: string, endTime: string, category: string, day: number) =>
+    roomAssignments.filter(
+      (r) => r.start_time === startTime && r.end_time === endTime && r.class_category === category && r.day_of_week === day
+    );
+
 
   const openCell = (startTime: string, endTime: string, category: string, day: number) => {
     const staff = getStaffForCell(startTime, endTime, category, day);
