@@ -1145,6 +1145,7 @@ export default function StaffSchedule() {
                                 </Badge>
                               );
                             })}
+                          </div>
                         </td>
 
                       );
