@@ -399,6 +399,38 @@ export default function StaffSchedule() {
       (e) => e.start_time === startTime && e.end_time === endTime && e.day_of_week === day && e.class_category === category
     );
 
+  const getRoomsForCell = (startTime: string, endTime: string, category: string, day: number) =>
+    roomAssignments.filter(
+      (r) => r.start_time === startTime && r.end_time === endTime && r.class_category === category && r.day_of_week === day
+    );
+
+  const openRoomCell = (startTime: string, endTime: string, category: string, day: number) => {
+    const rms = getRoomsForCell(startTime, endTime, category, day);
+    setRoomCellDialog({
+      dayOfWeek: day,
+      startTime,
+      endTime,
+      classCategory: category,
+      assignedRoomIds: rms.map((r) => r.room_id),
+    });
+  };
+
+  const removeRoomFromCell = async (roomId: string, startTime: string, endTime: string, category: string, day: number) => {
+    await (supabase as any)
+      .from("room_schedules")
+      .delete()
+      .eq("room_id", roomId)
+      .eq("day_of_week", day)
+      .eq("start_time", startTime)
+      .eq("end_time", endTime)
+      .eq("class_category", category)
+      .eq("schedule_month", selectedMonth)
+      .eq("schedule_year", selectedYear)
+      .eq("week_number", selectedWeek);
+    toast({ title: "Room removed" });
+    fetchData();
+  };
+
   const openCell = (startTime: string, endTime: string, category: string, day: number) => {
     const staff = getStaffForCell(startTime, endTime, category, day);
     setCellDialog({
