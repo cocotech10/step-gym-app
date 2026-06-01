@@ -62,7 +62,6 @@ export function ScheduleAssignDialog({
       .from("staff")
       .select("id, name")
       .eq("status", "active")
-      .eq("role", "teacher")
       .order("name")
       .then(({ data }) => setStaffList((data as Staff[]) ?? []));
 
