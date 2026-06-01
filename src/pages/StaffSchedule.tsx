@@ -25,7 +25,7 @@ import { AddEventDialog } from "@/components/staff/AddEventDialog";
 
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
-import { checkConsecutiveHours, RATIO_CONFIG, type ScheduleEntry as ScheduleEntryType } from "@/lib/scheduleUtils";
+import { type ScheduleEntry as ScheduleEntryType } from "@/lib/scheduleUtils";
 import { getWeeksOfMonth, formatWeekRange, getCurrentWeekOfMonth } from "@/lib/weekUtils";
 
 const STAFF_TAG_COLORS = [
@@ -63,7 +63,7 @@ const hashColor = <T,>(id: string, palette: T[]): T => {
 const getStaffColor = (staffId: string) => hashColor(staffId, STAFF_TAG_COLORS);
 const getRoomColor = (roomId: string) => hashColor(roomId, ROOM_TAG_COLORS);
 
-const CLASS_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN", "PRIVATE"];
+const GENERAL_CATEGORY = "GENERAL";
 const DAYS = [1, 2, 3, 4, 5, 6];
 const DAY_NAMES = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH_NAMES = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -403,20 +403,30 @@ export default function StaffSchedule() {
     }
   };
 
-  const getStaffForCell = (startTime: string, endTime: string, category: string, day: number) =>
-    scheduleEntries.filter(
-      (e) => e.start_time === startTime && e.end_time === endTime && e.class_category === category && e.day_of_week === day
-    );
+  const getStaffForCell = (startTime: string, endTime: string, _category: string, day: number) => {
+    const seen = new Set<string>();
+    return scheduleEntries.filter((e) => {
+      if (e.start_time !== startTime || e.end_time !== endTime || e.day_of_week !== day) return false;
+      if (seen.has(e.staff_id)) return false;
+      seen.add(e.staff_id);
+      return true;
+    });
+  };
 
-  const getEventForCell = (startTime: string, endTime: string, category: string, day: number) =>
+  const getEventForCell = (startTime: string, endTime: string, _category: string, day: number) =>
     scheduleEvents.find(
-      (e) => e.start_time === startTime && e.end_time === endTime && e.day_of_week === day && e.class_category === category
+      (e) => e.start_time === startTime && e.end_time === endTime && e.day_of_week === day
     );
 
-  const getRoomsForCell = (startTime: string, endTime: string, category: string, day: number) =>
-    roomAssignments.filter(
-      (r) => r.start_time === startTime && r.end_time === endTime && r.class_category === category && r.day_of_week === day
-    );
+  const getRoomsForCell = (startTime: string, endTime: string, _category: string, day: number) => {
+    const seen = new Set<string>();
+    return roomAssignments.filter((r) => {
+      if (r.start_time !== startTime || r.end_time !== endTime || r.day_of_week !== day) return false;
+      if (seen.has(r.room_id)) return false;
+      seen.add(r.room_id);
+      return true;
+    });
+  };
 
 
   const openCell = (startTime: string, endTime: string, category: string, day: number) => {
@@ -438,7 +448,6 @@ export default function StaffSchedule() {
     if (
       from.startTime === to.startTime &&
       from.endTime === to.endTime &&
-      from.category === to.category &&
       from.day === to.day
     ) {
       return;
@@ -457,71 +466,18 @@ export default function StaffSchedule() {
       return;
     }
 
-    // Validate staff has the target class_category
-    const { data: staffRow } = await supabase
-      .from("staff")
-      .select("class_category")
-      .eq("id", staffId)
-      .maybeSingle();
-    if (!staffRow?.class_category?.includes(to.category)) {
-      toast({ title: "Cannot move", description: `Staff is not assigned to ${to.category} class.`, variant: "destructive" });
-      return;
-    }
-
-    // Staff cannot teach more than 1 class in same time slot
-    const conflictOtherClass = scheduleEntries.some(
-      (e) =>
-        e.staff_id === staffId &&
-        e.day_of_week === to.day &&
-        e.start_time === to.startTime &&
-        e.end_time === to.endTime &&
-        e.class_category !== to.category &&
-        !(
-          e.start_time === from.startTime &&
-          e.end_time === from.endTime &&
-          e.class_category === from.category &&
-          e.day_of_week === from.day
-        )
-    );
-    if (conflictOtherClass) {
-      toast({ title: "Conflict", description: "Staff already teaches another class in this slot.", variant: "destructive" });
-      return;
-    }
-
-    // Consecutive hours rule (exclude original cell)
-    const entriesWithoutOriginal = scheduleEntries.filter(
-      (e) =>
-        !(
-          e.staff_id === staffId &&
-          e.start_time === from.startTime &&
-          e.end_time === from.endTime &&
-          e.class_category === from.category &&
-          e.day_of_week === from.day
-        )
-    );
-    if (
-      checkConsecutiveHours(
-        staffId, to.day, to.startTime, to.endTime,
-        entriesWithoutOriginal, timeSlots, [], to.category
-      )
-    ) {
-      toast({ title: "Cannot move", description: "Would exceed 2 consecutive hours without a break.", variant: "destructive" });
-      return;
-    }
-
     const { error } = await supabase
       .from("staff_schedules")
       .update({
         day_of_week: to.day,
         start_time: to.startTime,
         end_time: to.endTime,
-        class_category: to.category,
+        class_category: GENERAL_CATEGORY,
       })
       .eq("staff_id", staffId)
       .eq("day_of_week", from.day)
       .eq("start_time", from.startTime)
       .eq("end_time", from.endTime)
-      .eq("class_category", from.category)
       .eq("schedule_month", selectedMonth)
       .eq("schedule_year", selectedYear)
       .eq("week_number", selectedWeek);
@@ -534,7 +490,7 @@ export default function StaffSchedule() {
     fetchData();
   };
 
-  const removeStaffFromCell = async (staffId: string, startTime: string, endTime: string, category: string, day: number) => {
+  const removeStaffFromCell = async (staffId: string, startTime: string, endTime: string, _category: string, day: number) => {
     await supabase
       .from("staff_schedules")
       .delete()
@@ -542,7 +498,6 @@ export default function StaffSchedule() {
       .eq("day_of_week", day)
       .eq("start_time", startTime)
       .eq("end_time", endTime)
-      .eq("class_category", category)
       .eq("schedule_month", selectedMonth)
       .eq("schedule_year", selectedYear)
       .eq("week_number", selectedWeek);
@@ -589,10 +544,9 @@ export default function StaffSchedule() {
   const autoSchedule = async () => {
     setAutoScheduling(true);
     try {
-      // 1. Fetch all active staff with class_category
       const { data: allStaff } = await supabase
         .from("staff")
-        .select("id, name, class_category")
+        .select("id, name")
         .eq("status", "active")
         .eq("role", "teacher");
 
@@ -602,36 +556,6 @@ export default function StaffSchedule() {
         return;
       }
 
-      // 2. Fetch rooms and students for ratio calculation
-      const { data: allRooms } = await supabase.from("rooms").select("id, name");
-      const { data: allStudents } = await supabase
-        .from("students")
-        .select("id, room_id")
-        .eq("status", "active");
-      const { data: allStudentSchedules } = await supabase
-        .from("student_schedules")
-        .select("student_id, day_of_week, start_time, end_time")
-        .eq("is_active", true);
-
-      const getStudentCountForCell = (category: string, day: number, startT: string, endT: string): number => {
-        const matchingRoomIds = (allRooms || [])
-          .filter((r) => r.name.toUpperCase().startsWith(category))
-          .map((r) => r.id);
-        const studentsInRooms = (allStudents || [])
-          .filter((s) => s.room_id && matchingRoomIds.includes(s.room_id))
-          .map((s) => s.id);
-        if (studentsInRooms.length === 0) return 0;
-        const scheduled = (allStudentSchedules || []).filter(
-          (ss) =>
-            studentsInRooms.includes(ss.student_id) &&
-            ss.day_of_week === day &&
-            ss.start_time <= endT &&
-            ss.end_time >= startT
-        );
-        return new Set(scheduled.map((s) => s.student_id)).size;
-      };
-
-      // 3. Build assignments tracking existing entries
       const currentEntries: ScheduleEntryType[] = [...scheduleEntries];
       const newAssignments: {
         staff_id: string;
@@ -644,115 +568,55 @@ export default function StaffSchedule() {
         week_number: number;
       }[] = [];
 
-      // 4. Iterate each cell: timeslot × category × day
+      // Assign 1 staff per empty (event-free) cell — no class rules
       for (const slot of timeSlots) {
-        for (const category of CLASS_CATEGORIES) {
-          for (const day of DAYS) {
-            // Skip if cell has event
-            const hasEvent = scheduleEvents.some(
-              (e) =>
-                e.start_time === slot.start_time &&
-                e.end_time === slot.end_time &&
-                e.day_of_week === day &&
-                e.class_category === category
-            );
-            if (hasEvent) continue;
+        for (const day of DAYS) {
+          const hasEvent = scheduleEvents.some(
+            (e) => e.start_time === slot.start_time && e.end_time === slot.end_time && e.day_of_week === day
+          );
+          if (hasEvent) continue;
 
-            // Get already-assigned staff for this cell
-            const existingStaff = currentEntries.filter(
-              (e) =>
-                e.start_time === slot.start_time &&
-                e.end_time === slot.end_time &&
-                e.class_category === category &&
-                e.day_of_week === day
-            );
+          const existingStaff = currentEntries.filter(
+            (e) => e.start_time === slot.start_time && e.end_time === slot.end_time && e.day_of_week === day
+          );
+          if (existingStaff.length >= 1) continue;
 
-            // Calculate how many staff needed
-            let neededStaff = 0;
-            if (useRatioRule) {
-              const studentCount = getStudentCountForCell(category, day, slot.start_time, slot.end_time);
-              const ratioConfig = RATIO_CONFIG[category];
-              if (ratioConfig && studentCount > 0) {
-                neededStaff = Math.ceil(studentCount / ratioConfig.max);
-              } else if (studentCount > 0) {
-                neededStaff = 1; // Default for BABY or unknown
-              }
-            } else {
-              // Without ratio rule, assign at least 1 staff per cell
-              neededStaff = 1;
-            }
+          // Pick first staff not already busy this slot/day
+          const eligible = allStaff.find(
+            (s) => !currentEntries.some(
+              (e) => e.staff_id === s.id && e.day_of_week === day && e.start_time === slot.start_time && e.end_time === slot.end_time
+            )
+          );
+          if (!eligible) continue;
 
-            const currentCount = existingStaff.length;
-            if (currentCount >= neededStaff) continue;
-
-            // Find eligible staff (matching class, not exceeding 2hr rule, not in another class same slot)
-            const eligibleStaff = allStaff.filter((s) => {
-              if (!s.class_category || !s.class_category.includes(category)) return false;
-              if (existingStaff.some((e) => e.staff_id === s.id)) return false;
-
-              // Rule: staff can't teach more than 1 class in the same time slot
-              const alreadyInOtherClass = currentEntries.some(
-                (e) =>
-                  e.staff_id === s.id &&
-                  e.day_of_week === day &&
-                  e.start_time === slot.start_time &&
-                  e.end_time === slot.end_time &&
-                  e.class_category !== category
-              );
-              if (alreadyInOtherClass) return false;
-
-              // Check consecutive hours
-              const entriesWithoutThisCell = currentEntries.filter(
-                (e) =>
-                  !(
-                    e.start_time === slot.start_time &&
-                    e.end_time === slot.end_time &&
-                    e.class_category === category &&
-                    e.day_of_week === day
-                  )
-              );
-              return !checkConsecutiveHours(
-                s.id, day, slot.start_time, slot.end_time,
-                entriesWithoutThisCell, timeSlots, [], category
-              );
-            });
-
-            // Assign staff up to the needed count
-            const toAssign = neededStaff - currentCount;
-            for (let i = 0; i < Math.min(toAssign, eligibleStaff.length); i++) {
-              const staff = eligibleStaff[i];
-              const newEntry: ScheduleEntryType = {
-                staff_id: staff.id,
-                staff_name: staff.name,
-                day_of_week: day,
-                start_time: slot.start_time,
-                end_time: slot.end_time,
-                class_category: category,
-              };
-              currentEntries.push(newEntry);
-              newAssignments.push({
-                staff_id: staff.id,
-                day_of_week: day,
-                start_time: slot.start_time,
-                end_time: slot.end_time,
-                class_category: category,
-                schedule_month: selectedMonth,
-                schedule_year: selectedYear,
-                week_number: selectedWeek,
-              });
-            }
-          }
+          currentEntries.push({
+            staff_id: eligible.id,
+            staff_name: eligible.name,
+            day_of_week: day,
+            start_time: slot.start_time,
+            end_time: slot.end_time,
+            class_category: GENERAL_CATEGORY,
+          });
+          newAssignments.push({
+            staff_id: eligible.id,
+            day_of_week: day,
+            start_time: slot.start_time,
+            end_time: slot.end_time,
+            class_category: GENERAL_CATEGORY,
+            schedule_month: selectedMonth,
+            schedule_year: selectedYear,
+            week_number: selectedWeek,
+          });
         }
       }
 
       if (newAssignments.length === 0) {
-        toast({ title: "No assignments needed", description: "All cells are already adequately staffed or no students are scheduled." });
+        toast({ title: "No assignments needed", description: "All cells are already staffed or no staff available." });
         setAutoScheduleDialogOpen(false);
         setAutoScheduling(false);
         return;
       }
 
-      // 5. Insert all new assignments
       const { error } = await supabase.from("staff_schedules").insert(newAssignments as any);
       if (error) throw error;
 
@@ -766,19 +630,15 @@ export default function StaffSchedule() {
     }
   };
 
-  const rows: { slot: TimeSlot; category: string; rowIndex: number }[] = [];
-  let idx = 1;
-  timeSlots.forEach((slot) => {
-    CLASS_CATEGORIES.forEach((cat) => {
-      rows.push({ slot, category: cat, rowIndex: idx++ });
-    });
-  });
+  const rows: { slot: TimeSlot; rowIndex: number }[] = timeSlots.map((slot, i) => ({ slot, rowIndex: i + 1 }));
+
 
   const renderWeekPage = (
     doc: jsPDF,
     weekNum: number,
     entries: ScheduleEntry[],
     events: ScheduleEvent[],
+    roomsByCell: Map<string, string[]>,
     isFirst: boolean,
   ) => {
     if (!isFirst) doc.addPage();
@@ -793,35 +653,36 @@ export default function StaffSchedule() {
     doc.setFont("helvetica", "normal");
     doc.text(subtitle, 14, 20);
 
-    const head = [["Time", "Class", ...DAYS.map((d) => DAY_NAMES[d])]];
+    const head = [["Time", ...DAYS.map((d) => DAY_NAMES[d])]];
     const body: any[] = [];
 
     timeSlots.forEach((slot) => {
-      CLASS_CATEGORIES.forEach((cat, catIdx) => {
-        const row: any[] = [];
-        if (catIdx === 0) {
-          row.push({
-            content: `${formatTime(slot.start_time)}-${formatTime(slot.end_time)}`,
-            rowSpan: CLASS_CATEGORIES.length,
-            styles: { valign: "middle", halign: "center", fontStyle: "bold" },
-          });
-        }
-        row.push({ content: cat, styles: { halign: "center", fontStyle: "bold", fontSize: 8 } });
-        DAYS.forEach((day) => {
-          const event = events.find(
-            (e) => e.start_time === slot.start_time && e.end_time === slot.end_time && e.day_of_week === day && e.class_category === cat,
-          );
-          if (event) {
-            row.push({ content: event.name, styles: { fontStyle: "bold", halign: "center", fontSize: 8 } });
-          } else {
-            const staff = entries.filter(
-              (e) => e.start_time === slot.start_time && e.end_time === slot.end_time && e.class_category === cat && e.day_of_week === day,
-            );
-            row.push({ content: staff.map((s) => s.staff_name).join(", "), styles: { fontSize: 8, halign: "center" } });
-          }
-        });
-        body.push(row);
+      const row: any[] = [];
+      row.push({
+        content: `${formatTime(slot.start_time)}-${formatTime(slot.end_time)}`,
+        styles: { valign: "middle", halign: "center", fontStyle: "bold" },
       });
+      DAYS.forEach((day) => {
+        const event = events.find(
+          (e) => e.start_time === slot.start_time && e.end_time === slot.end_time && e.day_of_week === day,
+        );
+        if (event) {
+          row.push({ content: event.name, styles: { fontStyle: "bold", halign: "center", fontSize: 8 } });
+        } else {
+          const staffSeen = new Set<string>();
+          const staffNames = entries
+            .filter((e) => e.start_time === slot.start_time && e.end_time === slot.end_time && e.day_of_week === day)
+            .filter((e) => (staffSeen.has(e.staff_id) ? false : (staffSeen.add(e.staff_id), true)))
+            .map((s) => s.staff_name);
+          const key = `${slot.start_time}|${slot.end_time}|${day}`;
+          const roomNames = roomsByCell.get(key) ?? [];
+          const lines: string[] = [];
+          if (staffNames.length) lines.push(staffNames.join(", "));
+          if (roomNames.length) lines.push(`Rooms: ${roomNames.join(", ")}`);
+          row.push({ content: lines.join("\n"), styles: { fontSize: 8, halign: "center" } });
+        }
+      });
+      body.push(row);
     });
 
     autoTable(doc, {
@@ -831,18 +692,45 @@ export default function StaffSchedule() {
       theme: "grid",
       headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 9, halign: "center" },
       styles: { fontSize: 8, cellPadding: 1.5, overflow: "linebreak" },
-      columnStyles: { 0: { cellWidth: 22 }, 1: { cellWidth: 18 } },
+      columnStyles: { 0: { cellWidth: 26 } },
       margin: { left: 10, right: 10 },
     });
   };
 
-  const downloadCurrentWeekPDF = () => {
+  const buildRoomsByCell = (rows: any[], roomNameById: Map<string, string>): Map<string, string[]> => {
+    const map = new Map<string, string[]>();
+    for (const r of rows) {
+      const key = `${r.start_time}|${r.end_time}|${r.day_of_week}`;
+      const name = roomNameById.get(r.room_id) ?? "Unknown";
+      const arr = map.get(key) ?? [];
+      if (!arr.includes(name)) arr.push(name);
+      map.set(key, arr);
+    }
+    return map;
+  };
+
+  const downloadCurrentWeekPDF = async () => {
     if (timeSlots.length === 0) {
       toast({ title: "Nothing to export", description: "No time slots in this schedule.", variant: "destructive" });
       return;
     }
+    // Fetch rooms for current week
+    const { data: roomRows } = await (supabase as any)
+      .from("room_schedules")
+      .select("*")
+      .eq("schedule_month", selectedMonth)
+      .eq("schedule_year", selectedYear)
+      .eq("week_number", selectedWeek);
+    const roomIds = Array.from(new Set((roomRows ?? []).map((r: any) => r.room_id))) as string[];
+    const roomNameById = new Map<string, string>();
+    if (roomIds.length) {
+      const { data: roomsMeta } = await supabase.from("rooms").select("id, name").in("id", roomIds);
+      (roomsMeta ?? []).forEach((r: any) => roomNameById.set(r.id, r.name));
+    }
+    const roomsByCell = buildRoomsByCell(roomRows ?? [], roomNameById);
+
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-    renderWeekPage(doc, selectedWeek, scheduleEntries, scheduleEvents, true);
+    renderWeekPage(doc, selectedWeek, scheduleEntries, scheduleEvents, roomsByCell, true);
     doc.save(`staff-schedule-${MONTH_NAMES[selectedMonth].toLowerCase()}-${selectedYear}-w${selectedWeek}.pdf`);
     setPdfDialogOpen(false);
   };
@@ -861,6 +749,19 @@ export default function StaffSchedule() {
         .eq("schedule_year", selectedYear)
         .eq("is_time_slot_marker", false);
       if (error) throw error;
+
+      // Fetch room schedules for whole month
+      const { data: monthRoomRows } = await (supabase as any)
+        .from("room_schedules")
+        .select("*")
+        .eq("schedule_month", selectedMonth)
+        .eq("schedule_year", selectedYear);
+      const roomIds = Array.from(new Set((monthRoomRows ?? []).map((r: any) => r.room_id))) as string[];
+      const roomNameById = new Map<string, string>();
+      if (roomIds.length) {
+        const { data: roomsMeta } = await supabase.from("rooms").select("id, name").in("id", roomIds);
+        (roomsMeta ?? []).forEach((r: any) => roomNameById.set(r.id, r.name));
+      }
 
       const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
       weeksOfMonth.forEach((w, i) => {
@@ -886,7 +787,9 @@ export default function StaffSchedule() {
             class_category: r.class_category,
             color: r.event_color || "#F59E0B",
           }));
-        renderWeekPage(doc, w.num, entries, events, i === 0);
+        const weekRoomRows = (monthRoomRows ?? []).filter((r: any) => r.week_number === w.num);
+        const roomsByCell = buildRoomsByCell(weekRoomRows, roomNameById);
+        renderWeekPage(doc, w.num, entries, events, roomsByCell, i === 0);
       });
       doc.save(`staff-schedule-${MONTH_NAMES[selectedMonth].toLowerCase()}-${selectedYear}-full-month.pdf`);
       setPdfDialogOpen(false);
@@ -896,6 +799,7 @@ export default function StaffSchedule() {
       setDownloadingPdf(false);
     }
   };
+
 
 
 
@@ -1007,7 +911,7 @@ export default function StaffSchedule() {
               <tr className="bg-muted">
                 <th className="border px-2 py-2 text-center w-10">#</th>
                 <th className="border px-2 py-2 text-center w-28">Time</th>
-                <th className="border px-2 py-2 text-center w-24">Class</th>
+                
                 {DAYS.map((d) => (
                   <th key={d} className="border px-2 py-2 text-center min-w-[100px]">
                     {DAY_NAMES[d]}
@@ -1024,17 +928,14 @@ export default function StaffSchedule() {
                   </td>
                 </tr>
               )}
-              {rows.map(({ slot, category, rowIndex }) => {
-                const isFirstInSlot = category === CLASS_CATEGORIES[0];
+              {rows.map(({ slot, rowIndex }) => {
+                const category = GENERAL_CATEGORY;
                 return (
-                  <tr key={`${slot.id}-${category}`} className="hover:bg-muted/50">
+                  <tr key={slot.id} className="hover:bg-muted/50">
                     <td className="border px-2 py-1 text-center text-muted-foreground">{rowIndex}</td>
-                    {isFirstInSlot ? (
-                      <td className="border px-2 py-1 text-center font-medium" rowSpan={CLASS_CATEGORIES.length}>
-                        {formatTime(slot.start_time)}-{formatTime(slot.end_time)}
-                      </td>
-                    ) : null}
-                    <td className="border px-2 py-1 text-center font-medium text-xs">{category}</td>
+                    <td className="border px-2 py-1 text-center font-medium">
+                      {formatTime(slot.start_time)}-{formatTime(slot.end_time)}
+                    </td>
                     {DAYS.map((day) => {
                       const event = getEventForCell(slot.start_time, slot.end_time, category, day);
                       const staff = getStaffForCell(slot.start_time, slot.end_time, category, day);
@@ -1065,7 +966,7 @@ export default function StaffSchedule() {
                       return (
                         <td
                           key={day}
-                          className="border px-2 py-1 cursor-pointer hover:bg-accent/50 transition-colors"
+                          className="border px-2 py-1 cursor-pointer hover:bg-accent/50 transition-colors align-top"
                           onClick={() => openCell(slot.start_time, slot.end_time, category, day)}
                           onDragOver={(e) => {
                             e.preventDefault();
@@ -1156,21 +1057,18 @@ export default function StaffSchedule() {
                             );
                           })()}
                         </td>
-
                       );
                     })}
-                    {isFirstInSlot ? (
-                      <td className="border px-1 py-1 text-center" rowSpan={CLASS_CATEGORIES.length}>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6 text-destructive"
-                          onClick={() => requestDeleteTimeSlot(slot)}
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </td>
-                    ) : null}
+                    <td className="border px-1 py-1 text-center">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6 text-destructive"
+                        onClick={() => requestDeleteTimeSlot(slot)}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </td>
                   </tr>
                 );
               })}
