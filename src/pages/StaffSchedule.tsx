@@ -116,6 +116,8 @@ export default function StaffSchedule() {
   const [scheduleEntries, setScheduleEntries] = useState<ScheduleEntry[]>([]);
   const [scheduleEvents, setScheduleEvents] = useState<ScheduleEvent[]>([]);
   const [cellDialog, setCellDialog] = useState<CellDialog | null>(null);
+  const [roomCellDialog, setRoomCellDialog] = useState<RoomCellDialog | null>(null);
+  const [roomAssignments, setRoomAssignments] = useState<RoomAssignment[]>([]);
   const [addSlotOpen, setAddSlotOpen] = useState(false);
   const [addEventOpen, setAddEventOpen] = useState(false);
   const [slotToDelete, setSlotToDelete] = useState<TimeSlot | null>(null);
