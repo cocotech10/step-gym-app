@@ -638,6 +638,7 @@ export default function StaffSchedule() {
     weekNum: number,
     entries: ScheduleEntry[],
     events: ScheduleEvent[],
+    roomsByCell: Map<string, string[]>,
     isFirst: boolean,
   ) => {
     if (!isFirst) doc.addPage();
@@ -652,35 +653,36 @@ export default function StaffSchedule() {
     doc.setFont("helvetica", "normal");
     doc.text(subtitle, 14, 20);
 
-    const head = [["Time", "Class", ...DAYS.map((d) => DAY_NAMES[d])]];
+    const head = [["Time", ...DAYS.map((d) => DAY_NAMES[d])]];
     const body: any[] = [];
 
     timeSlots.forEach((slot) => {
-      CLASS_CATEGORIES.forEach((cat, catIdx) => {
-        const row: any[] = [];
-        if (catIdx === 0) {
-          row.push({
-            content: `${formatTime(slot.start_time)}-${formatTime(slot.end_time)}`,
-            rowSpan: CLASS_CATEGORIES.length,
-            styles: { valign: "middle", halign: "center", fontStyle: "bold" },
-          });
-        }
-        row.push({ content: cat, styles: { halign: "center", fontStyle: "bold", fontSize: 8 } });
-        DAYS.forEach((day) => {
-          const event = events.find(
-            (e) => e.start_time === slot.start_time && e.end_time === slot.end_time && e.day_of_week === day && e.class_category === cat,
-          );
-          if (event) {
-            row.push({ content: event.name, styles: { fontStyle: "bold", halign: "center", fontSize: 8 } });
-          } else {
-            const staff = entries.filter(
-              (e) => e.start_time === slot.start_time && e.end_time === slot.end_time && e.class_category === cat && e.day_of_week === day,
-            );
-            row.push({ content: staff.map((s) => s.staff_name).join(", "), styles: { fontSize: 8, halign: "center" } });
-          }
-        });
-        body.push(row);
+      const row: any[] = [];
+      row.push({
+        content: `${formatTime(slot.start_time)}-${formatTime(slot.end_time)}`,
+        styles: { valign: "middle", halign: "center", fontStyle: "bold" },
       });
+      DAYS.forEach((day) => {
+        const event = events.find(
+          (e) => e.start_time === slot.start_time && e.end_time === slot.end_time && e.day_of_week === day,
+        );
+        if (event) {
+          row.push({ content: event.name, styles: { fontStyle: "bold", halign: "center", fontSize: 8 } });
+        } else {
+          const staffSeen = new Set<string>();
+          const staffNames = entries
+            .filter((e) => e.start_time === slot.start_time && e.end_time === slot.end_time && e.day_of_week === day)
+            .filter((e) => (staffSeen.has(e.staff_id) ? false : (staffSeen.add(e.staff_id), true)))
+            .map((s) => s.staff_name);
+          const key = `${slot.start_time}|${slot.end_time}|${day}`;
+          const roomNames = roomsByCell.get(key) ?? [];
+          const lines: string[] = [];
+          if (staffNames.length) lines.push(staffNames.join(", "));
+          if (roomNames.length) lines.push(`Rooms: ${roomNames.join(", ")}`);
+          row.push({ content: lines.join("\n"), styles: { fontSize: 8, halign: "center" } });
+        }
+      });
+      body.push(row);
     });
 
     autoTable(doc, {
@@ -690,18 +692,45 @@ export default function StaffSchedule() {
       theme: "grid",
       headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 9, halign: "center" },
       styles: { fontSize: 8, cellPadding: 1.5, overflow: "linebreak" },
-      columnStyles: { 0: { cellWidth: 22 }, 1: { cellWidth: 18 } },
+      columnStyles: { 0: { cellWidth: 26 } },
       margin: { left: 10, right: 10 },
     });
   };
 
-  const downloadCurrentWeekPDF = () => {
+  const buildRoomsByCell = (rows: any[], roomNameById: Map<string, string>): Map<string, string[]> => {
+    const map = new Map<string, string[]>();
+    for (const r of rows) {
+      const key = `${r.start_time}|${r.end_time}|${r.day_of_week}`;
+      const name = roomNameById.get(r.room_id) ?? "Unknown";
+      const arr = map.get(key) ?? [];
+      if (!arr.includes(name)) arr.push(name);
+      map.set(key, arr);
+    }
+    return map;
+  };
+
+  const downloadCurrentWeekPDF = async () => {
     if (timeSlots.length === 0) {
       toast({ title: "Nothing to export", description: "No time slots in this schedule.", variant: "destructive" });
       return;
     }
+    // Fetch rooms for current week
+    const { data: roomRows } = await (supabase as any)
+      .from("room_schedules")
+      .select("*")
+      .eq("schedule_month", selectedMonth)
+      .eq("schedule_year", selectedYear)
+      .eq("week_number", selectedWeek);
+    const roomIds = Array.from(new Set((roomRows ?? []).map((r: any) => r.room_id))) as string[];
+    const roomNameById = new Map<string, string>();
+    if (roomIds.length) {
+      const { data: roomsMeta } = await supabase.from("rooms").select("id, name").in("id", roomIds);
+      (roomsMeta ?? []).forEach((r: any) => roomNameById.set(r.id, r.name));
+    }
+    const roomsByCell = buildRoomsByCell(roomRows ?? [], roomNameById);
+
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-    renderWeekPage(doc, selectedWeek, scheduleEntries, scheduleEvents, true);
+    renderWeekPage(doc, selectedWeek, scheduleEntries, scheduleEvents, roomsByCell, true);
     doc.save(`staff-schedule-${MONTH_NAMES[selectedMonth].toLowerCase()}-${selectedYear}-w${selectedWeek}.pdf`);
     setPdfDialogOpen(false);
   };
@@ -720,6 +749,19 @@ export default function StaffSchedule() {
         .eq("schedule_year", selectedYear)
         .eq("is_time_slot_marker", false);
       if (error) throw error;
+
+      // Fetch room schedules for whole month
+      const { data: monthRoomRows } = await (supabase as any)
+        .from("room_schedules")
+        .select("*")
+        .eq("schedule_month", selectedMonth)
+        .eq("schedule_year", selectedYear);
+      const roomIds = Array.from(new Set((monthRoomRows ?? []).map((r: any) => r.room_id))) as string[];
+      const roomNameById = new Map<string, string>();
+      if (roomIds.length) {
+        const { data: roomsMeta } = await supabase.from("rooms").select("id, name").in("id", roomIds);
+        (roomsMeta ?? []).forEach((r: any) => roomNameById.set(r.id, r.name));
+      }
 
       const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
       weeksOfMonth.forEach((w, i) => {
@@ -745,7 +787,9 @@ export default function StaffSchedule() {
             class_category: r.class_category,
             color: r.event_color || "#F59E0B",
           }));
-        renderWeekPage(doc, w.num, entries, events, i === 0);
+        const weekRoomRows = (monthRoomRows ?? []).filter((r: any) => r.week_number === w.num);
+        const roomsByCell = buildRoomsByCell(weekRoomRows, roomNameById);
+        renderWeekPage(doc, w.num, entries, events, roomsByCell, i === 0);
       });
       doc.save(`staff-schedule-${MONTH_NAMES[selectedMonth].toLowerCase()}-${selectedYear}-full-month.pdf`);
       setPdfDialogOpen(false);
@@ -755,6 +799,7 @@ export default function StaffSchedule() {
       setDownloadingPdf(false);
     }
   };
+
 
 
 
