@@ -700,7 +700,7 @@ export type Database = {
       }
       room_schedules: {
         Row: {
-          class_category: string
+          class_category: string | null
           created_at: string
           day_of_week: number
           end_time: string
@@ -712,7 +712,7 @@ export type Database = {
           week_number: number
         }
         Insert: {
-          class_category: string
+          class_category?: string | null
           created_at?: string
           day_of_week: number
           end_time: string
@@ -724,7 +724,7 @@ export type Database = {
           week_number?: number
         }
         Update: {
-          class_category?: string
+          class_category?: string | null
           created_at?: string
           day_of_week?: number
           end_time?: string

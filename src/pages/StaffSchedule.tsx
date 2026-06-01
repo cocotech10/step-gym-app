@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Plus, Trash2, X, CalendarPlus, ChevronLeft, ChevronRight, Copy, Wand2, Info, Filter, Download } from "lucide-react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -63,7 +62,7 @@ const hashColor = <T,>(id: string, palette: T[]): T => {
 const getStaffColor = (staffId: string) => hashColor(staffId, STAFF_TAG_COLORS);
 const getRoomColor = (roomId: string) => hashColor(roomId, ROOM_TAG_COLORS);
 
-const GENERAL_CATEGORY = "GENERAL";
+const GENERAL_CATEGORY: string | null = null;
 const DAYS = [1, 2, 3, 4, 5, 6];
 const DAY_NAMES = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH_NAMES = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -81,7 +80,7 @@ interface ScheduleEntry {
   day_of_week: number;
   start_time: string;
   end_time: string;
-  class_category: string;
+  class_category: string | null;
 }
 
 interface ScheduleEvent {
@@ -90,7 +89,7 @@ interface ScheduleEvent {
   day_of_week: number;
   start_time: string;
   end_time: string;
-  class_category: string;
+  class_category: string | null;
   color: string;
 }
 
@@ -98,7 +97,7 @@ interface CellDialog {
   dayOfWeek: number;
   startTime: string;
   endTime: string;
-  classCategory: string;
+  classCategory: string | null;
   assignedStaffIds: string[];
 }
 
@@ -108,7 +107,7 @@ interface RoomAssignment {
   day_of_week: number;
   start_time: string;
   end_time: string;
-  class_category: string;
+  class_category: string | null;
 }
 
 
@@ -137,10 +136,9 @@ export default function StaffSchedule() {
   const [copyTargetWeek, setCopyTargetWeek] = useState<number>(1);
   const [autoScheduling, setAutoScheduling] = useState(false);
   const [autoScheduleDialogOpen, setAutoScheduleDialogOpen] = useState(false);
-  const [useRatioRule, setUseRatioRule] = useState(true);
   const [staffList, setStaffList] = useState<{ id: string; name: string }[]>([]);
   const [filterStaffId, setFilterStaffId] = useState<string>("all");
-  const [monthlyStaffEntries, setMonthlyStaffEntries] = useState<{ day_of_week: number; start_time: string; end_time: string; class_category: string; week_number: number }[]>([]);
+  const [monthlyStaffEntries, setMonthlyStaffEntries] = useState<{ day_of_week: number; start_time: string; end_time: string; class_category: string | null; week_number: number }[]>([]);
   const [pdfDialogOpen, setPdfDialogOpen] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const { toast } = useToast();
@@ -240,7 +238,6 @@ export default function StaffSchedule() {
         .from("staff")
         .select("id, name")
         .eq("status", "active")
-        .eq("role", "teacher")
         .order("name");
       setStaffList(data ?? []);
     })();
@@ -403,7 +400,7 @@ export default function StaffSchedule() {
     }
   };
 
-  const getStaffForCell = (startTime: string, endTime: string, _category: string, day: number) => {
+  const getStaffForCell = (startTime: string, endTime: string, _category: string | null, day: number) => {
     const seen = new Set<string>();
     return scheduleEntries.filter((e) => {
       if (e.start_time !== startTime || e.end_time !== endTime || e.day_of_week !== day) return false;
@@ -413,12 +410,12 @@ export default function StaffSchedule() {
     });
   };
 
-  const getEventForCell = (startTime: string, endTime: string, _category: string, day: number) =>
+  const getEventForCell = (startTime: string, endTime: string, _category: string | null, day: number) =>
     scheduleEvents.find(
       (e) => e.start_time === startTime && e.end_time === endTime && e.day_of_week === day
     );
 
-  const getRoomsForCell = (startTime: string, endTime: string, _category: string, day: number) => {
+  const getRoomsForCell = (startTime: string, endTime: string, _category: string | null, day: number) => {
     const seen = new Set<string>();
     return roomAssignments.filter((r) => {
       if (r.start_time !== startTime || r.end_time !== endTime || r.day_of_week !== day) return false;
@@ -429,7 +426,7 @@ export default function StaffSchedule() {
   };
 
 
-  const openCell = (startTime: string, endTime: string, category: string, day: number) => {
+  const openCell = (startTime: string, endTime: string, category: string | null, day: number) => {
     const staff = getStaffForCell(startTime, endTime, category, day);
     setCellDialog({
       dayOfWeek: day,
@@ -442,8 +439,8 @@ export default function StaffSchedule() {
 
   const moveStaffAssignment = async (
     staffId: string,
-    from: { startTime: string; endTime: string; category: string; day: number },
-    to: { startTime: string; endTime: string; category: string; day: number }
+    from: { startTime: string; endTime: string; category: string | null; day: number },
+    to: { startTime: string; endTime: string; category: string | null; day: number }
   ) => {
     if (
       from.startTime === to.startTime &&
@@ -490,7 +487,7 @@ export default function StaffSchedule() {
     fetchData();
   };
 
-  const removeStaffFromCell = async (staffId: string, startTime: string, endTime: string, _category: string, day: number) => {
+  const removeStaffFromCell = async (staffId: string, startTime: string, endTime: string, _category: string | null, day: number) => {
     await supabase
       .from("staff_schedules")
       .delete()
@@ -548,7 +545,7 @@ export default function StaffSchedule() {
         .from("staff")
         .select("id, name")
         .eq("status", "active")
-        .eq("role", "teacher");
+        .order("name");
 
       if (!allStaff || allStaff.length === 0) {
         toast({ title: "No active staff found", variant: "destructive" });
@@ -562,7 +559,7 @@ export default function StaffSchedule() {
         day_of_week: number;
         start_time: string;
         end_time: string;
-        class_category: string;
+        class_category: string | null;
         schedule_month: number;
         schedule_year: number;
         week_number: number;
@@ -1184,29 +1181,14 @@ export default function StaffSchedule() {
           <DialogHeader>
             <DialogTitle>Auto Schedule Staff</DialogTitle>
             <DialogDescription>
-              Automatically assign staff to empty cells based on scheduling rules:
+              Automatically assign staff to empty cells without class restrictions.
             </DialogDescription>
           </DialogHeader>
           <ul className="text-sm text-muted-foreground space-y-1 list-disc pl-5">
-            <li>Staff are only assigned to their designated class categories</li>
-            <li>A staff member cannot be assigned to more than one room/class in the same time slot on the same day</li>
-
-            {useRatioRule && (
-              <li>Assignments follow student-to-staff ratios (Toddler 1:2-3, Kids/Preteen 1:4)</li>
-            )}
-            {!useRatioRule && (
-              <li>Each empty cell will be assigned at least 1 eligible staff</li>
-            )}
+            <li>All active teachers can be assigned freely.</li>
+            <li>Each empty cell will be assigned 1 available staff member.</li>
+            <li>Existing assignments will not be changed.</li>
           </ul>
-          <div className="flex items-center justify-between rounded-lg border p-3">
-            <div className="space-y-0.5">
-              <Label htmlFor="ratio-rule" className="text-sm font-medium">Use Student Ratio Rule</Label>
-              <p className="text-xs text-muted-foreground">
-                {useRatioRule ? "Staff count based on student-to-staff ratio" : "Assign 1 staff per cell regardless of student count"}
-              </p>
-            </div>
-            <Switch id="ratio-rule" checked={useRatioRule} onCheckedChange={setUseRatioRule} />
-          </div>
           <p className="text-sm font-medium">
             This will fill empty cells for <strong>Week {selectedWeek}</strong> of <strong>{MONTH_NAMES[selectedMonth]} {selectedYear}</strong>. Existing assignments will not be changed.
           </p>

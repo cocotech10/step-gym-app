@@ -4,7 +4,7 @@ export interface ScheduleEntry {
   day_of_week: number;
   start_time: string;
   end_time: string;
-  class_category: string;
+  class_category: string | null;
 }
 
 export interface TimeSlot {
@@ -35,7 +35,7 @@ export function checkConsecutiveHours(
   _allEntries: ScheduleEntry[],
   _timeSlots: TimeSlot[],
   _currentCellStaffIds: string[],
-  _classCategory: string
+  _classCategory: string | null
 ): boolean {
   return false;
 }
