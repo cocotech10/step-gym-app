@@ -205,6 +205,28 @@ export default function StaffSchedule() {
       }));
     setScheduleEntries(entries);
 
+    // Room assignments per week (fetch rooms separately, no FK embed)
+    const { data: roomData } = await (supabase as any)
+      .from("room_schedules")
+      .select("*")
+      .eq("schedule_month", selectedMonth)
+      .eq("schedule_year", selectedYear)
+      .eq("week_number", selectedWeek);
+    if (roomData && roomData.length > 0) {
+      const roomIds = Array.from(new Set(roomData.map((r: any) => r.room_id)));
+      const { data: roomsMeta } = await supabase.from("rooms").select("id, name").in("id", roomIds as string[]);
+      const nameById = new Map((roomsMeta ?? []).map((r: any) => [r.id, r.name]));
+      setRoomAssignments(roomData.map((r: any) => ({
+        room_id: r.room_id,
+        room_name: nameById.get(r.room_id) ?? "Unknown",
+        day_of_week: r.day_of_week,
+        start_time: r.start_time,
+        end_time: r.end_time,
+        class_category: r.class_category,
+      })));
+    } else {
+      setRoomAssignments([]);
+    }
   }, [selectedMonth, selectedYear, selectedWeek]);
 
   useEffect(() => {
