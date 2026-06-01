@@ -136,10 +136,9 @@ export default function StaffSchedule() {
   const [copyTargetWeek, setCopyTargetWeek] = useState<number>(1);
   const [autoScheduling, setAutoScheduling] = useState(false);
   const [autoScheduleDialogOpen, setAutoScheduleDialogOpen] = useState(false);
-  const [useRatioRule, setUseRatioRule] = useState(true);
   const [staffList, setStaffList] = useState<{ id: string; name: string }[]>([]);
   const [filterStaffId, setFilterStaffId] = useState<string>("all");
-  const [monthlyStaffEntries, setMonthlyStaffEntries] = useState<{ day_of_week: number; start_time: string; end_time: string; class_category: string; week_number: number }[]>([]);
+  const [monthlyStaffEntries, setMonthlyStaffEntries] = useState<{ day_of_week: number; start_time: string; end_time: string; class_category: string | null; week_number: number }[]>([]);
   const [pdfDialogOpen, setPdfDialogOpen] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const { toast } = useToast();
@@ -561,7 +560,7 @@ export default function StaffSchedule() {
         day_of_week: number;
         start_time: string;
         end_time: string;
-        class_category: string;
+        class_category: string | null;
         schedule_month: number;
         schedule_year: number;
         week_number: number;
