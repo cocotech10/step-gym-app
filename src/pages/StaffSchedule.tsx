@@ -22,7 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ScheduleAssignDialog } from "@/components/staff/ScheduleAssignDialog";
 import { AddTimeSlotDialog } from "@/components/staff/AddTimeSlotDialog";
 import { AddEventDialog } from "@/components/staff/AddEventDialog";
-import { ScheduleAssignRoomDialog } from "@/components/staff/ScheduleAssignRoomDialog";
+
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { checkConsecutiveHours, RATIO_CONFIG, type ScheduleEntry as ScheduleEntryType } from "@/lib/scheduleUtils";
