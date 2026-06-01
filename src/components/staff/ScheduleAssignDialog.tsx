@@ -4,13 +4,18 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { AlertTriangle, Users } from "lucide-react";
+import { AlertTriangle, Users, DoorOpen } from "lucide-react";
 import { checkConsecutiveHours, RATIO_CONFIG, type ScheduleEntry, type TimeSlot } from "@/lib/scheduleUtils";
 
 interface Staff {
   id: string;
   name: string;
   class_category: string[] | null;
+}
+
+interface Room {
+  id: string;
+  name: string;
 }
 
 interface ScheduleAssignDialogProps {
@@ -48,6 +53,8 @@ export function ScheduleAssignDialog({
 }: ScheduleAssignDialogProps) {
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [studentCount, setStudentCount] = useState<number>(0);
   const { toast } = useToast();
@@ -66,8 +73,31 @@ export function ScheduleAssignDialog({
         if (data) setStaffList(data as Staff[]);
       });
 
+    // Load rooms matching this class category
+    supabase
+      .from("rooms")
+      .select("id, name")
+      .ilike("name", `${classCategory}%`)
+      .order("name")
+      .then(({ data }) => setRooms((data as Room[]) ?? []));
+
+    // Load currently assigned room ids for this slot
+    (supabase as any)
+      .from("room_schedules")
+      .select("room_id")
+      .eq("day_of_week", dayOfWeek)
+      .eq("start_time", startTime)
+      .eq("end_time", endTime)
+      .eq("class_category", classCategory)
+      .eq("schedule_month", scheduleMonth)
+      .eq("schedule_year", scheduleYear)
+      .eq("week_number", weekNumber)
+      .then(({ data }: any) => {
+        setSelectedRoomIds((data ?? []).map((r: any) => r.room_id));
+      });
+
     fetchStudentCount();
-  }, [open, assignedStaffIds, classCategory, dayOfWeek, startTime, endTime]);
+  }, [open, assignedStaffIds, classCategory, dayOfWeek, startTime, endTime, scheduleMonth, scheduleYear, weekNumber]);
 
   const fetchStudentCount = async () => {
     const { data: rooms } = await supabase
@@ -108,6 +138,12 @@ export function ScheduleAssignDialog({
     );
   };
 
+  const toggleRoom = (id: string) => {
+    setSelectedRoomIds((prev) =>
+      prev.includes(id) ? prev.filter((r) => r !== id) : [...prev, id]
+    );
+  };
+
   const getRecommendedStaff = (): { recommended: number; label: string } | null => {
     const config = RATIO_CONFIG[classCategory];
     if (!config || studentCount === 0) return null;
@@ -144,6 +180,7 @@ export function ScheduleAssignDialog({
   const handleSave = async () => {
     setSaving(true);
     try {
+      // Staff
       await supabase
         .from("staff_schedules")
         .delete()
@@ -172,6 +209,33 @@ export function ScheduleAssignDialog({
         if (error) throw error;
       }
 
+      // Rooms
+      await (supabase as any)
+        .from("room_schedules")
+        .delete()
+        .eq("day_of_week", dayOfWeek)
+        .eq("start_time", startTime)
+        .eq("end_time", endTime)
+        .eq("class_category", classCategory)
+        .eq("schedule_month", scheduleMonth)
+        .eq("schedule_year", scheduleYear)
+        .eq("week_number", weekNumber);
+
+      if (selectedRoomIds.length > 0) {
+        const roomRows = selectedRoomIds.map((room_id) => ({
+          room_id,
+          day_of_week: dayOfWeek,
+          start_time: startTime,
+          end_time: endTime,
+          class_category: classCategory,
+          schedule_month: scheduleMonth,
+          schedule_year: scheduleYear,
+          week_number: weekNumber,
+        }));
+        const { error: roomErr } = await (supabase as any).from("room_schedules").insert(roomRows);
+        if (roomErr) throw roomErr;
+      }
+
       toast({ title: "Schedule updated" });
       onSaved();
       onOpenChange(false);
@@ -179,7 +243,7 @@ export function ScheduleAssignDialog({
       const isDup = e?.code === "23505" || /duplicate key|unique constraint/i.test(e?.message ?? "");
       toast({
         title: isDup ? "Penugasan sudah ada" : "Error saving schedule",
-        description: isDup ? "Salah satu staff sudah pernah ditugaskan di slot ini — coba muat ulang halaman." : e.message,
+        description: isDup ? "Salah satu staff/room sudah pernah ditugaskan di slot ini — coba muat ulang halaman." : e.message,
         variant: "destructive",
       });
     } finally {
@@ -195,7 +259,7 @@ export function ScheduleAssignDialog({
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>
-            Assign Staff — {dayNames[dayOfWeek]}
+            Assign — {dayNames[dayOfWeek]}
           </DialogTitle>
           <p className="text-sm text-muted-foreground">
             {startTime.slice(0, 5)} - {endTime.slice(0, 5)} / {classCategory}
@@ -220,45 +284,76 @@ export function ScheduleAssignDialog({
           )}
         </div>
 
-        <div className="space-y-2 max-h-60 overflow-y-auto">
-          {[...staffList]
-            .map((s) => ({ s, reason: getDisabledReason(s) }))
-            .sort((a, b) => {
-              const da = a.reason ? 1 : 0;
-              const db = b.reason ? 1 : 0;
-              if (da !== db) return da - db;
-              return a.s.name.localeCompare(b.s.name);
-            })
-            .map(({ s, reason }) => {
-            const disabled = !!reason;
-            return (
+        <div className="space-y-1">
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Staff</p>
+          <div className="space-y-2 max-h-48 overflow-y-auto">
+            {[...staffList]
+              .map((s) => ({ s, reason: getDisabledReason(s) }))
+              .sort((a, b) => {
+                const da = a.reason ? 1 : 0;
+                const db = b.reason ? 1 : 0;
+                if (da !== db) return da - db;
+                return a.s.name.localeCompare(b.s.name);
+              })
+              .map(({ s, reason }) => {
+              const disabled = !!reason;
+              return (
+                <div
+                  key={s.id}
+                  onClick={() => {
+                    if (disabled) {
+                      toast({ title: "Cannot assign staff", description: reason!, variant: "destructive" });
+                    } else {
+                      toggleStaff(s.id);
+                    }
+                  }}
+                  className={`flex items-center gap-2 p-2 rounded border ${disabled ? "cursor-not-allowed bg-destructive/10 border-destructive/30 text-destructive" : "cursor-pointer hover:bg-accent border-transparent"}`}
+                  title={reason ?? ""}
+                >
+                  <Checkbox
+                    checked={selectedIds.includes(s.id)}
+                    disabled={disabled}
+                    onCheckedChange={() => !disabled && toggleStaff(s.id)}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                  <span className="text-sm flex-1">{s.name}</span>
+                  {disabled && <AlertTriangle className="h-3.5 w-3.5" />}
+                </div>
+              );
+            })}
+            {staffList.length === 0 && (
+              <p className="text-sm text-muted-foreground">No active staff found.</p>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+            <DoorOpen className="h-3.5 w-3.5" /> Rooms
+          </p>
+          <div className="space-y-2 max-h-40 overflow-y-auto">
+            {rooms.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                No rooms found for {classCategory}. Add a room in the Rooms menu that starts with "{classCategory}".
+              </p>
+            )}
+            {rooms.map((r) => (
               <div
-                key={s.id}
-                onClick={() => {
-                  if (disabled) {
-                    toast({ title: "Cannot assign staff", description: reason!, variant: "destructive" });
-                  } else {
-                    toggleStaff(s.id);
-                  }
-                }}
-                className={`flex items-center gap-2 p-2 rounded border ${disabled ? "cursor-not-allowed bg-destructive/10 border-destructive/30 text-destructive" : "cursor-pointer hover:bg-accent border-transparent"}`}
-                title={reason ?? ""}
+                key={r.id}
+                onClick={() => toggleRoom(r.id)}
+                className="flex items-center gap-2 p-2 rounded border border-transparent cursor-pointer hover:bg-accent"
               >
                 <Checkbox
-                  checked={selectedIds.includes(s.id)}
-                  disabled={disabled}
-                  onCheckedChange={() => !disabled && toggleStaff(s.id)}
+                  checked={selectedRoomIds.includes(r.id)}
+                  onCheckedChange={() => toggleRoom(r.id)}
                   onClick={(e) => e.stopPropagation()}
                 />
-                <span className="text-sm flex-1">{s.name}</span>
-                {disabled && <AlertTriangle className="h-3.5 w-3.5" />}
+                <span className="text-sm flex-1">{r.name}</span>
               </div>
-            );
-          })}
-          {staffList.length === 0 && (
-            <p className="text-sm text-muted-foreground">No active staff found.</p>
-          )}
+            ))}
+          </div>
         </div>
+
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button onClick={handleSave} disabled={saving}>
