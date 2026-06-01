@@ -25,7 +25,7 @@ import { AddEventDialog } from "@/components/staff/AddEventDialog";
 
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
-import { checkConsecutiveHours, RATIO_CONFIG, type ScheduleEntry as ScheduleEntryType } from "@/lib/scheduleUtils";
+import { type ScheduleEntry as ScheduleEntryType } from "@/lib/scheduleUtils";
 import { getWeeksOfMonth, formatWeekRange, getCurrentWeekOfMonth } from "@/lib/weekUtils";
 
 const STAFF_TAG_COLORS = [
