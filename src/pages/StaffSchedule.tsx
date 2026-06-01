@@ -63,7 +63,7 @@ const hashColor = <T,>(id: string, palette: T[]): T => {
 const getStaffColor = (staffId: string) => hashColor(staffId, STAFF_TAG_COLORS);
 const getRoomColor = (roomId: string) => hashColor(roomId, ROOM_TAG_COLORS);
 
-const CLASS_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN", "PRIVATE"];
+const GENERAL_CATEGORY = "GENERAL";
 const DAYS = [1, 2, 3, 4, 5, 6];
 const DAY_NAMES = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH_NAMES = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
