@@ -41,13 +41,27 @@ const STAFF_TAG_COLORS = [
   { bg: "bg-indigo-100 dark:bg-indigo-900/40", text: "text-indigo-700 dark:text-indigo-300", border: "border-indigo-300 dark:border-indigo-700" },
 ];
 
-const getStaffColor = (staffId: string) => {
+const ROOM_TAG_COLORS = [
+  { bg: "bg-sky-100 dark:bg-sky-900/40", text: "text-sky-800 dark:text-sky-200", border: "border-sky-300 dark:border-sky-700" },
+  { bg: "bg-lime-100 dark:bg-lime-900/40", text: "text-lime-800 dark:text-lime-200", border: "border-lime-300 dark:border-lime-700" },
+  { bg: "bg-fuchsia-100 dark:bg-fuchsia-900/40", text: "text-fuchsia-800 dark:text-fuchsia-200", border: "border-fuchsia-300 dark:border-fuchsia-700" },
+  { bg: "bg-yellow-100 dark:bg-yellow-900/40", text: "text-yellow-800 dark:text-yellow-200", border: "border-yellow-300 dark:border-yellow-700" },
+  { bg: "bg-red-100 dark:bg-red-900/40", text: "text-red-800 dark:text-red-200", border: "border-red-300 dark:border-red-700" },
+  { bg: "bg-purple-100 dark:bg-purple-900/40", text: "text-purple-800 dark:text-purple-200", border: "border-purple-300 dark:border-purple-700" },
+  { bg: "bg-green-100 dark:bg-green-900/40", text: "text-green-800 dark:text-green-200", border: "border-green-300 dark:border-green-700" },
+  { bg: "bg-stone-200 dark:bg-stone-800/60", text: "text-stone-800 dark:text-stone-200", border: "border-stone-300 dark:border-stone-700" },
+];
+
+const hashColor = <T,>(id: string, palette: T[]): T => {
   let hash = 5381;
-  for (let i = 0; i < staffId.length; i++) {
-    hash = ((hash << 5) + hash) ^ staffId.charCodeAt(i);
+  for (let i = 0; i < id.length; i++) {
+    hash = ((hash << 5) + hash) ^ id.charCodeAt(i);
   }
-  return STAFF_TAG_COLORS[Math.abs(hash) % STAFF_TAG_COLORS.length];
+  return palette[Math.abs(hash) % palette.length];
 };
+
+const getStaffColor = (staffId: string) => hashColor(staffId, STAFF_TAG_COLORS);
+const getRoomColor = (roomId: string) => hashColor(roomId, ROOM_TAG_COLORS);
 
 const CLASS_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN", "PRIVATE"];
 const DAYS = [1, 2, 3, 4, 5, 6];
