@@ -698,6 +698,45 @@ export type Database = {
           },
         ]
       }
+      room_schedules: {
+        Row: {
+          class_category: string
+          created_at: string
+          day_of_week: number
+          end_time: string
+          id: string
+          room_id: string
+          schedule_month: number
+          schedule_year: number
+          start_time: string
+          week_number: number
+        }
+        Insert: {
+          class_category: string
+          created_at?: string
+          day_of_week: number
+          end_time: string
+          id?: string
+          room_id: string
+          schedule_month: number
+          schedule_year: number
+          start_time: string
+          week_number?: number
+        }
+        Update: {
+          class_category?: string
+          created_at?: string
+          day_of_week?: number
+          end_time?: string
+          id?: string
+          room_id?: string
+          schedule_month?: number
+          schedule_year?: number
+          start_time?: string
+          week_number?: number
+        }
+        Relationships: []
+      }
       rooms: {
         Row: {
           capacity: number | null
