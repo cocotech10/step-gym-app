@@ -448,7 +448,6 @@ export default function StaffSchedule() {
     if (
       from.startTime === to.startTime &&
       from.endTime === to.endTime &&
-      from.category === to.category &&
       from.day === to.day
     ) {
       return;
@@ -467,71 +466,18 @@ export default function StaffSchedule() {
       return;
     }
 
-    // Validate staff has the target class_category
-    const { data: staffRow } = await supabase
-      .from("staff")
-      .select("class_category")
-      .eq("id", staffId)
-      .maybeSingle();
-    if (!staffRow?.class_category?.includes(to.category)) {
-      toast({ title: "Cannot move", description: `Staff is not assigned to ${to.category} class.`, variant: "destructive" });
-      return;
-    }
-
-    // Staff cannot teach more than 1 class in same time slot
-    const conflictOtherClass = scheduleEntries.some(
-      (e) =>
-        e.staff_id === staffId &&
-        e.day_of_week === to.day &&
-        e.start_time === to.startTime &&
-        e.end_time === to.endTime &&
-        e.class_category !== to.category &&
-        !(
-          e.start_time === from.startTime &&
-          e.end_time === from.endTime &&
-          e.class_category === from.category &&
-          e.day_of_week === from.day
-        )
-    );
-    if (conflictOtherClass) {
-      toast({ title: "Conflict", description: "Staff already teaches another class in this slot.", variant: "destructive" });
-      return;
-    }
-
-    // Consecutive hours rule (exclude original cell)
-    const entriesWithoutOriginal = scheduleEntries.filter(
-      (e) =>
-        !(
-          e.staff_id === staffId &&
-          e.start_time === from.startTime &&
-          e.end_time === from.endTime &&
-          e.class_category === from.category &&
-          e.day_of_week === from.day
-        )
-    );
-    if (
-      checkConsecutiveHours(
-        staffId, to.day, to.startTime, to.endTime,
-        entriesWithoutOriginal, timeSlots, [], to.category
-      )
-    ) {
-      toast({ title: "Cannot move", description: "Would exceed 2 consecutive hours without a break.", variant: "destructive" });
-      return;
-    }
-
     const { error } = await supabase
       .from("staff_schedules")
       .update({
         day_of_week: to.day,
         start_time: to.startTime,
         end_time: to.endTime,
-        class_category: to.category,
+        class_category: GENERAL_CATEGORY,
       })
       .eq("staff_id", staffId)
       .eq("day_of_week", from.day)
       .eq("start_time", from.startTime)
       .eq("end_time", from.endTime)
-      .eq("class_category", from.category)
       .eq("schedule_month", selectedMonth)
       .eq("schedule_year", selectedYear)
       .eq("week_number", selectedWeek);
@@ -544,7 +490,7 @@ export default function StaffSchedule() {
     fetchData();
   };
 
-  const removeStaffFromCell = async (staffId: string, startTime: string, endTime: string, category: string, day: number) => {
+  const removeStaffFromCell = async (staffId: string, startTime: string, endTime: string, _category: string, day: number) => {
     await supabase
       .from("staff_schedules")
       .delete()
@@ -552,7 +498,6 @@ export default function StaffSchedule() {
       .eq("day_of_week", day)
       .eq("start_time", startTime)
       .eq("end_time", endTime)
-      .eq("class_category", category)
       .eq("schedule_month", selectedMonth)
       .eq("schedule_year", selectedYear)
       .eq("week_number", selectedWeek);
