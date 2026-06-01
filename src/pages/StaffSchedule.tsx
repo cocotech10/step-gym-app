@@ -1182,29 +1182,14 @@ export default function StaffSchedule() {
           <DialogHeader>
             <DialogTitle>Auto Schedule Staff</DialogTitle>
             <DialogDescription>
-              Automatically assign staff to empty cells based on scheduling rules:
+              Automatically assign staff to empty cells without class restrictions.
             </DialogDescription>
           </DialogHeader>
           <ul className="text-sm text-muted-foreground space-y-1 list-disc pl-5">
-            <li>Staff are only assigned to their designated class categories</li>
-            <li>A staff member cannot be assigned to more than one room/class in the same time slot on the same day</li>
-
-            {useRatioRule && (
-              <li>Assignments follow student-to-staff ratios (Toddler 1:2-3, Kids/Preteen 1:4)</li>
-            )}
-            {!useRatioRule && (
-              <li>Each empty cell will be assigned at least 1 eligible staff</li>
-            )}
+            <li>All active teachers can be assigned freely.</li>
+            <li>Each empty cell will be assigned 1 available staff member.</li>
+            <li>Existing assignments will not be changed.</li>
           </ul>
-          <div className="flex items-center justify-between rounded-lg border p-3">
-            <div className="space-y-0.5">
-              <Label htmlFor="ratio-rule" className="text-sm font-medium">Use Student Ratio Rule</Label>
-              <p className="text-xs text-muted-foreground">
-                {useRatioRule ? "Staff count based on student-to-staff ratio" : "Assign 1 staff per cell regardless of student count"}
-              </p>
-            </div>
-            <Switch id="ratio-rule" checked={useRatioRule} onCheckedChange={setUseRatioRule} />
-          </div>
           <p className="text-sm font-medium">
             This will fill empty cells for <strong>Week {selectedWeek}</strong> of <strong>{MONTH_NAMES[selectedMonth]} {selectedYear}</strong>. Existing assignments will not be changed.
           </p>
