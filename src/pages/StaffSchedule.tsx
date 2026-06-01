@@ -1134,6 +1134,27 @@ export default function StaffSchedule() {
                               );
                             })}
                           </div>
+                          {(() => {
+                            const rms = getRoomsForCell(slot.start_time, slot.end_time, category, day);
+                            if (rms.length === 0) return null;
+                            return (
+                              <div className="flex flex-wrap gap-1 justify-center mt-1">
+                                {rms.map((r) => {
+                                  const rc = getRoomColor(r.room_id);
+                                  return (
+                                    <span
+                                      key={r.room_id}
+                                      onClick={(e) => e.stopPropagation()}
+                                      className={`${rc.bg} ${rc.text} ${rc.border} border rounded text-[10px] px-1.5 py-0 font-medium w-full text-center truncate`}
+                                      title={r.room_name}
+                                    >
+                                      {r.room_name}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            );
+                          })()}
                         </td>
 
                       );
