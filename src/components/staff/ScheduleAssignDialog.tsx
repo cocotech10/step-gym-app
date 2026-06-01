@@ -23,7 +23,7 @@ interface ScheduleAssignDialogProps {
   dayOfWeek: number;
   startTime: string;
   endTime: string;
-  classCategory: string; // kept for compat; new writes always use "GENERAL"
+  classCategory: string | null; // kept for compatibility; staff schedule no longer uses class rules
   assignedStaffIds: string[];
   onSaved: () => void;
   scheduleMonth: number;
@@ -34,7 +34,6 @@ interface ScheduleAssignDialogProps {
 }
 
 const dayNames = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const GENERAL_CATEGORY = "GENERAL";
 
 export function ScheduleAssignDialog({
   open,
@@ -118,7 +117,7 @@ export function ScheduleAssignDialog({
           day_of_week: dayOfWeek,
           start_time: startTime,
           end_time: endTime,
-          class_category: GENERAL_CATEGORY,
+          class_category: null,
           schedule_month: scheduleMonth,
           schedule_year: scheduleYear,
           week_number: weekNumber,
@@ -144,7 +143,7 @@ export function ScheduleAssignDialog({
           day_of_week: dayOfWeek,
           start_time: startTime,
           end_time: endTime,
-          class_category: GENERAL_CATEGORY,
+          class_category: null,
           schedule_month: scheduleMonth,
           schedule_year: scheduleYear,
           week_number: weekNumber,
