@@ -1331,21 +1331,6 @@ export default function StaffSchedule() {
         />
       )}
 
-      {roomCellDialog && (
-        <ScheduleAssignRoomDialog
-          open={!!roomCellDialog}
-          onOpenChange={(open) => !open && setRoomCellDialog(null)}
-          dayOfWeek={roomCellDialog.dayOfWeek}
-          startTime={roomCellDialog.startTime}
-          endTime={roomCellDialog.endTime}
-          classCategory={roomCellDialog.classCategory}
-          assignedRoomIds={roomCellDialog.assignedRoomIds}
-          onSaved={fetchData}
-          scheduleMonth={selectedMonth}
-          scheduleYear={selectedYear}
-          weekNumber={selectedWeek}
-        />
-      )}
 
       <AddTimeSlotDialog
         open={addSlotOpen}
