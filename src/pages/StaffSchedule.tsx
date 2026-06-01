@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Plus, Trash2, X, CalendarPlus, ChevronLeft, ChevronRight, Copy, Wand2, Info, Filter, Download } from "lucide-react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -63,7 +62,7 @@ const hashColor = <T,>(id: string, palette: T[]): T => {
 const getStaffColor = (staffId: string) => hashColor(staffId, STAFF_TAG_COLORS);
 const getRoomColor = (roomId: string) => hashColor(roomId, ROOM_TAG_COLORS);
 
-const GENERAL_CATEGORY = "GENERAL";
+const GENERAL_CATEGORY: string | null = null;
 const DAYS = [1, 2, 3, 4, 5, 6];
 const DAY_NAMES = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH_NAMES = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -81,7 +80,7 @@ interface ScheduleEntry {
   day_of_week: number;
   start_time: string;
   end_time: string;
-  class_category: string;
+  class_category: string | null;
 }
 
 interface ScheduleEvent {
@@ -90,7 +89,7 @@ interface ScheduleEvent {
   day_of_week: number;
   start_time: string;
   end_time: string;
-  class_category: string;
+  class_category: string | null;
   color: string;
 }
 
@@ -98,7 +97,7 @@ interface CellDialog {
   dayOfWeek: number;
   startTime: string;
   endTime: string;
-  classCategory: string;
+  classCategory: string | null;
   assignedStaffIds: string[];
 }
 
@@ -108,7 +107,7 @@ interface RoomAssignment {
   day_of_week: number;
   start_time: string;
   end_time: string;
-  class_category: string;
+  class_category: string | null;
 }
 
 
