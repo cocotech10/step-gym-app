@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash2, X, CalendarPlus, ChevronLeft, ChevronRight, Copy, Wand2, Info, Filter, Download } from "lucide-react";
+import { Plus, Trash2, X, CalendarPlus, ChevronLeft, ChevronRight, Copy, Wand2, Info, Filter, Download, DoorOpen } from "lucide-react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { Switch } from "@/components/ui/switch";
