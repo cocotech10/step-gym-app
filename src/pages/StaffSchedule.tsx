@@ -911,7 +911,7 @@ export default function StaffSchedule() {
               <tr className="bg-muted">
                 <th className="border px-2 py-2 text-center w-10">#</th>
                 <th className="border px-2 py-2 text-center w-28">Time</th>
-                <th className="border px-2 py-2 text-center w-24">Class</th>
+                
                 {DAYS.map((d) => (
                   <th key={d} className="border px-2 py-2 text-center min-w-[100px]">
                     {DAY_NAMES[d]}
