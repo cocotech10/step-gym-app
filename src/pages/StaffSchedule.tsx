@@ -928,17 +928,14 @@ export default function StaffSchedule() {
                   </td>
                 </tr>
               )}
-              {rows.map(({ slot, category, rowIndex }) => {
-                const isFirstInSlot = category === CLASS_CATEGORIES[0];
+              {rows.map(({ slot, rowIndex }) => {
+                const category = GENERAL_CATEGORY;
                 return (
-                  <tr key={`${slot.id}-${category}`} className="hover:bg-muted/50">
+                  <tr key={slot.id} className="hover:bg-muted/50">
                     <td className="border px-2 py-1 text-center text-muted-foreground">{rowIndex}</td>
-                    {isFirstInSlot ? (
-                      <td className="border px-2 py-1 text-center font-medium" rowSpan={CLASS_CATEGORIES.length}>
-                        {formatTime(slot.start_time)}-{formatTime(slot.end_time)}
-                      </td>
-                    ) : null}
-                    <td className="border px-2 py-1 text-center font-medium text-xs">{category}</td>
+                    <td className="border px-2 py-1 text-center font-medium">
+                      {formatTime(slot.start_time)}-{formatTime(slot.end_time)}
+                    </td>
                     {DAYS.map((day) => {
                       const event = getEventForCell(slot.start_time, slot.end_time, category, day);
                       const staff = getStaffForCell(slot.start_time, slot.end_time, category, day);
@@ -969,7 +966,7 @@ export default function StaffSchedule() {
                       return (
                         <td
                           key={day}
-                          className="border px-2 py-1 cursor-pointer hover:bg-accent/50 transition-colors"
+                          className="border px-2 py-1 cursor-pointer hover:bg-accent/50 transition-colors align-top"
                           onClick={() => openCell(slot.start_time, slot.end_time, category, day)}
                           onDragOver={(e) => {
                             e.preventDefault();
@@ -1060,21 +1057,18 @@ export default function StaffSchedule() {
                             );
                           })()}
                         </td>
-
                       );
                     })}
-                    {isFirstInSlot ? (
-                      <td className="border px-1 py-1 text-center" rowSpan={CLASS_CATEGORIES.length}>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6 text-destructive"
-                          onClick={() => requestDeleteTimeSlot(slot)}
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </td>
-                    ) : null}
+                    <td className="border px-1 py-1 text-center">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6 text-destructive"
+                        onClick={() => requestDeleteTimeSlot(slot)}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </td>
                   </tr>
                 );
               })}
