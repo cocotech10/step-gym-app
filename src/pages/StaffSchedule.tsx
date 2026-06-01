@@ -439,8 +439,8 @@ export default function StaffSchedule() {
 
   const moveStaffAssignment = async (
     staffId: string,
-    from: { startTime: string; endTime: string; category: string; day: number },
-    to: { startTime: string; endTime: string; category: string; day: number }
+    from: { startTime: string; endTime: string; category: string | null; day: number },
+    to: { startTime: string; endTime: string; category: string | null; day: number }
   ) => {
     if (
       from.startTime === to.startTime &&
@@ -487,7 +487,7 @@ export default function StaffSchedule() {
     fetchData();
   };
 
-  const removeStaffFromCell = async (staffId: string, startTime: string, endTime: string, _category: string, day: number) => {
+  const removeStaffFromCell = async (staffId: string, startTime: string, endTime: string, _category: string | null, day: number) => {
     await supabase
       .from("staff_schedules")
       .delete()
