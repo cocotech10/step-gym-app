@@ -403,20 +403,30 @@ export default function StaffSchedule() {
     }
   };
 
-  const getStaffForCell = (startTime: string, endTime: string, category: string, day: number) =>
-    scheduleEntries.filter(
-      (e) => e.start_time === startTime && e.end_time === endTime && e.class_category === category && e.day_of_week === day
-    );
+  const getStaffForCell = (startTime: string, endTime: string, _category: string, day: number) => {
+    const seen = new Set<string>();
+    return scheduleEntries.filter((e) => {
+      if (e.start_time !== startTime || e.end_time !== endTime || e.day_of_week !== day) return false;
+      if (seen.has(e.staff_id)) return false;
+      seen.add(e.staff_id);
+      return true;
+    });
+  };
 
-  const getEventForCell = (startTime: string, endTime: string, category: string, day: number) =>
+  const getEventForCell = (startTime: string, endTime: string, _category: string, day: number) =>
     scheduleEvents.find(
-      (e) => e.start_time === startTime && e.end_time === endTime && e.day_of_week === day && e.class_category === category
+      (e) => e.start_time === startTime && e.end_time === endTime && e.day_of_week === day
     );
 
-  const getRoomsForCell = (startTime: string, endTime: string, category: string, day: number) =>
-    roomAssignments.filter(
-      (r) => r.start_time === startTime && r.end_time === endTime && r.class_category === category && r.day_of_week === day
-    );
+  const getRoomsForCell = (startTime: string, endTime: string, _category: string, day: number) => {
+    const seen = new Set<string>();
+    return roomAssignments.filter((r) => {
+      if (r.start_time !== startTime || r.end_time !== endTime || r.day_of_week !== day) return false;
+      if (seen.has(r.room_id)) return false;
+      seen.add(r.room_id);
+      return true;
+    });
+  };
 
 
   const openCell = (startTime: string, endTime: string, category: string, day: number) => {
