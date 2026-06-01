@@ -1146,6 +1146,45 @@ export default function StaffSchedule() {
                               );
                             })}
                           </div>
+                          {(() => {
+                            const rms = getRoomsForCell(slot.start_time, slot.end_time, category, day);
+                            return (
+                              <div className="flex flex-wrap gap-1 justify-center mt-1 pt-1 border-t border-dashed border-border/60">
+                                {rms.map((r) => (
+                                  <Badge
+                                    key={r.room_id}
+                                    variant="outline"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 text-[10px] px-1.5 py-0 gap-0.5 font-medium"
+                                  >
+                                    <DoorOpen className="h-2.5 w-2.5" />
+                                    {r.room_name}
+                                    <button
+                                      className="hover:opacity-60 ml-0.5"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        removeRoomFromCell(r.room_id, slot.start_time, slot.end_time, category, day);
+                                      }}
+                                    >
+                                      <X className="h-3 w-3" />
+                                    </button>
+                                  </Badge>
+                                ))}
+                                <button
+                                  type="button"
+                                  title="Assign rooms"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openRoomCell(slot.start_time, slot.end_time, category, day);
+                                  }}
+                                  className="text-[10px] text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 px-1 rounded hover:bg-accent"
+                                >
+                                  <DoorOpen className="h-3 w-3" />
+                                  {rms.length === 0 ? "Room" : "+"}
+                                </button>
+                              </div>
+                            );
+                          })()}
                         </td>
                       );
                     })}
