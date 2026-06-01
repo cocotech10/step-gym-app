@@ -4,11 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
-const CLASS_CATEGORIES = ["BABY", "TODDLER", "KIDS", "PRETEEN", "PRIVATE"];
 const DAY_OPTIONS = [
   { value: 1, label: "Monday" },
   { value: 2, label: "Tuesday" },
@@ -49,44 +47,36 @@ export function AddEventDialog({ open, onOpenChange, onAdded, timeSlots, schedul
   const [name, setName] = useState("");
   const [dayOfWeek, setDayOfWeek] = useState<number>(6);
   const [selectedSlotId, setSelectedSlotId] = useState("");
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [color, setColor] = useState("#F59E0B");
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
 
   const selectedSlot = timeSlots.find((s) => s.id === selectedSlotId);
 
-  const toggleCategory = (cat: string) => {
-    setSelectedCategories((prev) =>
-      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
-    );
-  };
-
   const handleSave = async () => {
-    if (!name.trim() || !selectedSlot || selectedCategories.length === 0) {
+    if (!name.trim() || !selectedSlot) {
       toast({ title: "Please fill all fields", variant: "destructive" });
       return;
     }
     setSaving(true);
     try {
-      const rows = selectedCategories.map((cat) => ({
+      const row = {
         event_name: name.trim(),
         event_color: color,
         day_of_week: dayOfWeek,
         start_time: selectedSlot.start_time,
         end_time: selectedSlot.end_time,
-        class_category: cat,
+        class_category: null,
         schedule_month: scheduleMonth,
         schedule_year: scheduleYear,
         week_number: weekNumber,
-      }));
-      const { error } = await supabase.from("staff_schedules").insert(rows as any);
+      };
+      const { error } = await supabase.from("staff_schedules").insert(row as any);
       if (error) throw error;
       toast({ title: "Event added" });
       onAdded();
       onOpenChange(false);
       setName("");
-      setSelectedCategories([]);
       setSelectedSlotId("");
     } catch (e: any) {
       toast({ title: "Error", description: e.message, variant: "destructive" });
@@ -129,20 +119,6 @@ export function AddEventDialog({ open, onOpenChange, onAdded, timeSlots, schedul
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div>
-            <Label>Classes</Label>
-            <div className="flex flex-wrap gap-2 mt-1">
-              {CLASS_CATEGORIES.map((cat) => (
-                <label key={cat} className="flex items-center gap-1.5 cursor-pointer">
-                  <Checkbox
-                    checked={selectedCategories.includes(cat)}
-                    onCheckedChange={() => toggleCategory(cat)}
-                  />
-                  <span className="text-sm">{cat}</span>
-                </label>
-              ))}
-            </div>
           </div>
           <div>
             <Label>Color</Label>
