@@ -400,7 +400,7 @@ export default function StaffSchedule() {
     }
   };
 
-  const getStaffForCell = (startTime: string, endTime: string, _category: string, day: number) => {
+  const getStaffForCell = (startTime: string, endTime: string, _category: string | null, day: number) => {
     const seen = new Set<string>();
     return scheduleEntries.filter((e) => {
       if (e.start_time !== startTime || e.end_time !== endTime || e.day_of_week !== day) return false;
@@ -410,12 +410,12 @@ export default function StaffSchedule() {
     });
   };
 
-  const getEventForCell = (startTime: string, endTime: string, _category: string, day: number) =>
+  const getEventForCell = (startTime: string, endTime: string, _category: string | null, day: number) =>
     scheduleEvents.find(
       (e) => e.start_time === startTime && e.end_time === endTime && e.day_of_week === day
     );
 
-  const getRoomsForCell = (startTime: string, endTime: string, _category: string, day: number) => {
+  const getRoomsForCell = (startTime: string, endTime: string, _category: string | null, day: number) => {
     const seen = new Set<string>();
     return roomAssignments.filter((r) => {
       if (r.start_time !== startTime || r.end_time !== endTime || r.day_of_week !== day) return false;
@@ -426,7 +426,7 @@ export default function StaffSchedule() {
   };
 
 
-  const openCell = (startTime: string, endTime: string, category: string, day: number) => {
+  const openCell = (startTime: string, endTime: string, category: string | null, day: number) => {
     const staff = getStaffForCell(startTime, endTime, category, day);
     setCellDialog({
       dayOfWeek: day,
