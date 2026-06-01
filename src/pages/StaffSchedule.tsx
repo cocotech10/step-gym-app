@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash2, X, CalendarPlus, ChevronLeft, ChevronRight, Copy, Wand2, Info, Filter, Download } from "lucide-react";
+import { Plus, Trash2, X, CalendarPlus, ChevronLeft, ChevronRight, Copy, Wand2, Info, Filter, Download, DoorOpen } from "lucide-react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { Switch } from "@/components/ui/switch";
@@ -22,6 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ScheduleAssignDialog } from "@/components/staff/ScheduleAssignDialog";
 import { AddTimeSlotDialog } from "@/components/staff/AddTimeSlotDialog";
 import { AddEventDialog } from "@/components/staff/AddEventDialog";
+import { ScheduleAssignRoomDialog } from "@/components/staff/ScheduleAssignRoomDialog";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { checkConsecutiveHours, RATIO_CONFIG, type ScheduleEntry as ScheduleEntryType } from "@/lib/scheduleUtils";
@@ -87,6 +88,23 @@ interface CellDialog {
   assignedStaffIds: string[];
 }
 
+interface RoomAssignment {
+  room_id: string;
+  room_name: string;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+  class_category: string;
+}
+
+interface RoomCellDialog {
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  classCategory: string;
+  assignedRoomIds: string[];
+}
+
 const formatTime = (t: string) => t.slice(0, 5).replace(":", ".");
 
 export default function StaffSchedule() {
@@ -98,6 +116,8 @@ export default function StaffSchedule() {
   const [scheduleEntries, setScheduleEntries] = useState<ScheduleEntry[]>([]);
   const [scheduleEvents, setScheduleEvents] = useState<ScheduleEvent[]>([]);
   const [cellDialog, setCellDialog] = useState<CellDialog | null>(null);
+  const [roomCellDialog, setRoomCellDialog] = useState<RoomCellDialog | null>(null);
+  const [roomAssignments, setRoomAssignments] = useState<RoomAssignment[]>([]);
   const [addSlotOpen, setAddSlotOpen] = useState(false);
   const [addEventOpen, setAddEventOpen] = useState(false);
   const [slotToDelete, setSlotToDelete] = useState<TimeSlot | null>(null);
@@ -176,6 +196,23 @@ export default function StaffSchedule() {
         class_category: r.class_category,
       }));
     setScheduleEntries(entries);
+
+    // Room assignments per week
+    const { data: roomData } = await (supabase as any)
+      .from("room_schedules")
+      .select("*, room:room_id(name)")
+      .eq("schedule_month", selectedMonth)
+      .eq("schedule_year", selectedYear)
+      .eq("week_number", selectedWeek);
+    const roomRows: RoomAssignment[] = (roomData ?? []).map((r: any) => ({
+      room_id: r.room_id,
+      room_name: r.room?.name ?? "Unknown",
+      day_of_week: r.day_of_week,
+      start_time: r.start_time,
+      end_time: r.end_time,
+      class_category: r.class_category,
+    }));
+    setRoomAssignments(roomRows);
   }, [selectedMonth, selectedYear, selectedWeek]);
 
   useEffect(() => {
@@ -361,6 +398,38 @@ export default function StaffSchedule() {
     scheduleEvents.find(
       (e) => e.start_time === startTime && e.end_time === endTime && e.day_of_week === day && e.class_category === category
     );
+
+  const getRoomsForCell = (startTime: string, endTime: string, category: string, day: number) =>
+    roomAssignments.filter(
+      (r) => r.start_time === startTime && r.end_time === endTime && r.class_category === category && r.day_of_week === day
+    );
+
+  const openRoomCell = (startTime: string, endTime: string, category: string, day: number) => {
+    const rms = getRoomsForCell(startTime, endTime, category, day);
+    setRoomCellDialog({
+      dayOfWeek: day,
+      startTime,
+      endTime,
+      classCategory: category,
+      assignedRoomIds: rms.map((r) => r.room_id),
+    });
+  };
+
+  const removeRoomFromCell = async (roomId: string, startTime: string, endTime: string, category: string, day: number) => {
+    await (supabase as any)
+      .from("room_schedules")
+      .delete()
+      .eq("room_id", roomId)
+      .eq("day_of_week", day)
+      .eq("start_time", startTime)
+      .eq("end_time", endTime)
+      .eq("class_category", category)
+      .eq("schedule_month", selectedMonth)
+      .eq("schedule_year", selectedYear)
+      .eq("week_number", selectedWeek);
+    toast({ title: "Room removed" });
+    fetchData();
+  };
 
   const openCell = (startTime: string, endTime: string, category: string, day: number) => {
     const staff = getStaffForCell(startTime, endTime, category, day);
@@ -1077,6 +1146,45 @@ export default function StaffSchedule() {
                               );
                             })}
                           </div>
+                          {(() => {
+                            const rms = getRoomsForCell(slot.start_time, slot.end_time, category, day);
+                            return (
+                              <div className="flex flex-wrap gap-1 justify-center mt-1 pt-1 border-t border-dashed border-border/60">
+                                {rms.map((r) => (
+                                  <Badge
+                                    key={r.room_id}
+                                    variant="outline"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 text-[10px] px-1.5 py-0 gap-0.5 font-medium"
+                                  >
+                                    <DoorOpen className="h-2.5 w-2.5" />
+                                    {r.room_name}
+                                    <button
+                                      className="hover:opacity-60 ml-0.5"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        removeRoomFromCell(r.room_id, slot.start_time, slot.end_time, category, day);
+                                      }}
+                                    >
+                                      <X className="h-3 w-3" />
+                                    </button>
+                                  </Badge>
+                                ))}
+                                <button
+                                  type="button"
+                                  title="Assign rooms"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openRoomCell(slot.start_time, slot.end_time, category, day);
+                                  }}
+                                  className="text-[10px] text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 px-1 rounded hover:bg-accent"
+                                >
+                                  <DoorOpen className="h-3 w-3" />
+                                  {rms.length === 0 ? "Room" : "+"}
+                                </button>
+                              </div>
+                            );
+                          })()}
                         </td>
                       );
                     })}
@@ -1258,6 +1366,22 @@ export default function StaffSchedule() {
           weekNumber={selectedWeek}
           timeSlots={timeSlots}
           scheduleEntries={scheduleEntries}
+        />
+      )}
+
+      {roomCellDialog && (
+        <ScheduleAssignRoomDialog
+          open={!!roomCellDialog}
+          onOpenChange={(open) => !open && setRoomCellDialog(null)}
+          dayOfWeek={roomCellDialog.dayOfWeek}
+          startTime={roomCellDialog.startTime}
+          endTime={roomCellDialog.endTime}
+          classCategory={roomCellDialog.classCategory}
+          assignedRoomIds={roomCellDialog.assignedRoomIds}
+          onSaved={fetchData}
+          scheduleMonth={selectedMonth}
+          scheduleYear={selectedYear}
+          weekNumber={selectedWeek}
         />
       )}
 
