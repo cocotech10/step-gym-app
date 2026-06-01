@@ -88,6 +88,23 @@ interface CellDialog {
   assignedStaffIds: string[];
 }
 
+interface RoomAssignment {
+  room_id: string;
+  room_name: string;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+  class_category: string;
+}
+
+interface RoomCellDialog {
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  classCategory: string;
+  assignedRoomIds: string[];
+}
+
 const formatTime = (t: string) => t.slice(0, 5).replace(":", ".");
 
 export default function StaffSchedule() {
