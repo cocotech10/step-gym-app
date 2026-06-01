@@ -1,0 +1,2 @@
+ALTER TABLE public.staff_schedules
+DROP CONSTRAINT IF EXISTS staff_schedules_class_category_check;
