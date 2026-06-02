@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, Fragment } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Plus, Trash2, X, CalendarPlus, ChevronLeft, ChevronRight, Copy, Wand2, Info, Filter, Download } from "lucide-react";
@@ -927,74 +927,70 @@ export default function StaffSchedule() {
               )}
               {rows.map(({ slot, rowIndex }) => {
                 const category = GENERAL_CATEGORY;
-                return (
-                  <tr key={slot.id} className="hover:bg-muted/50">
-                    <td className="border px-2 py-1 text-center text-muted-foreground">{rowIndex}</td>
-                    <td className="border px-2 py-1 text-center font-medium">
-                      {formatTime(slot.start_time)}-{formatTime(slot.end_time)}
-                    </td>
-                    {DAYS.map((day) => {
-                      const event = getEventForCell(slot.start_time, slot.end_time, category, day);
-                      const staff = getStaffForCell(slot.start_time, slot.end_time, category, day);
+                const dayData = DAYS.map((day) => ({
+                  day,
+                  event: getEventForCell(slot.start_time, slot.end_time, category, day),
+                  staff: getStaffForCell(slot.start_time, slot.end_time, category, day),
+                  rooms: getRoomsForCell(slot.start_time, slot.end_time, category, day),
+                }));
 
-                      if (event) {
+                const cellDnD = (day: number) => ({
+                  onClick: () => openCell(slot.start_time, slot.end_time, category, day),
+                  onDragOver: (e: React.DragEvent) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "move";
+                  },
+                  onDrop: (e: React.DragEvent) => {
+                    e.preventDefault();
+                    const raw = e.dataTransfer.getData("application/json");
+                    if (!raw) return;
+                    try {
+                      const payload = JSON.parse(raw);
+                      moveStaffAssignment(
+                        payload.staffId,
+                        { startTime: payload.startTime, endTime: payload.endTime, category: payload.category, day: payload.day },
+                        { startTime: slot.start_time, endTime: slot.end_time, category, day }
+                      );
+                    } catch {}
+                  },
+                });
+
+                return (
+                  <Fragment key={slot.id}>
+                    {/* Row 1: Staff */}
+                    <tr className="hover:bg-muted/30">
+                      <td rowSpan={2} className="border px-2 py-1 text-center text-muted-foreground align-middle">{rowIndex}</td>
+                      <td rowSpan={2} className="border px-2 py-1 text-center font-medium align-middle">
+                        {formatTime(slot.start_time)}-{formatTime(slot.end_time)}
+                      </td>
+                      {dayData.map(({ day, event, staff }) => {
+                        if (event) {
+                          return (
+                            <td
+                              key={day}
+                              rowSpan={2}
+                              className="border px-2 py-1 text-center text-xs font-bold align-middle"
+                              style={{ backgroundColor: event.color + "40", color: event.color }}
+                            >
+                              <div className="flex items-center justify-center gap-1">
+                                <span>{event.name}</span>
+                                <button
+                                  className="opacity-60 hover:opacity-100"
+                                  onClick={(e) => { e.stopPropagation(); removeEvent(event.id); }}
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </div>
+                            </td>
+                          );
+                        }
                         return (
                           <td
                             key={day}
-                            className="border px-2 py-1 text-center text-xs font-bold"
-                            style={{ backgroundColor: event.color + "40", color: event.color }}
+                            className="border border-b-0 px-2 pt-1 pb-0.5 cursor-pointer hover:bg-accent/50 transition-colors align-top"
+                            {...cellDnD(day)}
                           >
-                            <div className="flex items-center justify-center gap-1">
-                              <span>{event.name}</span>
-                              <button
-                                className="opacity-60 hover:opacity-100"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  removeEvent(event.id);
-                                }}
-                              >
-                                <X className="h-3 w-3" />
-                              </button>
-                            </div>
-                          </td>
-                        );
-                      }
-
-                      return (
-                        <td
-                          key={day}
-                          className="border px-2 py-1 cursor-pointer hover:bg-accent/50 transition-colors align-top"
-                          onClick={() => openCell(slot.start_time, slot.end_time, category, day)}
-                          onDragOver={(e) => {
-                            e.preventDefault();
-                            e.dataTransfer.dropEffect = "move";
-                          }}
-                          onDrop={(e) => {
-                            e.preventDefault();
-                            const raw = e.dataTransfer.getData("application/json");
-                            if (!raw) return;
-                            try {
-                              const payload = JSON.parse(raw);
-                              moveStaffAssignment(
-                                payload.staffId,
-                                {
-                                  startTime: payload.startTime,
-                                  endTime: payload.endTime,
-                                  category: payload.category,
-                                  day: payload.day,
-                                },
-                                {
-                                  startTime: slot.start_time,
-                                  endTime: slot.end_time,
-                                  category,
-                                  day,
-                                }
-                              );
-                            } catch {}
-                          }}
-                         >
-                          <div className="flex flex-col gap-1">
-                            <div className="flex flex-wrap gap-1 justify-center">
+                            <div className="flex flex-wrap gap-1 justify-center min-h-[20px]">
                               {staff.map((s) => {
                                 const color = getStaffColor(s.staff_id);
                                 const dimmed = filterStaffId !== "all" && s.staff_id !== filterStaffId;
@@ -1033,45 +1029,53 @@ export default function StaffSchedule() {
                                 );
                               })}
                             </div>
-                            {(() => {
-                              const rms = getRoomsForCell(slot.start_time, slot.end_time, category, day);
-                              if (rms.length === 0) return null;
-                              return (
-                                <div className="flex flex-wrap gap-1 justify-center pt-1 border-t border-border/60">
-                                  {rms.map((r) => {
-                                    const rc = getRoomColor(r.room_id);
-                                    return (
-                                      <span
-                                        key={r.room_id}
-                                        onClick={(e) => e.stopPropagation()}
-                                        className={`${rc.bg} ${rc.text} ${rc.border} border rounded text-[10px] px-1.5 py-0 font-medium w-full text-center truncate`}
-                                        title={r.room_name}
-                                      >
-                                        {r.room_name}
-                                      </span>
-                                    );
-                                  })}
-                                </div>
-                              );
-                            })()}
-                          </div>
-
-                        </td>
-                      );
-                    })}
-                    <td className="border px-1 py-1 text-center">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6 text-destructive"
-                        onClick={() => requestDeleteTimeSlot(slot)}
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    </td>
-                  </tr>
+                          </td>
+                        );
+                      })}
+                      <td rowSpan={2} className="border px-1 py-1 text-center align-middle">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6 text-destructive"
+                          onClick={() => requestDeleteTimeSlot(slot)}
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </td>
+                    </tr>
+                    {/* Row 2: Rooms */}
+                    <tr className="hover:bg-muted/30 bg-muted/10">
+                      {dayData.map(({ day, event, rooms }) => {
+                        if (event) return null;
+                        return (
+                          <td
+                            key={day}
+                            className="border border-t-0 px-2 pt-0.5 pb-1 cursor-pointer hover:bg-accent/50 transition-colors align-top"
+                            {...cellDnD(day)}
+                          >
+                            <div className="flex flex-wrap gap-1 justify-center min-h-[18px]">
+                              {rooms.map((r) => {
+                                const rc = getRoomColor(r.room_id);
+                                return (
+                                  <span
+                                    key={r.room_id}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className={`${rc.bg} ${rc.text} ${rc.border} border rounded text-[10px] px-1.5 py-0 font-medium w-full text-center truncate`}
+                                    title={r.room_name}
+                                  >
+                                    {r.room_name}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  </Fragment>
                 );
               })}
+
             </tbody>
           </table>
       </div>
