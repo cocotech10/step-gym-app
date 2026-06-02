@@ -992,67 +992,70 @@ export default function StaffSchedule() {
                               );
                             } catch {}
                           }}
-                        >
-                          <div className="flex flex-wrap gap-1 justify-center">
-                            {staff.map((s) => {
-                              const color = getStaffColor(s.staff_id);
-                              const dimmed = filterStaffId !== "all" && s.staff_id !== filterStaffId;
-                              return (
-                                <Badge
-                                  key={s.staff_id}
-                                  draggable
-                                  onDragStart={(e) => {
-                                    e.stopPropagation();
-                                    e.dataTransfer.effectAllowed = "move";
-                                    e.dataTransfer.setData(
-                                      "application/json",
-                                      JSON.stringify({
-                                        staffId: s.staff_id,
-                                        startTime: slot.start_time,
-                                        endTime: slot.end_time,
-                                        category,
-                                        day,
-                                      })
-                                    );
-                                  }}
-                                  onClick={(e) => e.stopPropagation()}
-                                  className={`${color.bg} ${color.text} ${color.border} border text-[10px] px-1.5 py-0 gap-0.5 font-medium hover:opacity-80 cursor-grab active:cursor-grabbing transition-opacity ${dimmed ? "opacity-15 hover:opacity-40" : ""}`}
-                                >
-                                  {s.staff_name}
-                                  <button
-                                    className={`${color.text} hover:opacity-60 ml-0.5`}
-                                    onClick={(e) => {
+                         >
+                          <div className="flex flex-col gap-1">
+                            <div className="flex flex-wrap gap-1 justify-center">
+                              {staff.map((s) => {
+                                const color = getStaffColor(s.staff_id);
+                                const dimmed = filterStaffId !== "all" && s.staff_id !== filterStaffId;
+                                return (
+                                  <Badge
+                                    key={s.staff_id}
+                                    draggable
+                                    onDragStart={(e) => {
                                       e.stopPropagation();
-                                      removeStaffFromCell(s.staff_id, slot.start_time, slot.end_time, category, day);
+                                      e.dataTransfer.effectAllowed = "move";
+                                      e.dataTransfer.setData(
+                                        "application/json",
+                                        JSON.stringify({
+                                          staffId: s.staff_id,
+                                          startTime: slot.start_time,
+                                          endTime: slot.end_time,
+                                          category,
+                                          day,
+                                        })
+                                      );
                                     }}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className={`${color.bg} ${color.text} ${color.border} border text-[10px] px-1.5 py-0 gap-0.5 font-medium hover:opacity-80 cursor-grab active:cursor-grabbing transition-opacity ${dimmed ? "opacity-15 hover:opacity-40" : ""}`}
                                   >
-                                    <X className="h-3 w-3" />
-                                  </button>
-                                </Badge>
-                              );
-                            })}
-                          </div>
-                          {(() => {
-                            const rms = getRoomsForCell(slot.start_time, slot.end_time, category, day);
-                            if (rms.length === 0) return null;
-                            return (
-                              <div className="flex flex-wrap gap-1 justify-center mt-1">
-                                {rms.map((r) => {
-                                  const rc = getRoomColor(r.room_id);
-                                  return (
-                                    <span
-                                      key={r.room_id}
-                                      onClick={(e) => e.stopPropagation()}
-                                      className={`${rc.bg} ${rc.text} ${rc.border} border rounded text-[10px] px-1.5 py-0 font-medium w-full text-center truncate`}
-                                      title={r.room_name}
+                                    {s.staff_name}
+                                    <button
+                                      className={`${color.text} hover:opacity-60 ml-0.5`}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        removeStaffFromCell(s.staff_id, slot.start_time, slot.end_time, category, day);
+                                      }}
                                     >
-                                      {r.room_name}
-                                    </span>
-                                  );
-                                })}
-                              </div>
-                            );
-                          })()}
+                                      <X className="h-3 w-3" />
+                                    </button>
+                                  </Badge>
+                                );
+                              })}
+                            </div>
+                            {(() => {
+                              const rms = getRoomsForCell(slot.start_time, slot.end_time, category, day);
+                              if (rms.length === 0) return null;
+                              return (
+                                <div className="flex flex-wrap gap-1 justify-center pt-1 border-t border-border/60">
+                                  {rms.map((r) => {
+                                    const rc = getRoomColor(r.room_id);
+                                    return (
+                                      <span
+                                        key={r.room_id}
+                                        onClick={(e) => e.stopPropagation()}
+                                        className={`${rc.bg} ${rc.text} ${rc.border} border rounded text-[10px] px-1.5 py-0 font-medium w-full text-center truncate`}
+                                        title={r.room_name}
+                                      >
+                                        {r.room_name}
+                                      </span>
+                                    );
+                                  })}
+                                </div>
+                              );
+                            })()}
+                          </div>
+
                         </td>
                       );
                     })}
