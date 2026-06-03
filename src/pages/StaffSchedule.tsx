@@ -1222,6 +1222,7 @@ export default function StaffSchedule() {
           weekNumber={selectedWeek}
           timeSlots={timeSlots}
           scheduleEntries={scheduleEntries}
+          mode={cellDialog.mode}
         />
       )}
 
