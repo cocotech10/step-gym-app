@@ -99,6 +99,7 @@ interface CellDialog {
   endTime: string;
   classCategory: string | null;
   assignedStaffIds: string[];
+  mode: "staff" | "rooms";
 }
 
 interface RoomAssignment {
