@@ -173,61 +173,67 @@ export function ScheduleAssignDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>Assign — {dayNames[dayOfWeek]}</DialogTitle>
+          <DialogTitle>
+            {mode === "rooms" ? "Assign Rooms" : mode === "staff" ? "Assign Staff" : "Assign"} — {dayNames[dayOfWeek]}
+          </DialogTitle>
           <p className="text-sm text-muted-foreground">
             {startTime.slice(0, 5)} - {endTime.slice(0, 5)}
           </p>
         </DialogHeader>
 
-        <div className="space-y-1">
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
-            <Users className="h-3.5 w-3.5" /> Staff
-          </p>
-          <div className="space-y-2 max-h-48 overflow-y-auto">
-            {staffList.length === 0 && (
-              <p className="text-sm text-muted-foreground">No active staff found.</p>
-            )}
-            {staffList.map((s) => (
-              <div
-                key={s.id}
-                onClick={() => toggleStaff(s.id)}
-                className="flex items-center gap-2 p-2 rounded border border-transparent cursor-pointer hover:bg-accent"
-              >
-                <Checkbox
-                  checked={selectedIds.includes(s.id)}
-                  onCheckedChange={() => toggleStaff(s.id)}
-                  onClick={(e) => e.stopPropagation()}
-                />
-                <span className="text-sm flex-1">{s.name}</span>
-              </div>
-            ))}
+        {(mode === "staff" || mode === "both") && (
+          <div className="space-y-1">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+              <Users className="h-3.5 w-3.5" /> Staff
+            </p>
+            <div className="space-y-2 max-h-48 overflow-y-auto">
+              {staffList.length === 0 && (
+                <p className="text-sm text-muted-foreground">No active staff found.</p>
+              )}
+              {staffList.map((s) => (
+                <div
+                  key={s.id}
+                  onClick={() => toggleStaff(s.id)}
+                  className="flex items-center gap-2 p-2 rounded border border-transparent cursor-pointer hover:bg-accent"
+                >
+                  <Checkbox
+                    checked={selectedIds.includes(s.id)}
+                    onCheckedChange={() => toggleStaff(s.id)}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                  <span className="text-sm flex-1">{s.name}</span>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
-        <div className="space-y-1">
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
-            <DoorOpen className="h-3.5 w-3.5" /> Rooms
-          </p>
-          <div className="space-y-2 max-h-40 overflow-y-auto">
-            {rooms.length === 0 && (
-              <p className="text-sm text-muted-foreground">No rooms available.</p>
-            )}
-            {rooms.map((r) => (
-              <div
-                key={r.id}
-                onClick={() => toggleRoom(r.id)}
-                className="flex items-center gap-2 p-2 rounded border border-transparent cursor-pointer hover:bg-accent"
-              >
-                <Checkbox
-                  checked={selectedRoomIds.includes(r.id)}
-                  onCheckedChange={() => toggleRoom(r.id)}
-                  onClick={(e) => e.stopPropagation()}
-                />
-                <span className="text-sm flex-1">{r.name}</span>
-              </div>
-            ))}
+        {(mode === "rooms" || mode === "both") && (
+          <div className="space-y-1">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+              <DoorOpen className="h-3.5 w-3.5" /> Rooms
+            </p>
+            <div className="space-y-2 max-h-48 overflow-y-auto">
+              {rooms.length === 0 && (
+                <p className="text-sm text-muted-foreground">No rooms available.</p>
+              )}
+              {rooms.map((r) => (
+                <div
+                  key={r.id}
+                  onClick={() => toggleRoom(r.id)}
+                  className="flex items-center gap-2 p-2 rounded border border-transparent cursor-pointer hover:bg-accent"
+                >
+                  <Checkbox
+                    checked={selectedRoomIds.includes(r.id)}
+                    onCheckedChange={() => toggleRoom(r.id)}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                  <span className="text-sm flex-1">{r.name}</span>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
