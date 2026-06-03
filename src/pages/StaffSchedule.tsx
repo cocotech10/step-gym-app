@@ -908,21 +908,28 @@ export default function StaffSchedule() {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-muted">
-                <th className="border px-2 py-2 text-center w-10">#</th>
-                <th className="border px-2 py-2 text-center w-28">Time</th>
-                
+                <th rowSpan={2} className="border px-2 py-2 text-center w-10 align-middle">#</th>
+                <th rowSpan={2} className="border px-2 py-2 text-center w-28 align-middle">Time</th>
                 {DAYS.map((d) => (
-                  <th key={d} className="border px-2 py-2 text-center min-w-[100px]">
+                  <th key={d} colSpan={2} className="border px-2 py-1.5 text-center min-w-[180px]">
                     {DAY_NAMES[d]}
                   </th>
                 ))}
-                <th className="border px-2 py-2 w-10"></th>
+                <th rowSpan={2} className="border px-2 py-2 w-10 align-middle"></th>
+              </tr>
+              <tr className="bg-muted/70">
+                {DAYS.map((d) => (
+                  <Fragment key={d}>
+                    <th className="border px-2 py-1 text-center text-[11px] font-medium text-muted-foreground min-w-[80px]">Room</th>
+                    <th className="border px-2 py-1 text-center text-[11px] font-medium text-muted-foreground min-w-[100px]">Coach</th>
+                  </Fragment>
+                ))}
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={10} className="text-center py-8 text-muted-foreground">
+                  <td colSpan={2 + DAYS.length * 2 + 1} className="text-center py-8 text-muted-foreground">
                     No time slots yet. Add one to get started.
                   </td>
                 </tr>
@@ -937,7 +944,6 @@ export default function StaffSchedule() {
                 }));
 
                 const cellDnD = (day: number) => ({
-                  onClick: () => openCell(slot.start_time, slot.end_time, category, day),
                   onDragOver: (e: React.DragEvent) => {
                     e.preventDefault();
                     e.dataTransfer.dropEffect = "move";
@@ -958,41 +964,60 @@ export default function StaffSchedule() {
                 });
 
                 return (
-                  <Fragment key={slot.id}>
-                    {/* Row 1: Staff */}
-                    <tr className="hover:bg-muted/30">
-                      <td rowSpan={2} className="border px-2 py-1 text-center text-muted-foreground align-middle">{rowIndex}</td>
-                      <td rowSpan={2} className="border px-2 py-1 text-center font-medium align-middle">
-                        {formatTime(slot.start_time)}-{formatTime(slot.end_time)}
-                      </td>
-                      {dayData.map(({ day, event, staff }) => {
-                        if (event) {
-                          return (
-                            <td
-                              key={day}
-                              rowSpan={2}
-                              className="border px-2 py-1 text-center text-xs font-bold align-middle"
-                              style={{ backgroundColor: event.color + "40", color: event.color }}
-                            >
-                              <div className="flex items-center justify-center gap-1">
-                                <span>{event.name}</span>
-                                <button
-                                  className="opacity-60 hover:opacity-100"
-                                  onClick={(e) => { e.stopPropagation(); removeEvent(event.id); }}
-                                >
-                                  <X className="h-3 w-3" />
-                                </button>
-                              </div>
-                            </td>
-                          );
-                        }
+                  <tr key={slot.id} className="hover:bg-muted/30">
+                    <td className="border px-2 py-1 text-center text-muted-foreground align-middle">{rowIndex}</td>
+                    <td className="border px-2 py-1 text-center font-medium align-middle">
+                      {formatTime(slot.start_time)}-{formatTime(slot.end_time)}
+                    </td>
+                    {dayData.map(({ day, event, staff, rooms }) => {
+                      if (event) {
                         return (
                           <td
                             key={day}
-                            className="border border-b-0 px-2 pt-1 pb-0.5 cursor-pointer hover:bg-accent/50 transition-colors align-top"
+                            colSpan={2}
+                            className="border px-2 py-1 text-center text-xs font-bold align-middle"
+                            style={{ backgroundColor: event.color + "40", color: event.color }}
+                          >
+                            <div className="flex items-center justify-center gap-1">
+                              <span>{event.name}</span>
+                              <button
+                                className="opacity-60 hover:opacity-100"
+                                onClick={(e) => { e.stopPropagation(); removeEvent(event.id); }}
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </div>
+                          </td>
+                        );
+                      }
+                      return (
+                        <Fragment key={day}>
+                          <td
+                            className="border px-1.5 py-1 cursor-pointer hover:bg-accent/50 transition-colors align-middle bg-muted/10"
+                            onClick={() => openCell(slot.start_time, slot.end_time, category, day, "rooms")}
+                          >
+                            <div className="flex flex-col gap-0.5 min-h-[22px] items-stretch">
+                              {rooms.map((r) => {
+                                const rc = getRoomColor(r.room_id);
+                                return (
+                                  <span
+                                    key={r.room_id}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className={`${rc.bg} ${rc.text} ${rc.border} border rounded text-[10px] px-1.5 py-0 font-medium text-center truncate`}
+                                    title={r.room_name}
+                                  >
+                                    {r.room_name}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          </td>
+                          <td
+                            className="border px-1.5 py-1 cursor-pointer hover:bg-accent/50 transition-colors align-middle"
+                            onClick={() => openCell(slot.start_time, slot.end_time, category, day, "staff")}
                             {...cellDnD(day)}
                           >
-                            <div className="flex flex-wrap gap-1 justify-center min-h-[20px]">
+                            <div className="flex flex-wrap gap-1 justify-center min-h-[22px]">
                               {staff.map((s) => {
                                 const color = getStaffColor(s.staff_id);
                                 const dimmed = filterStaffId !== "all" && s.staff_id !== filterStaffId;
@@ -1032,49 +1057,20 @@ export default function StaffSchedule() {
                               })}
                             </div>
                           </td>
-                        );
-                      })}
-                      <td rowSpan={2} className="border px-1 py-1 text-center align-middle">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6 text-destructive"
-                          onClick={() => requestDeleteTimeSlot(slot)}
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </td>
-                    </tr>
-                    {/* Row 2: Rooms */}
-                    <tr className="hover:bg-muted/30 bg-muted/10">
-                      {dayData.map(({ day, event, rooms }) => {
-                        if (event) return null;
-                        return (
-                          <td
-                            key={day}
-                            className="border border-t-0 px-2 pt-0.5 pb-1 cursor-pointer hover:bg-accent/50 transition-colors align-top"
-                            {...cellDnD(day)}
-                          >
-                            <div className="flex flex-wrap gap-1 justify-center min-h-[18px]">
-                              {rooms.map((r) => {
-                                const rc = getRoomColor(r.room_id);
-                                return (
-                                  <span
-                                    key={r.room_id}
-                                    onClick={(e) => e.stopPropagation()}
-                                    className={`${rc.bg} ${rc.text} ${rc.border} border rounded text-[10px] px-1.5 py-0 font-medium w-full text-center truncate`}
-                                    title={r.room_name}
-                                  >
-                                    {r.room_name}
-                                  </span>
-                                );
-                              })}
-                            </div>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  </Fragment>
+                        </Fragment>
+                      );
+                    })}
+                    <td className="border px-1 py-1 text-center align-middle">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6 text-destructive"
+                        onClick={() => requestDeleteTimeSlot(slot)}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </td>
+                  </tr>
                 );
               })}
 
