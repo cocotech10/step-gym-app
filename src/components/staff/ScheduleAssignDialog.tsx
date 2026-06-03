@@ -99,58 +99,60 @@ export function ScheduleAssignDialog({
   const handleSave = async () => {
     setSaving(true);
     try {
-      // Wipe ALL existing staff rows for this slot+day (any class_category) on this week
-      await supabase
-        .from("staff_schedules")
-        .delete()
-        .eq("day_of_week", dayOfWeek)
-        .eq("start_time", startTime)
-        .eq("end_time", endTime)
-        .eq("schedule_month", scheduleMonth)
-        .eq("schedule_year", scheduleYear)
-        .eq("week_number", weekNumber)
-        .is("event_name", null)
-        .not("staff_id", "is", null);
+      if (mode === "staff" || mode === "both") {
+        await supabase
+          .from("staff_schedules")
+          .delete()
+          .eq("day_of_week", dayOfWeek)
+          .eq("start_time", startTime)
+          .eq("end_time", endTime)
+          .eq("schedule_month", scheduleMonth)
+          .eq("schedule_year", scheduleYear)
+          .eq("week_number", weekNumber)
+          .is("event_name", null)
+          .not("staff_id", "is", null);
 
-      if (selectedIds.length > 0) {
-        const rows = selectedIds.map((staff_id) => ({
-          staff_id,
-          day_of_week: dayOfWeek,
-          start_time: startTime,
-          end_time: endTime,
-          class_category: null,
-          schedule_month: scheduleMonth,
-          schedule_year: scheduleYear,
-          week_number: weekNumber,
-        }));
-        const { error } = await supabase.from("staff_schedules").insert(rows as any);
-        if (error) throw error;
+        if (selectedIds.length > 0) {
+          const rows = selectedIds.map((staff_id) => ({
+            staff_id,
+            day_of_week: dayOfWeek,
+            start_time: startTime,
+            end_time: endTime,
+            class_category: null,
+            schedule_month: scheduleMonth,
+            schedule_year: scheduleYear,
+            week_number: weekNumber,
+          }));
+          const { error } = await supabase.from("staff_schedules").insert(rows as any);
+          if (error) throw error;
+        }
       }
 
-      // Wipe ALL existing room rows for this slot+day (any class_category)
-      await (supabase as any)
-        .from("room_schedules")
-        .delete()
-        .eq("day_of_week", dayOfWeek)
-        .eq("start_time", startTime)
-        .eq("end_time", endTime)
-        .eq("schedule_month", scheduleMonth)
-        .eq("schedule_year", scheduleYear)
-        .eq("week_number", weekNumber);
+      if (mode === "rooms" || mode === "both") {
+        await (supabase as any)
+          .from("room_schedules")
+          .delete()
+          .eq("day_of_week", dayOfWeek)
+          .eq("start_time", startTime)
+          .eq("end_time", endTime)
+          .eq("schedule_month", scheduleMonth)
+          .eq("schedule_year", scheduleYear)
+          .eq("week_number", weekNumber);
 
-      if (selectedRoomIds.length > 0) {
-        const roomRows = selectedRoomIds.map((room_id) => ({
-          room_id,
-          day_of_week: dayOfWeek,
-          start_time: startTime,
-          end_time: endTime,
-          class_category: null,
-          schedule_month: scheduleMonth,
-          schedule_year: scheduleYear,
-          week_number: weekNumber,
-        }));
-        const { error: roomErr } = await (supabase as any).from("room_schedules").insert(roomRows);
-        if (roomErr) throw roomErr;
+        if (selectedRoomIds.length > 0) {
+          const roomRows = selectedRoomIds.map((room_id) => ({
+            room_id,
+            day_of_week: dayOfWeek,
+            start_time: startTime,
+            end_time: endTime,
+            class_category: null,
+            schedule_month: scheduleMonth,
+            schedule_year: scheduleYear,
+            week_number: weekNumber,
+          }));
+          const { error: roomErr } = await (supabase as any).from("room_schedules").insert(roomRows);
+          if (roomErr) throw roomErr;
+        }
       }
 
       toast({ title: "Schedule updated" });
