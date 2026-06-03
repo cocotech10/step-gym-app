@@ -23,7 +23,7 @@ interface ScheduleAssignDialogProps {
   dayOfWeek: number;
   startTime: string;
   endTime: string;
-  classCategory: string | null; // kept for compatibility; staff schedule no longer uses class rules
+  classCategory: string | null;
   assignedStaffIds: string[];
   onSaved: () => void;
   scheduleMonth: number;
@@ -31,6 +31,7 @@ interface ScheduleAssignDialogProps {
   weekNumber: number;
   timeSlots: TimeSlot[];
   scheduleEntries: ScheduleEntry[];
+  mode?: "staff" | "rooms" | "both";
 }
 
 const dayNames = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -46,6 +47,7 @@ export function ScheduleAssignDialog({
   scheduleMonth,
   scheduleYear,
   weekNumber,
+  mode = "both",
 }: ScheduleAssignDialogProps) {
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
