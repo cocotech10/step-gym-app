@@ -652,7 +652,16 @@ export default function StaffSchedule() {
     doc.setFont("helvetica", "normal");
     doc.text(subtitle, 14, 20);
 
-    const head = [["Time", ...DAYS.map((d) => DAY_NAMES[d])]];
+    const head = [
+      [
+        { content: "Time", rowSpan: 2, styles: { valign: "middle", halign: "center" } },
+        ...DAYS.map((d) => ({ content: DAY_NAMES[d], colSpan: 2, styles: { halign: "center" } })),
+      ],
+      DAYS.flatMap(() => [
+        { content: "Room", styles: { halign: "center", fontStyle: "normal" as const, fontSize: 8 } },
+        { content: "Coach", styles: { halign: "center", fontStyle: "normal" as const, fontSize: 8 } },
+      ]),
+    ];
     const body: any[] = [];
 
     timeSlots.forEach((slot) => {
@@ -666,7 +675,7 @@ export default function StaffSchedule() {
           (e) => e.start_time === slot.start_time && e.end_time === slot.end_time && e.day_of_week === day,
         );
         if (event) {
-          row.push({ content: event.name, styles: { fontStyle: "bold", halign: "center", fontSize: 8 } });
+          row.push({ content: event.name, colSpan: 2, styles: { fontStyle: "bold", halign: "center", fontSize: 8 } });
         } else {
           const staffSeen = new Set<string>();
           const staffNames = entries
@@ -675,24 +684,22 @@ export default function StaffSchedule() {
             .map((s) => s.staff_name);
           const key = `${slot.start_time}|${slot.end_time}|${day}`;
           const roomNames = roomsByCell.get(key) ?? [];
-          const lines: string[] = [];
-          if (staffNames.length) lines.push(staffNames.join(", "));
-          if (roomNames.length) lines.push(`Rooms: ${roomNames.join(", ")}`);
-          row.push({ content: lines.join("\n"), styles: { fontSize: 8, halign: "center" } });
+          row.push({ content: roomNames.join("\n"), styles: { fontSize: 8, halign: "center" } });
+          row.push({ content: staffNames.join(", "), styles: { fontSize: 8, halign: "center" } });
         }
       });
       body.push(row);
     });
 
     autoTable(doc, {
-      head,
+      head: head as any,
       body,
       startY: 25,
       theme: "grid",
       headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 9, halign: "center" },
       styles: { fontSize: 8, cellPadding: 1.5, overflow: "linebreak" },
-      columnStyles: { 0: { cellWidth: 26 } },
-      margin: { left: 10, right: 10 },
+      columnStyles: { 0: { cellWidth: 22 } },
+      margin: { left: 8, right: 8 },
     });
   };
 
