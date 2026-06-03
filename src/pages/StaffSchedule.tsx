@@ -427,7 +427,7 @@ export default function StaffSchedule() {
   };
 
 
-  const openCell = (startTime: string, endTime: string, category: string | null, day: number) => {
+  const openCell = (startTime: string, endTime: string, category: string | null, day: number, mode: "staff" | "rooms" = "staff") => {
     const staff = getStaffForCell(startTime, endTime, category, day);
     setCellDialog({
       dayOfWeek: day,
@@ -435,6 +435,7 @@ export default function StaffSchedule() {
       endTime,
       classCategory: category,
       assignedStaffIds: staff.map((s) => s.staff_id),
+      mode,
     });
   };
 
