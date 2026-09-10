@@ -16,6 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useFMSData } from "@/hooks/useFMSData";
+import { AutoConvertScoreInput } from "@/components/progress/AutoConvertScoreInput";
 
 interface Student {
   id: string;
@@ -72,17 +73,17 @@ function StarRating({
         <button
           key={star}
           type="button"
-          className="p-0.5 transition-transform hover:scale-110"
+          className="p-0.5 transition-colors"
           onMouseEnter={() => setHoveredRating(star)}
           onMouseLeave={() => setHoveredRating(0)}
           onClick={() => onRatingChange(rating === star ? 0 : star)}
         >
           <Star
             className={cn(
-              "h-5 w-5 md:h-6 md:w-6 transition-colors",
+              "h-5 w-5 transition-colors",
               (hoveredRating || rating) >= star
                 ? "fill-yellow-400 text-yellow-400"
-                : "text-muted-foreground/40"
+                : "text-muted-foreground/30"
             )}
           />
         </button>
@@ -121,6 +122,10 @@ export default function EditProgressEvaluation() {
   
   // Per-student evaluations - keyed by student ID
   const [studentEvaluations, setStudentEvaluations] = useState<StudentEvaluationState>({});
+  // Raw score inputs for auto-convert sub-aspects: `${studentId}:${categoryKey}:${subKey}`
+  const [autoConvertScores, setAutoConvertScores] = useState<Record<string, string>>({});
+  // Per sub-aspect notes for auto-convert: same key format
+  const [autoConvertNotes, setAutoConvertNotes] = useState<Record<string, string>>({});
   
   // Expanded student (accordion state)
   const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
@@ -232,6 +237,8 @@ export default function EditProgressEvaluation() {
 
         // Fetch ratings for each student from generic tables
         const newEvaluations: StudentEvaluationState = {};
+        const loadedScores: Record<string, string> = {};
+        const loadedNotes: Record<string, string> = {};
         
         for (const evalStudent of evalStudents) {
           newEvaluations[evalStudent.student_id] = createEmptyEvaluation(evalStudent.progress_period_id);
@@ -242,10 +249,28 @@ export default function EditProgressEvaluation() {
               ...ratings,
               progressPeriodId: evalStudent.progress_period_id,
             };
+
+            // Prefill auto-convert score + notes from stored rating rows
+            const { data: ratingRows } = await supabase
+              .from("student_progress_ratings")
+              .select("category_key, sub_aspect_key, raw_score, notes")
+              .eq("progress_period_id", evalStudent.progress_period_id);
+
+            for (const row of ratingRows || []) {
+              const key = `${evalStudent.student_id}:${row.category_key}:${row.sub_aspect_key}`;
+              if (row.raw_score !== null && row.raw_score !== undefined) {
+                loadedScores[key] = String(row.raw_score);
+              }
+              if (row.notes?.trim()) {
+                loadedNotes[key] = row.notes;
+              }
+            }
           }
         }
         
         setStudentEvaluations(newEvaluations);
+        setAutoConvertScores(loadedScores);
+        setAutoConvertNotes(loadedNotes);
       }
 
       setLoading(false);
@@ -303,6 +328,9 @@ export default function EditProgressEvaluation() {
     return { evaluations, aspectNotes, additionalNotes: periodRes.data?.additional_notes || "" };
   };
 
+  const autoScoreKey = (studentId: string, categoryKey: string, subAspectKey: string) =>
+    `${studentId}:${categoryKey}:${subAspectKey}`;
+
   const handleRatingChange = (studentId: string, categoryKey: string, subAspectKey: string, rating: number) => {
     setStudentEvaluations((prev) => ({
       ...prev,
@@ -316,6 +344,32 @@ export default function EditProgressEvaluation() {
           },
         },
       },
+    }));
+  };
+
+  const handleAutoScoreChange = (
+    studentId: string,
+    categoryKey: string,
+    subAspectKey: string,
+    score: string,
+    rating: number
+  ) => {
+    setAutoConvertScores((prev) => ({
+      ...prev,
+      [autoScoreKey(studentId, categoryKey, subAspectKey)]: score,
+    }));
+    handleRatingChange(studentId, categoryKey, subAspectKey, rating);
+  };
+
+  const handleAutoNotesChange = (
+    studentId: string,
+    categoryKey: string,
+    subAspectKey: string,
+    notes: string
+  ) => {
+    setAutoConvertNotes((prev) => ({
+      ...prev,
+      [autoScoreKey(studentId, categoryKey, subAspectKey)]: notes,
     }));
   };
 
@@ -422,7 +476,14 @@ export default function EditProgressEvaluation() {
           .delete()
           .eq("progress_period_id", periodId);
 
-        const ratingsToInsert: { progress_period_id: string; category_key: string; sub_aspect_key: string; rating: number }[] = [];
+        const ratingsToInsert: {
+          progress_period_id: string;
+          category_key: string;
+          sub_aspect_key: string;
+          rating: number;
+          raw_score: number | null;
+          notes: string | null;
+        }[] = [];
         
         for (const aspect of ASPECTS_DATA) {
           const aspectRatings = ratings[aspect.categoryKey];
@@ -430,12 +491,21 @@ export default function EditProgressEvaluation() {
           
           for (const sub of aspect.subAspects) {
             const ratingValue = aspectRatings[sub.key] || 0;
-            if (ratingValue > 0) {
+            const scoreKey = autoScoreKey(studentId, aspect.categoryKey, sub.key);
+            const scoreRaw = autoConvertScores[scoreKey]?.trim() ?? "";
+            const noteRaw = autoConvertNotes[scoreKey]?.trim() ?? "";
+            const parsedScore = scoreRaw === "" ? null : Number(scoreRaw);
+            const rawScore =
+              parsedScore !== null && !Number.isNaN(parsedScore) ? parsedScore : null;
+
+            if (ratingValue > 0 || noteRaw || rawScore !== null) {
               ratingsToInsert.push({
                 progress_period_id: periodId,
                 category_key: aspect.categoryKey,
                 sub_aspect_key: sub.subAspectKey,
                 rating: ratingValue,
+                raw_score: sub.autoConvert ? rawScore : null,
+                notes: noteRaw || null,
               });
             }
           }
@@ -475,7 +545,6 @@ export default function EditProgressEvaluation() {
       }
 
       toast.success("Evaluation updated successfully");
-      navigate("/progress");
     } catch (error: any) {
       console.error("Error saving evaluation:", error);
       toast.error(error.message || "Failed to save evaluation");
@@ -501,7 +570,6 @@ export default function EditProgressEvaluation() {
           </Button>
           <div>
             <h1 className="text-xl md:text-2xl font-bold">Edit Progress Evaluation</h1>
-            <p className="text-sm text-muted-foreground">Update evaluation details and student ratings</p>
           </div>
         </div>
 
@@ -704,24 +772,79 @@ export default function EditProgressEvaluation() {
                                     {aspectData.aspect}
                                   </h4>
                                   <div className="space-y-3">
-                                    {aspectData.subAspects.map((sub) => (
-                                      <div key={sub.key} className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-                                        <div className="flex-1 min-w-0">
-                                          <p className="text-sm font-medium">{sub.name}</p>
-                                          {sub.description && (
-                                            <p className="text-xs text-muted-foreground line-clamp-1">
-                                              {sub.description}
-                                            </p>
-                                          )}
-                                        </div>
-                                        <StarRating
-                                          rating={aspectEval[sub.key] || 0}
-                                          onRatingChange={(rating) =>
-                                            handleRatingChange(student.id, aspectData.categoryKey, sub.key, rating)
+                                    {aspectData.subAspects.map((sub) =>
+                                      sub.autoConvert ? (
+                                        <AutoConvertScoreInput
+                                          key={sub.key}
+                                          label={
+                                            <>
+                                              <p className="text-sm font-medium">{sub.name}</p>
+                                              {sub.description && (
+                                                <p className="text-xs text-muted-foreground line-clamp-1">
+                                                  {sub.description}
+                                                </p>
+                                              )}
+                                            </>
                                           }
+                                          subAspectName={sub.name}
+                                          scoreValue={
+                                            autoConvertScores[
+                                              autoScoreKey(student.id, aspectData.categoryKey, sub.key)
+                                            ] ?? ""
+                                          }
+                                          onScoreChange={(score, rating) =>
+                                            handleAutoScoreChange(
+                                              student.id,
+                                              aspectData.categoryKey,
+                                              sub.key,
+                                              score,
+                                              rating
+                                            )
+                                          }
+                                          notesValue={
+                                            autoConvertNotes[
+                                              autoScoreKey(student.id, aspectData.categoryKey, sub.key)
+                                            ] ?? ""
+                                          }
+                                          onNotesChange={(notes) =>
+                                            handleAutoNotesChange(
+                                              student.id,
+                                              aspectData.categoryKey,
+                                              sub.key,
+                                              notes
+                                            )
+                                          }
+                                          rating={aspectEval[sub.key] || 0}
+                                          unit={sub.scoreUnit || "unit"}
+                                          thresholds={sub.starThresholds}
                                         />
-                                      </div>
-                                    ))}
+                                      ) : (
+                                        <div
+                                          key={sub.key}
+                                          className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4"
+                                        >
+                                          <div className="flex-1 min-w-0">
+                                            <p className="text-sm font-medium">{sub.name}</p>
+                                            {sub.description && (
+                                              <p className="text-xs text-muted-foreground line-clamp-1">
+                                                {sub.description}
+                                              </p>
+                                            )}
+                                          </div>
+                                          <StarRating
+                                            rating={aspectEval[sub.key] || 0}
+                                            onRatingChange={(rating) =>
+                                              handleRatingChange(
+                                                student.id,
+                                                aspectData.categoryKey,
+                                                sub.key,
+                                                rating
+                                              )
+                                            }
+                                          />
+                                        </div>
+                                      )
+                                    )}
                                   </div>
                                   <Textarea
                                     placeholder={`Notes for ${aspectData.aspect}...`}

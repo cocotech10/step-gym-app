@@ -70,15 +70,52 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = async (email: string, password: string) => {
-    // Sign in first so RLS-protected staff table is readable
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const normalizedEmail = email.trim().toLowerCase();
+    const { data, error } = await supabase.functions.invoke("staff-sign-in", {
+      body: {
+        email: normalizedEmail,
+        password,
+      },
+    });
 
-    if (error) {
-      return { error: error.message };
+    // Non-2xx responses put the real message in error.context (Response body),
+    // while error.message is only a generic FunctionsHttpError string.
+    let functionPayload = data as { error?: string; session?: Session } | null;
+    if (error && !functionPayload?.error) {
+      try {
+        const context = (error as { context?: Response }).context;
+        if (context && typeof context.json === "function") {
+          functionPayload = await context.json();
+        }
+      } catch {
+        // ignore parse failures and fall back below
+      }
+    }
+
+    if (error || functionPayload?.error) {
+      return {
+        error:
+          functionPayload?.error ||
+          "Unable to sign in. Please check your email and password.",
+      };
+    }
+
+    const session = functionPayload?.session;
+    if (!session?.access_token || !session?.refresh_token) {
+      return { error: "Failed to sign in." };
+    }
+
+    const { error: setSessionError } = await supabase.auth.setSession({
+      access_token: session.access_token,
+      refresh_token: session.refresh_token,
+    });
+
+    if (setSessionError) {
+      return { error: setSessionError.message };
     }
 
     // Then verify the user is a registered active staff member
-    const staff = await checkStaffAccess(email);
+    const staff = await checkStaffAccess(normalizedEmail);
     if (!staff) {
       await supabase.auth.signOut();
       return { error: "Access denied. Only registered staff members can sign in." };

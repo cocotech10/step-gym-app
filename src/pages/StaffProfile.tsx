@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Save, Trash2, Upload, Pencil, User, Calendar, Briefcase, Building2, X } from "lucide-react";
+import { ArrowLeft, Save, Trash2, Upload, Pencil, User, Calendar, Briefcase, Building2, X, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { Staff, Room } from "@/types/database";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -53,6 +54,8 @@ const classCategoryColors: Record<string, string> = {
 export default function StaffProfile() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { staffInfo } = useAuth();
+  const isSuperAdmin = staffInfo?.role === "super_admin";
   const [staff, setStaff] = useState<Staff | null>(null);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [staffRooms, setStaffRooms] = useState<Room[]>([]);
@@ -62,6 +65,9 @@ export default function StaffProfile() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -190,8 +196,32 @@ export default function StaffProfile() {
     toast.success("Photo uploaded");
   };
 
+  const clearPasswordFields = () => {
+    setNewPassword("");
+    setConfirmPassword("");
+    setShowPassword(false);
+  };
+
   const handleSave = async () => {
     if (!id) return;
+
+    const wantsPasswordChange = isSuperAdmin && newPassword.trim().length > 0;
+    if (wantsPasswordChange) {
+      const loginEmail = (staff?.email || formData.email).trim();
+      if (!loginEmail) {
+        toast.error("Email is required to update login password");
+        return;
+      }
+      if (newPassword.length < 6) {
+        toast.error("Password must be at least 6 characters");
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        toast.error("Passwords do not match");
+        return;
+      }
+    }
+
     setSaving(true);
 
     const { error: updateError } = await supabase
@@ -228,10 +258,55 @@ export default function StaffProfile() {
       await supabase.from("staff_rooms").insert(roomInserts);
     }
 
+    // Optional: only change Auth password when super_admin fills the fields.
+    // Leaving them empty leaves the existing password untouched.
+    // Use the existing staff email (Auth account), not a newly typed email.
+    if (wantsPasswordChange) {
+      const loginEmail = (staff?.email || formData.email).trim().toLowerCase();
+      const { data: pwResult, error: pwError } = await supabase.functions.invoke(
+        "update-user-password",
+        {
+          body: {
+            email: loginEmail,
+            new_password: newPassword,
+          },
+        }
+      );
+
+      let payload = pwResult as { error?: string; success?: boolean } | null;
+      if (pwError && !payload?.error) {
+        try {
+          const context = (pwError as { context?: Response }).context;
+          if (context && typeof context.json === "function") {
+            payload = await context.json();
+          }
+        } catch {
+          // ignore parse failures
+        }
+      }
+
+      if (pwError || payload?.error) {
+        toast.error(
+          payload?.error ||
+            "Staff profile saved, but password was not changed"
+        );
+        await fetchStaff();
+        clearPasswordFields();
+        setSaving(false);
+        setIsEditing(false);
+        return;
+      }
+    }
+
     // Refetch to update staffRooms display
     await fetchStaff();
-    
-    toast.success("Staff updated successfully");
+    clearPasswordFields();
+
+    toast.success(
+      wantsPasswordChange
+        ? "Staff and login password updated successfully"
+        : "Staff updated successfully"
+    );
     setSaving(false);
     setIsEditing(false);
   };
@@ -266,6 +341,7 @@ export default function StaffProfile() {
       });
       setSelectedClasses(staff.class_category || []);
     }
+    clearPasswordFields();
     setIsEditing(false);
   };
 
@@ -526,6 +602,50 @@ export default function StaffProfile() {
                   )}
                 </div>
               </div>
+
+              {/* Login password — super_admin only; leave blank to keep existing password */}
+              {isSuperAdmin && isEditing && (
+                <>
+                  <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                    <div className="text-muted-foreground">New Login Password</div>
+                    <div className="md:col-span-2 space-y-1">
+                      <div className="relative">
+                        <Input
+                          type={showPassword ? "text" : "password"}
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          placeholder="Leave blank to keep current password"
+                          autoComplete="new-password"
+                          className="pr-10"
+                        />
+                        <button
+                          type="button"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                          onClick={() => setShowPassword((v) => !v)}
+                          aria-label={showPassword ? "Hide password" : "Show password"}
+                        >
+                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Only fill this to change the login password. Existing password is kept if left empty.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">
+                    <div className="text-muted-foreground">Confirm Password</div>
+                    <div className="md:col-span-2">
+                      <Input
+                        type={showPassword ? "text" : "password"}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Confirm new password"
+                        autoComplete="new-password"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
 
               {/* Phone Number */}
               <div className="grid grid-cols-1 md:grid-cols-3 py-4 px-6">

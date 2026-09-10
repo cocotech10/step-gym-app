@@ -13,7 +13,7 @@ import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { generateProgressReportPDF, preloadResourcesForStudent } from "@/lib/generateProgressReportPDF";
 import { ReportPreview } from "@/components/progress/ReportPreview";
-import { useFMSData } from "@/hooks/useFMSData";
+import { useFMSData, getSubAspectLabelFromCategories } from "@/hooks/useFMSData";
 import {
   Dialog,
   DialogContent,
@@ -89,6 +89,14 @@ interface PeriodSkillData {
   socialEmotional: ProgressSkillData | null;
   /** Generic category data keyed by FMS category_key. Includes any custom categories/sub-aspects. */
   categoryData: Record<string, ProgressSkillData | null>;
+  /** Per sub-aspect rating notes (esp. auto-convert) for AI report context */
+  subAspectDetails?: {
+    categoryKey: string;
+    subAspectKey: string;
+    rating: number;
+    notes: string | null;
+    rawScore: number | null;
+  }[];
 }
 
 interface ExistingReport {
@@ -193,7 +201,10 @@ export default function CreateProgressReport() {
       for (const period of periodsWithNames) {
         // Try new generic ratings table first
         const [ratingsRes, notesRes] = await Promise.all([
-          supabase.from("student_progress_ratings").select("category_key, sub_aspect_key, rating").eq("progress_period_id", period.id),
+          supabase
+            .from("student_progress_ratings")
+            .select("category_key, sub_aspect_key, rating, notes, raw_score")
+            .eq("progress_period_id", period.id),
           supabase.from("student_progress_category_notes").select("category_key, notes").eq("progress_period_id", period.id),
         ]);
 
@@ -221,6 +232,14 @@ export default function CreateProgressReport() {
             categoryData[catKey] = buildCategory(catKey);
           }
 
+          const subAspectDetails = ratings.map((r) => ({
+            categoryKey: r.category_key,
+            subAspectKey: r.sub_aspect_key,
+            rating: r.rating,
+            notes: r.notes ?? null,
+            rawScore: r.raw_score ?? null,
+          }));
+
           allSkillData.push({
             periodId: period.id,
             periodStartDate: period.period_start_date,
@@ -233,6 +252,7 @@ export default function CreateProgressReport() {
             objectControl: buildCategory("object_control"),
             socialEmotional: buildCategory("social_emotional"),
             categoryData,
+            subAspectDetails,
           });
         } else {
           // Fallback to legacy tables
@@ -336,18 +356,37 @@ export default function CreateProgressReport() {
         if (pd.bodyManagement) {
           const bm = pd.bodyManagement;
           skills.push(`Body Management: Balance Static ${bm.balance_static_rating}/5, Balance Dynamic ${bm.balance_dynamic_rating}/5, Rolling ${bm.rolling_rating}/5, Hanging ${bm.hanging_rating}/5, Posture ${bm.posture_rating}/5`);
+          if (bm.notes?.trim()) skills.push(`Body Management notes: ${bm.notes.trim()}`);
         }
         if (pd.locomotorSkills) {
           const ls = pd.locomotorSkills;
           skills.push(`Locomotor: Running ${ls.running_rating}/5, Jumping ${ls.jumping_rating}/5, Hopping ${ls.hopping_rating}/5, Skipping ${ls.skipping_rating}/5`);
+          if (ls.notes?.trim()) skills.push(`Locomotor notes: ${ls.notes.trim()}`);
         }
         if (pd.objectControl) {
           const oc = pd.objectControl;
           skills.push(`Object Control: Throwing ${oc.throwing_rating}/5, Catching ${oc.catching_rating}/5, Kicking ${oc.kicking_rating}/5, Visual Motor Coordination ${oc.visual_motor_coordination_rating}/5`);
+          if (oc.notes?.trim()) skills.push(`Object Control notes: ${oc.notes.trim()}`);
         }
         if (pd.socialEmotional) {
           const se = pd.socialEmotional;
           skills.push(`Social-Emotional: Self-Awareness ${se.self_awareness_rating}/5, Self-Management ${se.self_management_regulation_rating}/5, Social Awareness ${se.social_awareness_rating}/5, Relationship Skills ${se.relationship_skills_rating}/5`);
+          if (se.notes?.trim()) skills.push(`Social-Emotional notes: ${se.notes.trim()}`);
+        }
+
+        if (pd.subAspectDetails?.length) {
+          const detailLines = pd.subAspectDetails
+            .filter((d) => d.notes?.trim() || d.rating > 0)
+            .map((d) => {
+              const label = getSubAspectLabelFromCategories(fmsCategories, d.subAspectKey) || d.subAspectKey;
+              const parts = [`${label}: ${d.rating}/5`];
+              if (d.rawScore !== null && d.rawScore !== undefined) parts.push(`score ${d.rawScore}`);
+              if (d.notes?.trim()) parts.push(`notes: ${d.notes.trim()}`);
+              return `- ${parts.join(" | ")}`;
+            });
+          if (detailLines.length > 0) {
+            skills.push(`Sub-aspect observations:\n${detailLines.join("\n")}`);
+          }
         }
 
         const periodMatch = periods.find(p => p.id === pd.periodId);

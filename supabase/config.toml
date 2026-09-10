@@ -11,3 +11,9 @@ verify_jwt = false
 
 [functions.ai-assistant]
 verify_jwt = true
+
+[functions.update-user-password]
+verify_jwt = true
+
+[functions.staff-sign-in]
+verify_jwt = false

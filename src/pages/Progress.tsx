@@ -1,7 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Users, Calendar, ChevronRight, Trash2, Pencil, Search, Loader2 } from "lucide-react";
-import { ManageFMSDialog } from "@/components/progress/ManageFMSDialog";
+import { Plus, Users, Calendar, ChevronRight, Trash2, Search, Loader2, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -225,13 +224,13 @@ export default function Progress() {
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold">Progress Evaluations</h1>
-            <p className="text-muted-foreground">Create and manage progress evaluations for students</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <ManageFMSDialog />
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h1 className="text-2xl font-bold">Progress Evaluations</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => navigate("/progress/fms")}>
+              <Settings2 className="h-4 w-4 mr-2" />
+              Manage FMS Aspects
+            </Button>
             <Button onClick={() => navigate("/progress/create")}>
               <Plus className="h-4 w-4 mr-2" />
               Add Evaluation
@@ -274,7 +273,11 @@ export default function Progress() {
               const isExpanded = expandedId === evaluation.id;
               
               return (
-                <Card key={evaluation.id} className="overflow-hidden">
+                <Card
+                  key={evaluation.id}
+                  className="overflow-hidden cursor-pointer transition-colors hover:bg-muted/30"
+                  onClick={() => navigate(`/progress/${evaluation.id}/edit`)}
+                >
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex-1 min-w-0">
@@ -297,16 +300,12 @@ export default function Progress() {
                           {students.length} student{students.length !== 1 ? "s" : ""}
                         </Badge>
                         <Button
-                          variant="outline"
-                          size="icon"
-                          onClick={() => navigate(`/progress/${evaluation.id}/edit`)}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
                           variant="destructive"
                           size="icon"
-                          onClick={() => setDeleteId(evaluation.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteId(evaluation.id);
+                          }}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -317,7 +316,10 @@ export default function Progress() {
                   {students.length > 0 && (
                     <CardContent className="pt-0">
                       <button
-                        onClick={() => toggleExpand(evaluation.id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleExpand(evaluation.id);
+                        }}
                         className="flex items-center gap-2 text-sm text-primary hover:underline"
                       >
                         <ChevronRight 
@@ -332,7 +334,10 @@ export default function Progress() {
                             <div
                               key={es.id}
                               className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 cursor-pointer hover:bg-muted transition-colors"
-                              onClick={() => navigate(`/students/${es.student.id}?tab=progress`)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigate(`/students/${es.student.id}?tab=progress`);
+                              }}
                             >
                               {es.student.photo_url ? (
                                 <img

@@ -12,6 +12,7 @@ import CreateProgressReport from "./pages/CreateProgressReport";
 import Progress from "./pages/Progress";
 import CreateProgressEvaluation from "./pages/CreateProgressEvaluation";
 import EditProgressEvaluation from "./pages/EditProgressEvaluation";
+import ManageFMS from "./pages/ManageFMS";
 import Rooms from "./pages/Rooms";
 import RoomDetail from "./pages/RoomDetail";
 import Attendance from "./pages/Attendance";
@@ -48,6 +49,8 @@ const App = () => (
             <Route path="/students/:studentId/create-report" element={<ProtectedRoute><CreateProgressReport /></ProtectedRoute>} />
             <Route path="/progress" element={<ProtectedRoute><Progress /></ProtectedRoute>} />
             <Route path="/progress/create" element={<ProtectedRoute><CreateProgressEvaluation /></ProtectedRoute>} />
+            <Route path="/progress/fms" element={<ProtectedRoute><ManageFMS /></ProtectedRoute>} />
+            <Route path="/progress/fms/:categoryId" element={<ProtectedRoute><ManageFMS /></ProtectedRoute>} />
             <Route path="/progress/:id/edit" element={<ProtectedRoute><EditProgressEvaluation /></ProtectedRoute>} />
             <Route path="/rooms" element={<ProtectedRoute><Rooms /></ProtectedRoute>} />
             <Route path="/rooms/:id" element={<ProtectedRoute><RoomDetail /></ProtectedRoute>} />

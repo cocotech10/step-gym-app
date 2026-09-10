@@ -165,33 +165,42 @@ export type Database = {
       }
       fms_sub_aspects: {
         Row: {
+          auto_convert: boolean
           category_id: string
           created_at: string
           description: string | null
           id: string
           key: string
           label: string
+          score_unit: string | null
           sort_order: number
+          star_thresholds: Json | null
           updated_at: string
         }
         Insert: {
+          auto_convert?: boolean
           category_id: string
           created_at?: string
           description?: string | null
           id?: string
           key: string
           label: string
+          score_unit?: string | null
           sort_order?: number
+          star_thresholds?: Json | null
           updated_at?: string
         }
         Update: {
+          auto_convert?: boolean
           category_id?: string
           created_at?: string
           description?: string | null
           id?: string
           key?: string
           label?: string
+          score_unit?: string | null
           sort_order?: number
+          star_thresholds?: Json | null
           updated_at?: string
         }
         Relationships: [
@@ -1249,8 +1258,10 @@ export type Database = {
           category_key: string
           created_at: string
           id: string
+          notes: string | null
           progress_period_id: string
           rating: number
+          raw_score: number | null
           sub_aspect_key: string
           updated_at: string
         }
@@ -1258,8 +1269,10 @@ export type Database = {
           category_key: string
           created_at?: string
           id?: string
+          notes?: string | null
           progress_period_id: string
           rating?: number
+          raw_score?: number | null
           sub_aspect_key: string
           updated_at?: string
         }
@@ -1267,8 +1280,10 @@ export type Database = {
           category_key?: string
           created_at?: string
           id?: string
+          notes?: string | null
           progress_period_id?: string
           rating?: number
+          raw_score?: number | null
           sub_aspect_key?: string
           updated_at?: string
         }

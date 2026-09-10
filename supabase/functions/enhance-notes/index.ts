@@ -12,7 +12,7 @@ serve(async (req) => {
   }
 
   try {
-    const { notes, type, studentName, periodDates } = await req.json();
+    const { notes, type, studentName, periodDates, progressContext } = await req.json();
 
     // Input validation
     if (!notes || typeof notes !== 'string' || notes.length > 5000) {
@@ -42,7 +42,8 @@ serve(async (req) => {
          - Professional and constructive
          - Specific and actionable
          - Parent-friendly and encouraging
-         - Based on the provided observations
+         - Based on the provided observations, star ratings, and sub-aspect notes
+         - Reflect the evaluator's sub-aspect notes and ratings accurately when available
          Keep the enhanced version around 150-200 words.
          IMPORTANT: Do not use any markdown formatting such as **bold**, *italic*, or bullet points. Write in plain text only.`
       : `You are an expert early childhood education specialist. Your task is to enhance and expand future planning notes for a student's skill development.
@@ -51,16 +52,22 @@ serve(async (req) => {
          - Age-appropriate activities
          - Parent-friendly with suggestions for home practice
          - Actionable and measurable
+         - Informed by the provided ratings and evaluator sub-aspect notes
          Keep the enhanced version around 150-200 words.
          IMPORTANT: Do not use any markdown formatting such as **bold**, *italic*, or bullet points. Write in plain text only.`;
 
+    const contextBlock =
+      typeof progressContext === 'string' && progressContext.trim()
+        ? `\n\nEvaluation context (ratings, scores, and sub-aspect notes — use these to ground your writing):\n${progressContext.trim()}\n`
+        : '';
+
     const userPrompt = `Student: ${studentName}
 Progress Period: ${periodDates}
-
+${contextBlock}
 Original notes to enhance:
 ${notes}
 
-Please enhance these notes into a professional ${type === 'development_feedback' ? 'development feedback' : 'future planning'} section for the student's progress report.`;
+Please enhance these notes into a professional ${type === 'development_feedback' ? 'development feedback' : 'future planning'} section for the student's progress report. Incorporate relevant rating levels and evaluator notes from the context when available.`;
 
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',

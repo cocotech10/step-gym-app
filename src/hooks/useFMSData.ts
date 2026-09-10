@@ -1,11 +1,17 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { parseStarThresholds, type StarThreshold } from "@/lib/fmsAutoConvert";
+
+export type { StarThreshold };
 
 export interface FMSSubAspect {
   key: string;
   label: string;
   description: string | null;
   sort_order: number;
+  auto_convert: boolean;
+  score_unit: string | null;
+  star_thresholds: StarThreshold[];
 }
 
 export interface FMSCategory {
@@ -24,6 +30,9 @@ export interface AspectData {
     subAspectKey: string;
     name: string;
     description: string | null;
+    autoConvert: boolean;
+    scoreUnit: string | null;
+    starThresholds: StarThreshold[];
   }[];
 }
 
@@ -58,6 +67,9 @@ export function useFMSData() {
           label: s.label,
           description: s.description,
           sort_order: s.sort_order,
+          auto_convert: s.auto_convert ?? false,
+          score_unit: s.score_unit ?? null,
+          star_thresholds: parseStarThresholds(s.star_thresholds),
         })),
     }));
 
@@ -72,6 +84,9 @@ export function useFMSData() {
         subAspectKey: sub.key,
         name: sub.label,
         description: sub.description,
+        autoConvert: sub.auto_convert,
+        scoreUnit: sub.score_unit,
+        starThresholds: sub.star_thresholds,
       })),
     }));
 
