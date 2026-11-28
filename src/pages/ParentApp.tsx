@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { isSupabaseConfigured } from "@/integrations/supabase/client";
 import { PARENT_DASHBOARD_LIVE_SQL_FILE, PARENT_SESSION_KEY } from "@/lib/pengguna";
 import { formatRp, localISODate, addDaysISO, mondayOf, sundayOf } from "@/lib/packagePricing";
 import {
@@ -181,7 +182,47 @@ export default function ParentApp() {
 
   useEffect(() => setReady(true), []);
 
-  if (!ready) return null;
+  if (!isSupabaseConfigured) {
+    return (
+      <div id="app" style={{ minHeight: "100dvh" }}>
+        <div className="screen">
+          <div className="wrap">
+            <div className="card">
+              <h1 style={{ fontSize: 22 }}>Konfigurasi belum lengkap</h1>
+              <p className="sub" style={{ marginTop: 8 }}>
+                Parent App butuh environment Netlify berikut (Site settings → Environment variables), lalu Redeploy:
+              </p>
+              <ul className="sub" style={{ marginTop: 10, paddingLeft: 18 }}>
+                <li>
+                  <code>VITE_SUPABASE_URL</code>
+                </li>
+                <li>
+                  <code>VITE_SUPABASE_PUBLISHABLE_KEY</code>
+                </li>
+              </ul>
+              <p className="sub" style={{ marginTop: 10 }}>
+                Nilai sama seperti di file <code>.env</code> lokal. Setelah diisi, trigger Deploy lagi (variabel Vite
+                hanya terbaca saat build).
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!ready) {
+    return (
+      <div id="app" style={{ minHeight: "100dvh" }}>
+        <div className="screen">
+          <div className="wrap">
+            <div className="sub">Memuat Parent App…</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!session) {
     return (
       <Login

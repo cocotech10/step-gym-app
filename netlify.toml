@@ -5,8 +5,12 @@
 [build.environment]
   NODE_VERSION = "20"
   NPM_FLAGS = "--legacy-peer-deps"
+  # Wajib diisi di Netlify UI (bukan di sini jika rahasia):
+  # VITE_SUPABASE_URL
+  # VITE_SUPABASE_PUBLISHABLE_KEY
+  # Setelah mengubah env → Trigger deploy (Clear cache and deploy site).
 
-# SPA fallback: let React Router handle client-side routes on direct access / refresh.
+# SPA fallback: React Router (/parent-app, refresh, deep link).
 [[redirects]]
   from = "/*"
   to = "/index.html"

@@ -4,8 +4,8 @@ import ParentApp from "./pages/ParentApp";
 
 /**
  * Repo ini hanya Parent App (port 5185).
- * UI dashboard staff/CS/coach ada di app terpisah.
- * Backend bersama tetap di `supabase/` (migrations + manual SQL) — jangan dihapus.
+ * Root `/` langsung menampilkan Parent App (tanpa wajib /parent-app).
+ * Backend bersama tetap di `supabase/` — jangan dihapus.
  */
 const queryClient = new QueryClient();
 
@@ -13,10 +13,10 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <BrowserRouter>
       <Routes>
-        <Route path="/parent-app" element={<ParentApp />} />
-        <Route path="/parent-app/*" element={<Navigate to="/parent-app" replace />} />
-        <Route path="/" element={<Navigate to="/parent-app" replace />} />
-        <Route path="*" element={<Navigate to="/parent-app" replace />} />
+        <Route path="/" element={<ParentApp />} />
+        <Route path="/parent-app" element={<Navigate to="/" replace />} />
+        <Route path="/parent-app/*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   </QueryClientProvider>
