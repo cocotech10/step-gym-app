@@ -5,12 +5,11 @@
 [build.environment]
   NODE_VERSION = "20"
   NPM_FLAGS = "--legacy-peer-deps"
-  # Wajib diisi di Netlify UI (bukan di sini jika rahasia):
-  # VITE_SUPABASE_URL
-  # VITE_SUPABASE_PUBLISHABLE_KEY
-  # Setelah mengubah env → Trigger deploy (Clear cache and deploy site).
+  # Anon/publishable key — memang untuk frontend (ter-bake saat Vite build).
+  VITE_SUPABASE_URL = "https://ihxcufxidugamrnezlid.supabase.co"
+  VITE_SUPABASE_PUBLISHABLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImloeGN1ZnhpZHVnYW1ybmV6bGlkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjYwMjQzODgsImV4cCI6MjA4MTYwMDM4OH0.fXSERHuO2T9B4Su4WbUhETb7TyXahdSlbUByt2PdRaI"
 
-# SPA fallback: React Router (/parent-app, refresh, deep link).
+# SPA fallback
 [[redirects]]
   from = "/*"
   to = "/index.html"
