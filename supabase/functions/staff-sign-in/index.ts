@@ -74,6 +74,19 @@ serve(async (req) => {
         ? 0
         : (guardRow?.failed_attempts ?? 0);
 
+    const { data: staffRows, error: staffLookupError } = await admin
+      .from("staff")
+      .select("id, name, role, status, email")
+      .ilike("email", normalizedEmail)
+      .limit(1);
+
+    if (staffLookupError) {
+      console.error("Failed to look up staff", staffLookupError);
+      return json({ error: "Unable to process sign in right now." }, 500);
+    }
+
+    const staff = staffRows?.[0] ?? null;
+
     const authClient = createClient(supabaseUrl, anonKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
@@ -102,11 +115,22 @@ serve(async (req) => {
         console.error("Failed to update login guard", upsertError);
       }
 
+      let errorMessage = shouldLock
+        ? `Too many failed attempts. Account is locked for ${LOCKOUT_MINUTES} minutes.`
+        : `Invalid email or password. ${remainingAttempts} attempt${remainingAttempts === 1 ? "" : "s"} remaining.`;
+
+      if (!shouldLock && staff) {
+        if (staff.status !== "active") {
+          errorMessage = "This staff account is inactive. Contact your administrator.";
+        } else {
+          errorMessage =
+            `Password is incorrect, or this email does not have a login account yet. ${remainingAttempts} attempt${remainingAttempts === 1 ? "" : "s"} remaining. Ask an administrator to set a login password if you never received one.`;
+        }
+      }
+
       return json(
         {
-          error: shouldLock
-            ? `Too many failed attempts. Account is locked for ${LOCKOUT_MINUTES} minutes.`
-            : `Invalid email or password. ${remainingAttempts} attempt${remainingAttempts === 1 ? "" : "s"} remaining.`,
+          error: errorMessage,
           locked_until: lockedUntil,
           remaining_attempts: remainingAttempts,
         },
@@ -114,14 +138,7 @@ serve(async (req) => {
       );
     }
 
-    const { data: staff } = await admin
-      .from("staff")
-      .select("id, name, role, status")
-      .eq("email", signInData.user.email)
-      .eq("status", "active")
-      .maybeSingle();
-
-    if (!staff) {
+    if (!staff || staff.status !== "active") {
       return json({ error: "Access denied. Only registered staff members can sign in." }, 403);
     }
 
@@ -139,6 +156,12 @@ serve(async (req) => {
     return json({
       session: signInData.session,
       user: signInData.user,
+      staff: {
+        id: staff.id,
+        name: staff.name,
+        role: staff.role,
+        status: staff.status,
+      },
     });
   } catch (error) {
     console.error("staff-sign-in error", error);

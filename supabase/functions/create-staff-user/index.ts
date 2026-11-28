@@ -21,6 +21,8 @@ serve(async (req) => {
       );
     }
 
+    const normalizedEmail = String(email).trim().toLowerCase();
+
     if (password.length < 6) {
       return new Response(
         JSON.stringify({ error: "Password must be at least 6 characters" }),
@@ -42,7 +44,7 @@ serve(async (req) => {
 
     // Create auth user
     const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
-      email,
+      email: normalizedEmail,
       password,
       email_confirm: true, // Auto-confirm the email
     });

@@ -44,12 +44,13 @@ serve(async (req) => {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
-    const { data: callerStaff } = await supabaseAdmin
+    const { data: callerStaffRows } = await supabaseAdmin
       .from("staff")
       .select("role, status")
-      .eq("email", userData.user.email)
+      .ilike("email", userData.user.email)
       .eq("status", "active")
-      .maybeSingle();
+      .limit(1);
+    const callerStaff = callerStaffRows?.[0] ?? null;
 
     if (!callerStaff || callerStaff.role !== "super_admin") {
       return json({ error: "Forbidden: only super_admin can change passwords" }, 403);
