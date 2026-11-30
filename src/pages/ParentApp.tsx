@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { isSupabaseConfigured } from "@/integrations/supabase/client";
-import { PARENT_DASHBOARD_LIVE_SQL_FILE, PARENT_SESSION_KEY } from "@/lib/pengguna";
+import { PARENT_SESSION_KEY } from "@/lib/pengguna";
 import { formatRp, localISODate, addDaysISO, mondayOf, sundayOf } from "@/lib/packagePricing";
 import {
   bookParentPackage,
@@ -25,6 +25,74 @@ import {
   type ParentCheckinQr,
 } from "@/lib/penggunaApi";
 import "./parent-app/parent-app.css";
+import "./parent-app/parent-login.css";
+
+const PARENT_LOGIN_REMEMBER_KEY = "step_parent_login_remember";
+
+function LoginIcon({ name, size = 20 }: { name: "mail" | "lock" | "eye" | "eyeoff" | "back" | "warn" | "ck"; size?: number }) {
+  const common = {
+    width: size,
+    height: size,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 2.2,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true as const,
+  };
+  if (name === "mail") {
+    return (
+      <svg {...common}>
+        <rect x="3" y="5" width="18" height="14" rx="3" />
+        <path d="M4 7l8 6 8-6" />
+      </svg>
+    );
+  }
+  if (name === "lock") {
+    return (
+      <svg {...common}>
+        <rect x="5" y="11" width="14" height="9" rx="2.5" />
+        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+      </svg>
+    );
+  }
+  if (name === "eye") {
+    return (
+      <svg {...common}>
+        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+    );
+  }
+  if (name === "eyeoff") {
+    return (
+      <svg {...common}>
+        <path d="M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.4 7.6A16 16 0 0 0 2 12s3.6 6 10 6a9 9 0 0 0 4-.9" />
+      </svg>
+    );
+  }
+  if (name === "back") {
+    return (
+      <svg {...common}>
+        <path d="M15 6l-6 6 6 6" />
+      </svg>
+    );
+  }
+  if (name === "ck") {
+    return (
+      <svg {...common} strokeWidth={3}>
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common} strokeWidth={2.4}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v6M12 16.5h.01" />
+    </svg>
+  );
+}
 
 type Tab = "home" | "jadwal" | "tagihan" | "report";
 type JTab = "next" | "hist" | "book";
@@ -125,6 +193,59 @@ function NavIcon({ id }: { id: Tab }) {
   );
 }
 
+function AkunNavIcon() {
+  return (
+    <svg
+      width={22}
+      height={22}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 20c2-4.5 6.5-6 8-6s6 2.5 8 6" />
+    </svg>
+  );
+}
+
+function LogoutIcon({ size = 18 }: { size?: number }) {
+                return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="M16 17l5-5-5-5" />
+      <path d="M21 12H9" />
+    </svg>
+  );
+}
+
+function StepBrandMark({ size = 22, className }: { size?: number; className?: string }) {
+  const h = Math.round(size * 0.72);
+  return (
+    <img
+      className={className ? `step-logo ${className}` : "step-logo"}
+      src="/logo-step.png"
+      alt="Step"
+      width={size}
+      height={h}
+      decoding="async"
+    />
+  );
+}
+
 const TABS: { id: Tab; label: string }[] = [
   { id: "home", label: "Beranda" },
   { id: "jadwal", label: "Jadwal" },
@@ -183,7 +304,7 @@ export default function ParentApp() {
   useEffect(() => setReady(true), []);
 
   if (!isSupabaseConfigured) {
-    return (
+  return (
       <div id="app" style={{ minHeight: "100dvh" }}>
         <div className="screen">
           <div className="wrap">
@@ -207,9 +328,9 @@ export default function ParentApp() {
             </div>
           </div>
         </div>
-      </div>
-    );
-  }
+    </div>
+  );
+}
 
   if (!ready) {
     return (
@@ -224,7 +345,7 @@ export default function ParentApp() {
   }
 
   if (!session) {
-    return (
+  return (
       <Login
         onSignedIn={(next) => {
           writeParentSession(next);
@@ -246,44 +367,303 @@ export default function ParentApp() {
 }
 
 function Login({ onSignedIn }: { onSignedIn: (s: ParentAppSession) => void }) {
-  const [login, setLogin] = useState("");
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
+  type LoginView = "login" | "forgot" | "sent";
+  const [view, setView] = useState<LoginView>("login");
+  const [login, setLogin] = useState(() => {
     try {
-      onSignedIn(await parentAppSignIn(login, password));
+      return localStorage.getItem(PARENT_LOGIN_REMEMBER_KEY) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
+  const [remember, setRemember] = useState(() => {
+    try {
+      return Boolean(localStorage.getItem(PARENT_LOGIN_REMEMBER_KEY));
+    } catch {
+      return true;
+    }
+  });
+  const [busy, setBusy] = useState(false);
+  const [banner, setBanner] = useState<string | null>(null);
+  const [fieldErr, setFieldErr] = useState<{ login?: string; password?: string }>({});
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 2400);
+  };
+
+  const submitLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const nextErr: { login?: string; password?: string } = {};
+    if (!login.trim()) nextErr.login = "Email / telepon wajib diisi.";
+    if (!password) nextErr.password = "Password wajib diisi.";
+    setFieldErr(nextErr);
+    setBanner(null);
+    if (nextErr.login || nextErr.password) return;
+
+    setBusy(true);
+    try {
+      const session = await parentAppSignIn(login, password);
+      try {
+        if (remember) localStorage.setItem(PARENT_LOGIN_REMEMBER_KEY, login.trim());
+        else localStorage.removeItem(PARENT_LOGIN_REMEMBER_KEY);
+      } catch {
+        /* ignore */
+      }
+      onSignedIn(session);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal masuk.");
+      setPassword("");
+      setBanner(err instanceof Error ? err.message : "Email/telepon atau password belum cocok. Coba lagi.");
     } finally {
       setBusy(false);
     }
   };
 
+  const submitForgot = (e: React.FormEvent) => {
+    e.preventDefault();
+    const value = login.trim() || forgotEmail.trim();
+    if (!value) {
+      setFieldErr({ login: "Email / telepon wajib diisi." });
+      return;
+    }
+    setForgotEmail(value);
+    setFieldErr({});
+    setView("sent");
+    showToast("Hubungi CS cabang untuk reset password.");
+  };
+
   return (
-    <div id="app" style={{ minHeight: "100dvh" }}>
-      <div className="screen">
-        <form className="wrap" onSubmit={submit} style={{ justifyContent: "center", minHeight: "80dvh" }}>
-          <div className="card">
-            <div className="sec">Step Parent</div>
-            <div className="sub">Masuk dengan email atau nomor HP akun orang tua</div>
-            <label className="f">
-              Email / telepon
-              <input type="text" value={login} onChange={(e) => setLogin(e.target.value)} required autoComplete="username" />
-            </label>
-            <label className="f">
-              Password
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
-            </label>
-            {error && <div className="sub" style={{ color: "var(--bad)" }}>{error}</div>}
-            <button className="btn blue" type="submit" disabled={busy}>{busy ? "Masuk..." : "Masuk"}</button>
-            <div className="sub">Jika fungsi login belum ada, jalankan SQL `{PARENT_DASHBOARD_LIVE_SQL_FILE}` di Supabase.</div>
+    <div id="login">
+      <div className="lgtop" aria-label="Selamat datang di Step Gym">
+        <span className="c1" />
+        <span className="c2" />
+        <span className="c3" />
+        <span className="c4" />
+        <div className="brand brand-hero">
+          <span className="mark" aria-hidden="true">
+            <StepBrandMark size={36} className="brand-logo" />
+          </span>
+          Step Gym
+        </div>
+      </div>
+
+      <main className="pane">
+        <div className="fc" aria-live="polite">
+          {view === "login" && (
+            <>
+              <div>
+                <h2>Masuk</h2>
+                <p className="login-sub" style={{ marginTop: 3 }}>
+                  Selamat datang kembali. Satu akun untuk semua anak Anda.
+                </p>
+              </div>
+              <div className={`banner${banner ? " show" : ""}`} role="alert">
+                <LoginIcon name="warn" size={18} />
+                <span>{banner}</span>
+              </div>
+              <form onSubmit={submitLogin} noValidate style={{ display: "grid", gap: 12 }}>
+                <div className={`fld${fieldErr.login ? " bad" : ""}`}>
+                  <label htmlFor="parent-login">Email / telepon</label>
+                  <div className={`in${fieldErr.login ? " bad" : ""}`}>
+                    <span className="ico sky">
+                      <LoginIcon name="mail" size={17} />
+                    </span>
+                    <input
+                      id="parent-login"
+                      type="text"
+                      inputMode="email"
+                      placeholder="nama@email.com atau nomor HP"
+                      autoComplete="username"
+                      value={login}
+                      onChange={(e) => {
+                        setLogin(e.target.value);
+                        setFieldErr((prev) => ({ ...prev, login: undefined }));
+                        setBanner(null);
+                      }}
+                      aria-invalid={Boolean(fieldErr.login)}
+                    />
+                  </div>
+                  <div className="fld-err" role="alert">
+                    <LoginIcon name="warn" size={15} />
+                    <span>{fieldErr.login}</span>
+                  </div>
+                </div>
+
+                <div className={`fld${fieldErr.password ? " bad" : ""}`}>
+                  <label htmlFor="parent-password">Password</label>
+                  <div className={`in${fieldErr.password ? " bad" : ""}`}>
+                    <span className="ico sun">
+                      <LoginIcon name="lock" size={17} />
+                    </span>
+                    <input
+                      id="parent-password"
+                      type={showPw ? "text" : "password"}
+                      placeholder="Password Anda"
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setFieldErr((prev) => ({ ...prev, password: undefined }));
+                        setBanner(null);
+                      }}
+                      aria-invalid={Boolean(fieldErr.password)}
+                    />
+            <button
+              type="button"
+                      className="eye"
+                      aria-label={showPw ? "Sembunyikan password" : "Tampilkan password"}
+                      onClick={() => setShowPw((v) => !v)}
+                    >
+                      <LoginIcon name={showPw ? "eyeoff" : "eye"} size={19} />
+            </button>
+                  </div>
+                  <div className="fld-err" role="alert">
+                    <LoginIcon name="warn" size={15} />
+                    <span>{fieldErr.password}</span>
+                  </div>
+        </div>
+
+                <div className="row">
+                  <label className="chk">
+                    <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                    Ingat saya
+                  </label>
+            <button
+              type="button"
+                    className="lnk"
+                    onClick={() => {
+                      setView("forgot");
+                      setBanner(null);
+                      setFieldErr({});
+                    }}
+                  >
+                    Lupa password?
+            </button>
           </div>
-        </form>
+
+                <button className="btn-login" type="submit" disabled={busy}>
+                  {busy ? (
+                    <>
+                      <span className="spin" />
+                      Memeriksa
+                    </>
+                  ) : (
+                    "Masuk"
+                  )}
+                </button>
+              </form>
+              <div className="help">Belum punya akun? Minta CS cabang membuatkan akun Anda.</div>
+            </>
+          )}
+
+          {view === "forgot" && (
+            <>
+              <button
+                type="button"
+                className="back"
+                onClick={() => {
+                  setView("login");
+                  setFieldErr({});
+                }}
+              >
+                <LoginIcon name="back" size={18} /> Kembali
+              </button>
+              <div>
+                <h2>Lupa password?</h2>
+                <p className="login-sub" style={{ marginTop: 3 }}>
+                  Masukkan email atau nomor HP akun Anda. Reset password dibantu oleh CS cabang.
+                </p>
+              </div>
+              <form onSubmit={submitForgot} noValidate style={{ display: "grid", gap: 12 }}>
+                <div className={`fld${fieldErr.login ? " bad" : ""}`}>
+                  <label htmlFor="parent-forgot-login">Email / telepon</label>
+                  <div className={`in${fieldErr.login ? " bad" : ""}`}>
+                    <span className="ico sky">
+                      <LoginIcon name="mail" size={17} />
+              </span>
+                    <input
+                      id="parent-forgot-login"
+                      type="text"
+                      inputMode="email"
+                      placeholder="nama@email.com atau nomor HP"
+                      value={login}
+                      onChange={(e) => {
+                        setLogin(e.target.value);
+                        setFieldErr((prev) => ({ ...prev, login: undefined }));
+                      }}
+                    />
+          </div>
+                  <div className="fld-err" role="alert">
+                    <LoginIcon name="warn" size={15} />
+                    <span>{fieldErr.login}</span>
+                  </div>
+                </div>
+                <button className="btn-login" type="submit">
+                  Lanjut
+                </button>
+              </form>
+            </>
+          )}
+
+          {view === "sent" && (
+            <>
+              <div className="okc pop">
+                <LoginIcon name="ck" size={34} />
+      </div>
+              <div>
+                <h2>Hubungi CS cabang</h2>
+                <p className="login-sub" style={{ marginTop: 3 }}>
+                  Untuk akun <b>{forgotEmail || login}</b>, minta CS cabang mengatur ulang password Parent App.
+                  Reset otomatis via email belum tersedia.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn-login"
+                onClick={() => {
+                  setView("login");
+                  setFieldErr({});
+                }}
+              >
+                Kembali masuk
+              </button>
+              <div className="help">Bawa identitas orang tua saat meminta bantuan di cabang.</div>
+            </>
+          )}
+        </div>
+      </main>
+
+      <div className="lgground" aria-hidden="true">
+        <svg className="lgwaves" viewBox="0 0 400 112" preserveAspectRatio="none">
+          <path className="w1" d="M0 40 C60 14 120 16 190 38 S330 64 400 26 V112 H0z" />
+          <path className="w2" d="M0 66 C70 44 130 46 200 64 S340 86 400 56 V112 H0z" />
+          <path className="w3" d="M0 90 C80 74 150 76 220 88 S350 102 400 82 V112 H0z" />
+        </svg>
+        <svg className="gi gi1" viewBox="0 0 48 48" aria-hidden>
+          <path d="M12 40 L24 8 L36 40z" fill="#EF7C5C" stroke="#10283C" strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="M8 40 H40" stroke="#10283C" strokeWidth="2.5" />
+        </svg>
+        <svg className="gi gi2" viewBox="0 0 48 48" aria-hidden>
+          <path
+            d="M24 8 l4 9 10 1.5 -7.5 7 2 10 -8.5-5 -8.5 5 2-10 -7.5-7 10-1.5z"
+            fill="#EDBF47"
+            stroke="#10283C"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <svg className="gi gi3" viewBox="0 0 48 48" aria-hidden>
+          <circle cx="24" cy="24" r="16" fill="#fff" stroke="#10283C" strokeWidth="2.5" />
+          <path d="M8 24 H40 M24 8 V40" stroke="#10283C" strokeWidth="2" />
+        </svg>
+        </div>
+
+      <div className={`login-toast${toast ? " show" : ""}`} role="status">
+        {toast}
       </div>
     </div>
   );
@@ -393,6 +773,16 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
     () => sessions.filter((s) => s.session_date < today).sort((a, b) => `${b.session_date}${b.start_time}`.localeCompare(`${a.session_date}${a.start_time}`)),
     [sessions, today],
   );
+  const makeupLeft = useMemo(() => {
+    const absents = history.filter((s) => s.attendance_status === "absent").length;
+    const usedOrPending = sessions.filter((s) => s.makeup_status === "pending" || s.makeup_status === "approved").length;
+    return Math.max(0, absents - usedOrPending);
+  }, [history, sessions]);
+  const makeupValidLabel = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 30);
+    return d.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+  }, []);
   const nextSess = upcomingAll[0] ?? null;
 
   const weekLabel = `${dayNum(weekStart)} ${monthShort(weekStart)} – ${dayNum(weekEnd)} ${monthShort(weekEnd)}`;
@@ -415,7 +805,7 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
   };
 
   const kidRow = (
-    <div className="kids">
+    <div className="kids kidrow">
       {children.map((c) => (
         <button key={c.id} type="button" className={`kc ${c.id === kid?.id ? "on" : ""}`} onClick={() => setKidId(c.id)}>
           <i>{initials(c.preferred_name || c.student_name)}</i>
@@ -423,20 +813,40 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
         </button>
       ))}
       <button type="button" className="kc add" onClick={() => setSheet({ type: "addKid" })}>+ Tambah anak</button>
-    </div>
+                </div>
   );
+
+  const localeDate = new Date().toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const unpaidTotal = unpaid.reduce((a, b) => a + Number(b.total_amount) - Number(b.paid_amount), 0);
+  const presentMonth = monthSessions.filter((s) => s.attendance_status === "present").length;
 
   const header = (sub: string, title: string) => (
     <div className="hd">
       <div>
         <div className="hello">{sub}</div>
         <h1>{title}</h1>
-      </div>
+                </div>
+      <div className="hd-act">
+        <div className="hd-date">{localeDate}</div>
+        <button type="button" className="btn blue sm" disabled={busy || !kid} onClick={() => void openQr()}>
+          QR check-in
+        </button>
+              </div>
       <button type="button" className="av" aria-label="Akun" onClick={() => setPage("akun")}>
         {initials(kid?.preferred_name || kid?.student_name || session.name)}
       </button>
     </div>
   );
+
+  const goTab = (next: Tab) => {
+    setPage("main");
+    setTab(next);
+  };
 
   const todoItems: { color: string; title: string; sub: string; action?: React.ReactNode }[] = [];
   if (kid) {
@@ -466,12 +876,135 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
     }
   }
 
+  const nextHero = nextSess ? (
+    <div className="card hero next">
+      <span className="c1" />
+      <span className="c2" />
+      <span className="pill">
+        {nextSess.session_date === today ? "Hari ini" : `${dayShort(nextSess.session_date)} ${dayNum(nextSess.session_date)}`} · {nextSess.start_time}
+                </span>
+      <h2>{nextSess.topic || nextSess.level_name}</h2>
+      <div className="sub">
+        {nextSess.program_name} · {nextSess.level_name}
+        {nextSess.room_name ? ` · ${nextSess.room_name}` : ""}
+              </div>
+      <div style={{ marginTop: 8 }}>
+        {nextSess.session_date === today ? (
+          <button type="button" className="btn navy" disabled={busy} onClick={() => void openQr()}>
+            Tunjukkan QR check-in
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn navy"
+            onClick={() => {
+              goTab("jadwal");
+              setJTab("next");
+            }}
+          >
+            Lihat jadwal
+          </button>
+                          )}
+                        </div>
+                  </div>
+                ) : (
+    <div className="card hero next">
+      <span className="c1" />
+      <span className="c2" />
+      <h2>Belum ada jadwal</h2>
+      <div className="sub">
+        {programLabels.length ? "Belum ada sesi terbit untuk program anak ini." : "Pilih paket agar jadwal program muncul."}
+              </div>
+      <div style={{ marginTop: 8 }}>
+              <button
+                type="button"
+          className="btn navy"
+          onClick={() => {
+            goTab("jadwal");
+            setJTab("book");
+          }}
+        >
+          Booking paket
+              </button>
+            </div>
+      </div>
+    );
+
   return (
     <div id="app">
-      <div
-        className={`screen ${page === "main" ? "has-nav" : "no-nav"}`}
-        style={page === "qr" ? { padding: 0, background: "#10283C" } : undefined}
-      >
+      <div id="shell">
+        <aside id="side">
+          <div className="sb-brand">
+            <span className="mark" aria-hidden>
+              <StepBrandMark size={64} className="sb-logo" />
+            </span>
+            <span className="sb-name">Step Parent</span>
+          </div>
+          <div className="sb-kids">
+            <div className="sb-lbl">Anak</div>
+            {children.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className={`sb-kid ${c.id === kid?.id ? "on" : ""}`}
+                onClick={() => {
+                  setKidId(c.id);
+                  setPage("main");
+                  setTab("home");
+                }}
+              >
+                <i>{initials(c.preferred_name || c.student_name)}</i>
+                <span>
+                  {c.preferred_name || c.student_name}
+                  <small>{c.room_name || "Program dari admin"}</small>
+                </span>
+              </button>
+            ))}
+            <button type="button" className="sb-kid add" onClick={() => setSheet({ type: "addKid" })}>
+              + Tambah anak
+            </button>
+                        </div>
+          <nav className="sb-nav" aria-label="Menu utama">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className={page === "main" && tab === t.id ? "on" : ""}
+                onClick={() => {
+                  setPage("main");
+                  setTab(t.id);
+                }}
+              >
+                <NavIcon id={t.id} />
+                {t.label}
+              </button>
+            ))}
+            <button type="button" className={page === "akun" ? "on" : ""} onClick={() => setPage("akun")}>
+              <AkunNavIcon />
+              Akun
+            </button>
+          </nav>
+          <div className="sb-foot">
+            <div className="sb-user">
+              <div className="av" aria-hidden>
+                {initials(session.name)}
+              </div>
+              <div>
+                <b>{session.name}</b>
+                <small>Parent</small>
+              </div>
+            </div>
+            <button type="button" className="sb-btn" onClick={() => setSheet({ type: "cs" })}>
+              Hubungi CS
+            </button>
+            <button type="button" className="sb-out" onClick={onSignOut}>
+              <LogoutIcon size={16} />
+              Keluar
+            </button>
+          </div>
+        </aside>
+        <div className="pg">
+          <div className={`screen ${page === "qr" ? "qrmode" : ""}`}>
         {loading ? (
           <div className="wrap"><div className="card flat"><div className="sub">Memuat data...</div></div></div>
         ) : error ? (
@@ -503,94 +1036,132 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
           <div className="wrap">
             {header(`Halo, ${session.name}`, `${kid?.preferred_name || kid?.student_name || "Anak"} siap gerak!`)}
             {kidRow}
-            <div className="promo" id="promo" onScroll={(e) => {
-              const el = e.currentTarget;
-              const i = Math.round(el.scrollLeft / Math.max(el.clientWidth, 1));
-              if (i !== promo) setPromo(i);
-            }}>
-              {NEWS.map((n) => (
-                <button key={n.id} type="button" className={`slide ${n.cls}`} onClick={() => setSheet({ type: "news", item: n })}>
-                  <span className="tg">{n.tag}</span>
-                  <h2>{n.t}</h2>
-                  <p>{n.x}</p>
-                </button>
+            <div className="stats">
+              <button
+                type="button"
+                className="stat blue"
+                onClick={() => {
+                  goTab("jadwal");
+                  setJTab("next");
+                }}
+              >
+                <span className="k">Sesi berikutnya</span>
+                <span className="v">{nextSess ? `${dayShort(nextSess.session_date)} ${dayNum(nextSess.session_date)}` : "—"}</span>
+                <span className="s">
+                  {nextSess ? `${nextSess.start_time} · ${nextSess.topic || nextSess.level_name}` : "Belum ada jadwal"}
+                </span>
+              </button>
+              <button type="button" className="stat sun" onClick={() => goTab("tagihan")}>
+                <span className="k">Tagihan</span>
+                <span className="v">{formatRp(unpaidTotal)}</span>
+                <span className="s">{unpaid.length ? `${unpaid.length} belum dibayar` : "Semua beres"}</span>
+              </button>
+              <button type="button" className="stat" onClick={() => goTab("home")}>
+                <span className="k">Kehadiran</span>
+                <span className="v">{presentMonth}</span>
+                <span className="s">hadir bulan ini</span>
+              </button>
+              <button type="button" className="stat" onClick={() => goTab("report")}>
+                <span className="k">Report</span>
+                <span className="v">—</span>
+                <span className="s">Perkembangan anak</span>
+              </button>
+            </div>
+            <div className="cols">
+              <div className="main">
+                <div
+                  className="promo"
+                  id="promo"
+                  onScroll={(e) => {
+                    const el = e.currentTarget;
+                    const i = Math.round(el.scrollLeft / Math.max(el.clientWidth, 1));
+                    if (i !== promo) setPromo(i);
+                  }}
+                >
+                  {NEWS.map((n) => (
+                    <button key={n.id} type="button" className={`slide ${n.cls}`} onClick={() => setSheet({ type: "news", item: n })}>
+                      <span className="tg">{n.tag}</span>
+                      <h2>{n.t}</h2>
+                      <p>{n.x}</p>
+                    </button>
+                        ))}
+                    </div>
+                <div className="dots pd">
+                  {NEWS.map((n, i) => (
+                    <button
+                      key={n.id}
+                      type="button"
+                      className={`dot ${i === promo ? "on" : ""}`}
+                      aria-label={`Info ${i + 1}`}
+                      onClick={() => {
+                        const el = document.getElementById("promo");
+                        if (el) el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" });
+                        setPromo(i);
+                      }}
+                    />
+                  ))}
+                </div>
+                <div className="pgrid">
+                  {NEWS.map((n) => (
+                    <button
+                      key={`grid-${n.id}`}
+                      type="button"
+                      className={`slide ${n.cls}`}
+                      onClick={() => setSheet({ type: "news", item: n })}
+                    >
+                      <span className="tg">{n.tag}</span>
+                      <h2>{n.t}</h2>
+                      <p>{n.x}</p>
+                    </button>
               ))}
             </div>
-            <div className="dots">
-              {NEWS.map((n, i) => (
-                <button key={n.id} type="button" className={`dot ${i === promo ? "on" : ""}`} aria-label={`Info ${i + 1}`} onClick={() => {
-                  const el = document.getElementById("promo");
-                  if (el) el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" });
-                  setPromo(i);
-                }} />
-              ))}
-            </div>
-
-            {nextSess ? (
-              <div className="card hero next">
-                <span className="c1" /><span className="c2" />
-                <span className="pill">{nextSess.session_date === today ? "Hari ini" : `${dayShort(nextSess.session_date)} ${dayNum(nextSess.session_date)}`} · {nextSess.start_time}</span>
-                <h2>{nextSess.topic || nextSess.level_name}</h2>
-                <div className="sub">{nextSess.program_name} · {nextSess.level_name}{nextSess.room_name ? ` · ${nextSess.room_name}` : ""}</div>
-                <div style={{ marginTop: 8 }}>
-                  {nextSess.session_date === today ? (
-                    <button type="button" className="btn navy" disabled={busy} onClick={() => void openQr()}>Tunjukkan QR check-in</button>
+                {nextHero}
+              </div>
+              <aside className="aside">
+                <div className="card">
+                  <div className="row">
+                    <div className="sec">Perlu perhatian</div>
+                    {todoItems.length ? <span className="chip bad">{todoItems.length}</span> : <span className="chip ok">Beres</span>}
+                  </div>
+                  {todoItems.length === 0 ? (
+                    <div className="sub">Semua sudah beres. Tidak ada yang perlu dilakukan.</div>
                   ) : (
-                    <button type="button" className="btn navy" onClick={() => { setTab("jadwal"); setJTab("next"); }}>Lihat jadwal</button>
+                    todoItems.map((item) => (
+                      <div className="todo" key={item.title}>
+                        <span className="mk" style={{ background: item.color }} />
+                        <div className="tx">
+                          <div className="t">{item.title}</div>
+                          <div className="sub">{item.sub}</div>
+                        </div>
+                        {item.action}
+                      </div>
+                    ))
                   )}
                 </div>
-              </div>
-            ) : (
-              <div className="card hero next">
-                <span className="c1" /><span className="c2" />
-                <h2>Belum ada jadwal</h2>
-                <div className="sub">
-                  {programLabels.length ? "Belum ada sesi terbit untuk program anak ini." : "Pilih paket agar jadwal program muncul."}
-                </div>
-                <div style={{ marginTop: 8 }}>
-                  <button type="button" className="btn navy" onClick={() => { setTab("jadwal"); setJTab("book"); }}>Booking paket</button>
-                </div>
-              </div>
-            )}
 
-            <div className="card">
-              <div className="row">
-                <div className="sec">Perlu perhatian</div>
-                {todoItems.length ? <span className="chip bad">{todoItems.length}</span> : <span className="chip ok">Beres</span>}
-              </div>
-              {todoItems.length === 0 ? (
-                <div className="sub">Semua sudah beres. Tidak ada yang perlu dilakukan.</div>
-              ) : todoItems.map((item) => (
-                <div className="todo" key={item.title}>
-                  <span className="mk" style={{ background: item.color }} />
-                  <div className="tx">
-                    <div className="t">{item.title}</div>
-                    <div className="sub">{item.sub}</div>
+                <div className="card">
+                  <div className="row">
+                    <div className="sec">Kehadiran bulan ini</div>
+                    <span className="chip ok">{presentMonth} hadir</span>
                   </div>
-                  {item.action}
+                  <div className="dots7">
+                    {monthSessions.length === 0 ? (
+                      <span className="sub">Belum ada sesi bulan ini.</span>
+                    ) : (
+                      monthSessions.map((s) => (
+                        <span
+                          key={`${s.slot_id}-${s.session_date}`}
+                          className={`ad ${s.attendance_status === "present" ? "hz" : s.attendance_status === "absent" ? "iz" : ""}`}
+                          title={`${s.session_date} ${s.start_time}`}
+                        >
+                          {dayNum(s.session_date)}
+                        </span>
+                      ))
+                    )}
+                  </div>
+                  <div className="sub">Hijau hadir, merah absen/izin, abu-abu belum berlangsung.</div>
                 </div>
-              ))}
-            </div>
-
-            <div className="card">
-              <div className="row">
-                <div className="sec">Kehadiran bulan ini</div>
-                <span className="chip ok">{monthSessions.filter((s) => s.attendance_status === "present").length} hadir</span>
-              </div>
-              <div className="dots7">
-                {monthSessions.length === 0 ? (
-                  <span className="sub">Belum ada sesi bulan ini.</span>
-                ) : monthSessions.map((s) => (
-                  <span
-                    key={`${s.slot_id}-${s.session_date}`}
-                    className={`ad ${s.attendance_status === "present" ? "hz" : s.attendance_status === "absent" ? "iz" : ""}`}
-                    title={`${s.session_date} ${s.start_time}`}
-                  >
-                    {dayNum(s.session_date)}
-                  </span>
-                ))}
-              </div>
-              <div className="sub">Hijau hadir, merah absen/izin, abu-abu belum berlangsung.</div>
+              </aside>
             </div>
           </div>
         ) : tab === "jadwal" ? (
@@ -611,8 +1182,8 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
                       <div className="t">Booking makeup</div>
                       <div className="sub" style={{ color: "#10283C" }}>Cari tanggal, pilih slot, lalu ajukan ke CS</div>
                     </div>
-                    <button
-                      type="button"
+              <button
+                type="button"
                       className="btn white sm"
                       onClick={() => setSheet({ type: "makeup", slots: makeupSlots })}
                     >
@@ -626,30 +1197,30 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
                     <button
                       type="button"
                       className="btn line sm"
-                      aria-label="Minggu sebelumnya"
-                      onClick={() => setWeekStart(addDaysISO(weekStart, -7))}
-                    >
+                aria-label="Minggu sebelumnya"
+                onClick={() => setWeekStart(addDaysISO(weekStart, -7))}
+              >
                       ‹
-                    </button>
+              </button>
                     <div style={{ textAlign: "center", flex: 1 }}>
                       <div className="t">Minggu ini</div>
                       <div className="sub">{weekLabel}</div>
                     </div>
-                    <button
-                      type="button"
+              <button
+                type="button"
                       className="btn line sm"
-                      aria-label="Minggu berikutnya"
-                      onClick={() => setWeekStart(addDaysISO(weekStart, 7))}
-                    >
+                aria-label="Minggu berikutnya"
+                onClick={() => setWeekStart(addDaysISO(weekStart, 7))}
+              >
                       ›
-                    </button>
-                  </div>
+              </button>
+            </div>
                   {weekStart !== mondayOf(today) && (
                     <button type="button" className="btn line sm" style={{ width: "100%" }} onClick={() => setWeekStart(mondayOf(today))}>
                       Kembali ke minggu ini
                     </button>
                   )}
-                </div>
+          </div>
 
                 {upcoming.length === 0 ? (
                   <div className="card flat" style={{ alignItems: "center", textAlign: "center", padding: 24 }}>
@@ -683,7 +1254,7 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
                     className={`opt ${bookPkgId === pkg.id ? "on" : ""}`}
                     onClick={() => setBookPkgId(pkg.id)}
                   >
-                    <div>
+                      <div>
                       <div className="t">{pkg.name}</div>
                       <span>
                         {pkg.credits ? `${pkg.credits} sesi` : "Paket"}
@@ -693,8 +1264,8 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
                     <b>{formatRp(pkg.amount)}</b>
                   </button>
                 ))}
-                <button
-                  type="button"
+                    <button
+                      type="button"
                   className="btn blue"
                   disabled={!bookPkgId || !kid || busy}
                   onClick={async () => {
@@ -719,7 +1290,7 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
                   }}
                 >
                   Buat tagihan
-                </button>
+                    </button>
                 <div className="sub">Jadwal/program aktif setelah pembayaran diverifikasi CS.</div>
               </div>
             )}
@@ -728,42 +1299,50 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
           <div className="wrap">
             {header("Invoice dari dashboard admin", "Tagihan")}
             {kidRow}
-            <div className="card mini sun" style={{ padding: 16 }}>
-              <div className="k">Perlu dibayar</div>
-              <div className="big">{formatRp(unpaid.reduce((a, b) => a + Number(b.total_amount) - Number(b.paid_amount), 0))}</div>
-              <div className="s">{unpaid.length ? `${unpaid.length} tagihan belum dibayar` : "Semua tagihan sudah beres"}</div>
+            <div className="cols rev">
+              <div className="main">
+                {unpaid.length > 0 && <div className="sec">Belum dibayar</div>}
+                {unpaid.map((b) => (
+                  <div className="card" key={b.id}>
+                    <div className="row">
+                      <div>
+                        <div className="t">{b.package_label}</div>
+                        <div className="sub">{b.student_name} · {b.invoice_number || "—"} · sebelum {b.due_date}</div>
+                      </div>
+                      {invoiceChip(b.status)}
+                    </div>
+                    <div className="row">
+                      <b style={{ fontSize: 19 }}>{formatRp(b.total_amount)}</b>
+                      <button type="button" className="btn blue sm" onClick={() => setSheet({ type: "pay", invoice: b })}>Bayar</button>
+                    </div>
+                  </div>
+                ))}
+                <div className="sec">Riwayat lunas</div>
+                {paid.length === 0 ? (
+                  <div className="card flat"><div className="sub">Belum ada riwayat.</div></div>
+                ) : (
+                  paid.map((b) => (
+                    <div className="card" key={b.id}>
+                      <div className="row">
+                        <div>
+                          <div className="t">{b.package_label}</div>
+                          <div className="sub">{b.student_name} · {b.invoice_number || "—"}</div>
             </div>
-            {unpaid.length > 0 && <div className="sec">Belum dibayar</div>}
-            {unpaid.map((b) => (
-              <div className="card" key={b.id}>
-                <div className="row">
-                  <div>
-                    <div className="t">{b.package_label}</div>
-                    <div className="sub">{b.student_name} · {b.invoice_number || "—"} · sebelum {b.due_date}</div>
-                  </div>
-                  {invoiceChip(b.status)}
-                </div>
-                <div className="row">
-                  <b style={{ fontSize: 19 }}>{formatRp(b.total_amount)}</b>
-                  <button type="button" className="btn blue sm" onClick={() => setSheet({ type: "pay", invoice: b })}>Bayar</button>
-                </div>
+                        {invoiceChip(b.status)}
+                      </div>
+                      <b style={{ fontSize: 19 }}>{formatRp(b.total_amount)}</b>
+                    </div>
+                  ))
+                )}
               </div>
-            ))}
-            <div className="sec">Riwayat lunas</div>
-            {paid.length === 0 ? (
-              <div className="card flat"><div className="sub">Belum ada riwayat.</div></div>
-            ) : paid.map((b) => (
-              <div className="card" key={b.id}>
-                <div className="row">
-                  <div>
-                    <div className="t">{b.package_label}</div>
-                    <div className="sub">{b.student_name} · {b.invoice_number || "—"}</div>
-                  </div>
-                  {invoiceChip(b.status)}
+              <aside className="aside">
+                <div className="card mini sun" style={{ padding: 16 }}>
+                  <div className="k">Perlu dibayar</div>
+                  <div className="big">{formatRp(unpaidTotal)}</div>
+                  <div className="s">{unpaid.length ? `${unpaid.length} tagihan belum dibayar` : "Semua tagihan sudah beres"}</div>
                 </div>
-                <b style={{ fontSize: 19 }}>{formatRp(b.total_amount)}</b>
-              </div>
-            ))}
+              </aside>
+            </div>
           </div>
         ) : (
           <div className="wrap">
@@ -774,35 +1353,47 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
               <div className="scale" style={{ marginTop: 8 }}>
                 {LV.map((x, i) => (
                   <div key={x}><i style={{ background: `var(--l${i})` }} />{x}</div>
-                ))}
-              </div>
-            </div>
+            ))}
+          </div>
+      </div>
             <div className="card flat">
               <div className="sec">Belum ada report</div>
               <div className="sub">Tampilan Report dipertahankan. Integrasi data report akan menyusul.</div>
-            </div>
+    </div>
           </div>
         )}
-      </div>
+          </div>
 
-      {page === "main" && (
-        <div className="navw">
-          <nav className="nav">
-            {TABS.map((t) => (
-              <button key={t.id} type="button" className={tab === t.id ? "on" : ""} onClick={() => setTab(t.id)}>
-                <NavIcon id={t.id} />
-                <span>{t.label}</span>
-              </button>
-            ))}
-          </nav>
+          {page === "main" && (
+            <div className="navw">
+              <nav className="nav">
+                {TABS.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={tab === t.id ? "on" : ""}
+                    onClick={() => {
+                      setPage("main");
+                      setTab(t.id);
+                    }}
+                  >
+                    <NavIcon id={t.id} />
+                    <span>{t.label}</span>
+                  </button>
+                ))}
+              </nav>
+            </div>
+          )}
         </div>
-      )}
+      </div>
 
       {sheet && (
         <SheetView
           sheet={sheet}
           session={session}
           kid={kid}
+          makeupLeft={makeupLeft}
+          makeupValidLabel={makeupValidLabel}
           busy={busy}
           onClose={() => setSheet(null)}
           onToast={showToast}
@@ -863,25 +1454,25 @@ function SessionCard({
             <span>{dayShort(s.session_date)}</span>
             <b>{dayNum(s.session_date)}</b>
             <span>{monthShort(s.session_date)}</span>
-          </div>
+            </div>
           <div style={{ minWidth: 0 }}>
             <div className="t">{s.topic || s.level_name}</div>
             <div className="sub">{s.start_time} · {s.program_name} · {s.level_name}</div>
           </div>
-        </div>
+                  </div>
         {sessionChip(s, today)}
-      </div>
+                </div>
       {mode === "hist" && (s.attendance_status === "present" || s.status === "done") && (
         s.rating ? (
           <div className="row">
             <span className="sub">Sesi {"★".repeat(s.rating.session_stars)}</span>
             <span className="sub">Coach {"★".repeat(s.rating.coach_stars)}</span>
-          </div>
+                </div>
         ) : (
           <button type="button" className="btn blue sm" onClick={onRate}>Beri rating</button>
         )
       )}
-    </div>
+              </div>
   );
 }
 
@@ -902,22 +1493,21 @@ function AkunView({
   const pickups = kid?.pickups ?? [];
   return (
     <div className="wrap">
-      <button type="button" className="back" onClick={onBack}>‹ Kembali</button>
+      <button type="button" className="back only-m" onClick={onBack}>‹ Kembali</button>
       <h1>Akun dan anak</h1>
       <div className="card">
         <div className="row">
-          <div>
+                      <div>
             <div className="t">{session.name}</div>
             <div className="sub">{session.phone || session.email || "—"}</div>
-          </div>
+                      </div>
           <span className="chip">Parent</span>
-        </div>
-        <button type="button" className="btn line" onClick={onSignOut}>Keluar</button>
-      </div>
+                    </div>
+                    </div>
       <div className="row">
         <div className="sec">Anak</div>
         <button type="button" className="btn sm blue" onClick={onAddKid}>Tambah anak</button>
-      </div>
+                  </div>
       <div className="card">
         {childrenList.map((c) => (
           <div className="sk" key={c.id}>
@@ -925,17 +1515,17 @@ function AkunView({
               <div className="av" style={{ width: 38, height: 38, borderRadius: 12, fontSize: 13, display: "grid", placeItems: "center" }}>
                 {initials(c.preferred_name || c.student_name)}
               </div>
-              <div>
+                  <div>
                 <div className="t">{c.preferred_name || c.student_name}</div>
                 <div className="sub">{c.room_name || "Program mengikuti data admin"}</div>
-              </div>
+                  </div>
             </div>
             {c.id === kid?.id ? <span className="chip ok">Dipilih</span> : (
               <button type="button" className="chip" style={{ border: 0 }} onClick={() => onPick(c.id)}>Pilih</button>
             )}
-          </div>
-        ))}
-      </div>
+                </div>
+              ))}
+            </div>
       <div className="row">
         <div className="sec">Penjemput resmi</div>
         <button type="button" className="btn sm blue" onClick={onAddPick} disabled={!kid}>Tambah</button>
@@ -950,14 +1540,18 @@ function AkunView({
             {pickups.length > 1 && (
               <button type="button" className="chip bad" style={{ border: 0 }} onClick={() => onDeletePick(p.id)}>Hapus</button>
             )}
-          </div>
-        ))}
       </div>
+        ))}
+        </div>
       <div className="card flat">
         <div className="t">Butuh bantuan?</div>
         <div className="sub">CS membantu jadwal, tagihan, atau data anak.</div>
         <button type="button" className="btn line" onClick={onCs}>Hubungi CS</button>
       </div>
+      <button type="button" className="btn logout" onClick={onSignOut}>
+        <LogoutIcon />
+        Keluar
+      </button>
     </div>
   );
 }
@@ -970,23 +1564,78 @@ function QrView({
   next: ParentBoardSession | null;
   onBack: () => void;
 }) {
+  const pickups = kid?.pickups ?? [];
+  const [pickupId, setPickupId] = useState(pickups[0]?.id ?? "");
+  const [secLeft, setSecLeft] = useState(0);
+  const kidName = kid?.preferred_name || kid?.student_name || qr?.child_first_name || "Anak";
+  const sessionLabel = next
+    ? `${String(next.start_time).slice(0, 5).replace(":", ".")} · ${next.level_name}`
+    : qr?.session_time && qr?.class_name
+      ? `${String(qr.session_time).slice(0, 5).replace(":", ".")} · ${qr.class_name}`
+      : "Tidak ada sesi";
+  const qrSrc = qr?.qr_payload
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=${encodeURIComponent(qr.qr_payload)}`
+    : "";
+
+  useEffect(() => {
+    if (pickups[0]?.id) setPickupId((prev) => prev || pickups[0].id);
+  }, [pickups]);
+
+  useEffect(() => {
+    if (!qr?.expires_at) {
+      setSecLeft(0);
+      return;
+    }
+    const tick = () => {
+      const ms = new Date(qr.expires_at).getTime() - Date.now();
+      setSecLeft(Math.max(0, Math.floor(ms / 1000)));
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [qr?.expires_at]);
+
+  const countdown = `${Math.floor(secLeft / 60)}:${String(secLeft % 60).padStart(2, "0")}`;
+
   return (
     <div className="qr">
       <span className="o1" /><span className="o2" /><span className="o3" />
-      <div className="wrap">
+      <div className="wrap qr-wrap">
         <button type="button" className="back" onClick={onBack}>‹ Kembali</button>
-        <div className="t" style={{ fontSize: 18 }}>Check-in</div>
-        <div>
-          <h1 style={{ fontSize: 28 }}>Hai, {kid?.preferred_name || kid?.student_name || "Anak"}!</h1>
-          <div style={{ fontSize: 13, opacity: 0.9, marginTop: 4 }}>Tunjukkan ke kakak CS ya</div>
+        <div className="qr-title">Check-in</div>
+        <div className="qr-hello">
+          <h1>Hai, {kidName}!</h1>
+          <p>Tunjukkan ke kakak CS ya</p>
+            </div>
+        <div className="qrbox">
+          {qrSrc ? (
+            <img src={qrSrc} alt="QR check-in" width={220} height={220} />
+          ) : (
+            <div className="qrbox-empty">QR tidak tersedia</div>
+          )}
         </div>
-        <div className="qrbox" style={{ padding: 24, textAlign: "center", color: "#10283C", fontWeight: 800, wordBreak: "break-all" }}>
-          {qr?.qr_payload || "QR tidak tersedia"}
-        </div>
-        <div className="cd">{qr ? `Berlaku s.d. ${new Date(qr.expires_at).toLocaleTimeString("id-ID")}` : "—"}</div>
+        <div className="cd">Kode baru dalam {countdown}</div>
         <div className="qinfo">
-          <div><small>Sesi</small><b>{next ? `${next.start_time} · ${next.level_name}` : "Tidak ada sesi"}</b></div>
-          <div><small>Anak</small><b>{kid?.preferred_name || kid?.student_name || "—"}</b></div>
+          <div>
+            <small>Sesi</small>
+            <b>{sessionLabel}</b>
+              </div>
+          <div>
+            <small>Penjemput</small>
+            {pickups.length > 0 ? (
+              <select value={pickupId} onChange={(e) => setPickupId(e.target.value)} aria-label="Pilih penjemput">
+                {pickups.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+            ) : (
+              <b>{qr?.pickup_name || "—"}</b>
+            )}
+          </div>
+            </div>
+        <div className="qr-foot">
+          <span>HP tidak ada? Kartu member juga bisa di-scan.</span>{" "}
+          <button type="button" className="lnk">Lihat kartu member</button>
         </div>
       </div>
     </div>
@@ -999,6 +1648,8 @@ function SheetView({
   sheet: Exclude<Sheet, null>;
   session: ParentAppSession;
   kid: ParentAppChild | null;
+  makeupLeft?: number;
+  makeupValidLabel?: string;
   busy: boolean;
   onClose: () => void;
   onToast: (m: string) => void;
@@ -1019,35 +1670,67 @@ function SheetView({
   const [hp, setHp] = useState("");
   const [pickSlot, setPickSlot] = useState<ParentBoardSession | null>(null);
   const [makeupQuery, setMakeupQuery] = useState("");
+  const [makeupDate, setMakeupDate] = useState("");
+  const [calOpen, setCalOpen] = useState(false);
+  const [calMonth, setCalMonth] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
 
-  const filteredMakeup = useMemo(() => {
+  const makeupOptions = useMemo(() => {
     if (sheet.type !== "makeup") return [];
     const q = makeupQuery.trim().toLowerCase();
-    const list = !q
-      ? sheet.slots
-      : sheet.slots.filter((s) => {
-          const blob = [
-            s.session_date,
-            s.day_name,
-            s.start_time,
-            s.level_name,
-            s.program_name,
-            s.topic,
-            dayNum(s.session_date),
-            monthShort(s.session_date),
-          ]
-            .filter(Boolean)
-            .join(" ")
-            .toLowerCase();
-          return blob.includes(q) || s.session_date.includes(q);
-        });
-    return list.slice(0, 6);
-  }, [sheet, makeupQuery]);
+    return sheet.slots.filter((s) => {
+      if (makeupDate && s.session_date !== makeupDate) return false;
+      if (!q) return true;
+      const blob = [
+        s.session_date,
+        s.day_name,
+        s.start_time,
+        s.level_name,
+        s.program_name,
+        s.topic,
+        dayNum(s.session_date),
+        monthShort(s.session_date),
+        dayShort(s.session_date),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return blob.includes(q) || s.session_date.includes(q);
+    });
+  }, [sheet, makeupQuery, makeupDate]);
+
+  const calCells = useMemo(() => {
+    const y = calMonth.getFullYear();
+    const m = calMonth.getMonth();
+    const firstDow = (new Date(y, m, 1).getDay() + 6) % 7; // Sen=0
+    const daysInMonth = new Date(y, m + 1, 0).getDate();
+    const cells: ({ iso: string; day: number } | null)[] = [];
+    for (let i = 0; i < firstDow; i++) cells.push(null);
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      cells.push({ iso, day: d });
+    }
+    return cells;
+  }, [calMonth]);
+
+  const slotDates = useMemo(() => {
+    if (sheet.type !== "makeup") return new Set<string>();
+    return new Set(sheet.slots.map((s) => s.session_date));
+  }, [sheet]);
+
+  const calMonthLabel = calMonth.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
 
   return (
     <div className="scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="sheet" role="dialog" aria-label="Lembar aksi" onClick={(e) => e.stopPropagation()}>
-        <div className="row">
+      <div
+        className={`sheet${sheet.type === "makeup" ? " sheet-makeup" : ""}`}
+        role="dialog"
+        aria-label="Lembar aksi"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="row sheet-head">
           <div className="sec">
             {sheet.type === "rate" && "Rating sesi"}
             {sheet.type === "makeup" && "Booking makeup"}
@@ -1056,42 +1739,236 @@ function SheetView({
             {sheet.type === "addPick" && "Tambah penjemput"}
             {sheet.type === "cs" && "Hubungi CS"}
             {sheet.type === "news" && sheet.item.tag}
-          </div>
+        </div>
           <button type="button" className="chip" style={{ border: 0 }} onClick={onClose}>Tutup</button>
         </div>
 
-        {sheet.type === "news" && (
-          <>
-            <h1 style={{ fontSize: 22 }}>{sheet.item.t}</h1>
-            <div>{sheet.item.x}</div>
-            <div className="sub">{sheet.item.more}</div>
-            <span className="chip sun">{sheet.item.valid}</span>
-          </>
+        {sheet.type === "makeup" && (
+          <div className="makeup-top">
+            <div className="makeup-search-row">
+              <input
+                type="search"
+                className="makeup-search"
+                value={makeupQuery}
+                onChange={(e) => {
+                  setMakeupQuery(e.target.value);
+                  setPickSlot(null);
+                }}
+                placeholder="Cari tanggal / kelas / jam"
+                aria-label="Cari jadwal sesi"
+              />
+              <div className="makeup-cal-wrap">
+                <button
+                  type="button"
+                  className={`makeup-cal-btn${makeupDate ? " on" : ""}`}
+                  aria-label="Filter tanggal"
+                  aria-expanded={calOpen}
+                  onClick={() => setCalOpen((v) => !v)}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <rect x="3" y="5" width="18" height="16" rx="2" />
+                    <path d="M3 10h18" />
+                    <path d="M8 3v4" />
+                    <path d="M16 3v4" />
+                  </svg>
+                </button>
+                {calOpen && (
+                  <div className="makeup-cal-pop" role="dialog" aria-label="Pilih tanggal">
+                    <div className="makeup-cal-nav">
+                      <button
+                        type="button"
+                        onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1))}
+                        aria-label="Bulan sebelumnya"
+                      >
+                        ‹
+                      </button>
+                      <b>{calMonthLabel}</b>
+                      <button
+                        type="button"
+                        onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1))}
+                        aria-label="Bulan berikutnya"
+                      >
+                        ›
+                      </button>
+        </div>
+                    <div className="makeup-cal-dow">
+                      {["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((d) => (
+                        <span key={d}>{d}</span>
+                      ))}
+        </div>
+                    <div className="makeup-cal-grid">
+                      {calCells.map((cell, i) => (
+                        cell ? (
+                          <button
+                            key={cell.iso}
+                            type="button"
+                            className={`makeup-cal-day${makeupDate === cell.iso ? " on" : ""}${slotDates.has(cell.iso) ? " has" : ""}`}
+                            onClick={() => {
+                              setMakeupDate(cell.iso);
+                              setPickSlot(null);
+                              setCalOpen(false);
+                            }}
+                          >
+                            {cell.day}
+                          </button>
+                        ) : (
+                          <span key={`e-${i}`} />
+                        )
+                      ))}
+    </div>
+                    <div className="makeup-cal-actions">
+                      <button
+                        type="button"
+                        className="chip"
+                        style={{ border: 0 }}
+                        onClick={() => {
+                          setMakeupDate("");
+                          setPickSlot(null);
+                          setCalOpen(false);
+                        }}
+                      >
+                        Hapus filter
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+            {makeupDate && (
+              <div className="sub makeup-date-hint">
+                Filter: {dayShort(makeupDate)} {dayNum(makeupDate)} {monthShort(makeupDate)}
+              </div>
+            )}
+            <div className="makeup-pick-lbl">Pilih waktu baru</div>
+          </div>
         )}
 
-        {sheet.type === "rate" && (
-          <>
+        <div className="sheet-body">
+          {sheet.type === "news" && (
+            <>
+              <h1 style={{ fontSize: 22 }}>{sheet.item.t}</h1>
+              <div>{sheet.item.x}</div>
+              <div className="sub">{sheet.item.more}</div>
+              <span className="chip sun">{sheet.item.valid}</span>
+            </>
+          )}
+
+          {sheet.type === "rate" && (
+            <>
+              <div className="card flat">
+                <div className="t">{sheet.session.topic || sheet.session.level_name}</div>
+                <div className="sub">{sheet.session.session_date} · {sheet.session.start_time}</div>
+              </div>
+    <div>
+                <div className="t">Sesinya</div>
+                <div className="rate">
+        {[1, 2, 3, 4, 5].map((n) => (
+                    <button key={n} type="button" className={stars >= n ? "on" : ""} onClick={() => setStars(n)}>★</button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <div className="t">Lead coach</div>
+                <div className="rate">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button key={n} type="button" className={coach >= n ? "on" : ""} onClick={() => setCoach(n)}>★</button>
+                  ))}
+                </div>
+              </div>
+              <textarea placeholder="Komentar (opsional)" value={note} onChange={(e) => setNote(e.target.value)} />
+            </>
+          )}
+
+          {sheet.type === "makeup" && (
+            sheet.slots.length === 0 ? (
+              <div className="sub">Tidak ada slot makeup tersedia.</div>
+            ) : makeupOptions.length === 0 ? (
+              <div className="sub">Tidak ada hasil untuk pencarian / tanggal ini.</div>
+            ) : (
+              <div className="makeup-list-wrap">
+                <div className="makeup-list">
+                  {makeupOptions.map((s) => {
+                    const full = s.status === "cancelled" || s.status === "full";
+                    return (
+          <button
+                        key={`${s.slot_id}-${s.session_date}`}
+            type="button"
+                        className={`opt makeup-opt${pickSlot?.slot_id === s.slot_id && pickSlot.session_date === s.session_date ? " on" : ""}${full ? " full" : ""}`}
+                        disabled={full}
+                        onClick={() => setPickSlot(s)}
+                      >
+                        <div>
+                          <div className="t">
+                            {dayShort(s.session_date)} {dayNum(s.session_date)} {monthShort(s.session_date)} · {String(s.start_time).slice(0, 5).replace(":", ".")}
+      </div>
+                          <span className="makeup-opt-sub">{s.program_name} · {s.level_name}</span>
+    </div>
+                        <span>{full ? "Penuh" : "Tersedia"}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )
+          )}
+
+          {sheet.type === "pay" && (
+            <>
+              <div className="card flat">
+                <div className="row">
+                  <span>{sheet.invoice.student_name}</span>
+                  <b style={{ fontSize: 20 }}>{formatRp(sheet.invoice.total_amount)}</b>
+                </div>
+                <div className="sub">Jatuh tempo {sheet.invoice.due_date}</div>
+              </div>
+              <div className="card flat">
+                <div className="lbl">Transfer</div>
+                <div className="t">Hubungi CS / Front Desk untuk rekening pembayaran</div>
+                <div className="sub">Unggah bukti bayar belum terhubung otomatis ke verifikasi. Tagihan mengikuti status invoice admin.</div>
+              </div>
+            </>
+          )}
+
+          {sheet.type === "addKid" && (
+            <>
+              <label className="f">Nama lengkap<input value={name} onChange={(e) => setName(e.target.value)} /></label>
+              <label className="f">Tanggal lahir<input type="date" value={dob} onChange={(e) => setDob(e.target.value)} /></label>
+              <label className="f">Jenis kelamin
+                <select value={gender} onChange={(e) => setGender(e.target.value as "male" | "female" | "")}>
+                  <option value="">Pilih</option>
+                  <option value="male">Laki-laki</option>
+                  <option value="female">Perempuan</option>
+                </select>
+              </label>
+              <label className="f">Hubungan
+                <select value={rel} onChange={(e) => setRel(e.target.value)}>
+                  <option value="ibu">Ibu</option>
+                  <option value="ayah">Ayah</option>
+                  <option value="wali">Wali</option>
+                  <option value="lainnya">Lainnya</option>
+                </select>
+              </label>
+            </>
+          )}
+
+          {sheet.type === "addPick" && (
+            <>
+              <label className="f">Nama<input value={name} onChange={(e) => setName(e.target.value)} /></label>
+              <label className="f">Hubungan<input value={rel} onChange={(e) => setRel(e.target.value)} placeholder="Ibu / Ayah / ..." /></label>
+              <label className="f">Nomor HP<input type="tel" value={hp} onChange={(e) => setHp(e.target.value)} /></label>
+            </>
+          )}
+
+          {sheet.type === "cs" && (
             <div className="card flat">
-              <div className="t">{sheet.session.topic || sheet.session.level_name}</div>
-              <div className="sub">{sheet.session.session_date} · {sheet.session.start_time}</div>
+              <div className="t">Hubungi Front Desk / CS</div>
+              <div className="sub">Fitur chat belum terhubung. Silakan hubungi center secara langsung.</div>
             </div>
-            <div>
-              <div className="t">Sesinya</div>
-              <div className="rate">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button key={n} type="button" className={stars >= n ? "on" : ""} onClick={() => setStars(n)}>★</button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <div className="t">Lead coach</div>
-              <div className="rate">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button key={n} type="button" className={coach >= n ? "on" : ""} onClick={() => setCoach(n)}>★</button>
-                ))}
-              </div>
-            </div>
-            <textarea placeholder="Komentar (opsional)" value={note} onChange={(e) => setNote(e.target.value)} />
+          )}
+        </div>
+
+        {sheet.type === "rate" && (
+          <div className="sheet-foot">
             <button
               type="button"
               className="btn blue"
@@ -1106,50 +1983,11 @@ function SheetView({
             >
               Kirim rating
             </button>
-          </>
+          </div>
         )}
 
         {sheet.type === "makeup" && (
-          <>
-            <label className="f">
-              Cari tanggal / kelas
-              <input
-                type="search"
-                className="makeup-search"
-                value={makeupQuery}
-                onChange={(e) => {
-                  setMakeupQuery(e.target.value);
-                  setPickSlot(null);
-                }}
-                placeholder="Contoh: 19, 19 Nov, Kamis, Teen"
-                autoFocus
-              />
-            </label>
-            <div className="sub">
-              Ketik untuk menyaring. Maks. 6 pilihan ditampilkan agar tombol Ajukan tetap terlihat.
-            </div>
-            {sheet.slots.length === 0 ? (
-              <div className="sub">Tidak ada slot makeup tersedia.</div>
-            ) : filteredMakeup.length === 0 ? (
-              <div className="sub">Tidak ada hasil untuk pencarian ini.</div>
-            ) : (
-              <div className="makeup-list">
-                {filteredMakeup.map((s) => (
-                  <button
-                    key={`${s.slot_id}-${s.session_date}`}
-                    type="button"
-                    className={`opt ${pickSlot?.slot_id === s.slot_id && pickSlot.session_date === s.session_date ? "on" : ""}`}
-                    onClick={() => setPickSlot(s)}
-                  >
-                    <div>
-                      <div className="t">{s.day_name} {dayNum(s.session_date)} {monthShort(s.session_date)} · {s.start_time}</div>
-                      <span>{s.program_name} · {s.level_name}</span>
-                    </div>
-                    <span className="chip mute">{s.session_date}</span>
-                  </button>
-                ))}
-              </div>
-            )}
+          <div className="sheet-foot">
             <button
               type="button"
               className="btn blue makeup-submit"
@@ -1162,49 +2000,15 @@ function SheetView({
                 finally { setBusy(false); }
               }}
             >
-              Ajukan makeup
+              Pakai 1 makeup
             </button>
-          </>
-        )}
-
-        {sheet.type === "pay" && (
-          <>
-            <div className="card flat">
-              <div className="row">
-                <span>{sheet.invoice.student_name}</span>
-                <b style={{ fontSize: 20 }}>{formatRp(sheet.invoice.total_amount)}</b>
-              </div>
-              <div className="sub">Jatuh tempo {sheet.invoice.due_date}</div>
-            </div>
-            <div className="card flat">
-              <div className="lbl">Transfer</div>
-              <div className="t">Hubungi CS / Front Desk untuk rekening pembayaran</div>
-              <div className="sub">Unggah bukti bayar belum terhubung otomatis ke verifikasi. Tagihan mengikuti status invoice admin.</div>
-            </div>
-          </>
+          </div>
         )}
 
         {sheet.type === "addKid" && (
-          <>
-            <label className="f">Nama lengkap<input value={name} onChange={(e) => setName(e.target.value)} /></label>
-            <label className="f">Tanggal lahir<input type="date" value={dob} onChange={(e) => setDob(e.target.value)} /></label>
-            <label className="f">Jenis kelamin
-              <select value={gender} onChange={(e) => setGender(e.target.value as "male" | "female" | "")}>
-                <option value="">Pilih</option>
-                <option value="male">Laki-laki</option>
-                <option value="female">Perempuan</option>
-              </select>
-            </label>
-            <label className="f">Hubungan
-              <select value={rel} onChange={(e) => setRel(e.target.value)}>
-                <option value="ibu">Ibu</option>
-                <option value="ayah">Ayah</option>
-                <option value="wali">Wali</option>
-                <option value="lainnya">Lainnya</option>
-              </select>
-            </label>
-            <button
-              type="button"
+          <div className="sheet-foot">
+              <button
+                type="button"
               className="btn blue"
               disabled={busy}
               onClick={async () => {
@@ -1226,17 +2030,14 @@ function SheetView({
               }}
             >
               Simpan anak
-            </button>
-          </>
+              </button>
+            </div>
         )}
 
         {sheet.type === "addPick" && (
-          <>
-            <label className="f">Nama<input value={name} onChange={(e) => setName(e.target.value)} /></label>
-            <label className="f">Hubungan<input value={rel} onChange={(e) => setRel(e.target.value)} placeholder="Ibu / Ayah / ..." /></label>
-            <label className="f">Nomor HP<input type="tel" value={hp} onChange={(e) => setHp(e.target.value)} /></label>
-            <button
-              type="button"
+          <div className="sheet-foot">
+        <button
+          type="button"
               className="btn blue"
               disabled={busy || !kid}
               onClick={async () => {
@@ -1257,18 +2058,14 @@ function SheetView({
               }}
             >
               Simpan penjemput
-            </button>
-          </>
+        </button>
+          </div>
         )}
 
         {sheet.type === "cs" && (
-          <>
-            <div className="card flat">
-              <div className="t">Hubungi Front Desk / CS</div>
-              <div className="sub">Fitur chat belum terhubung. Silakan hubungi center secara langsung.</div>
-            </div>
+          <div className="sheet-foot">
             <button type="button" className="btn blue" onClick={onClose}>Tutup</button>
-          </>
+          </div>
         )}
       </div>
     </div>

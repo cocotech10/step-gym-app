@@ -125,3 +125,16 @@
 .status-card-on-hold {
   border-left: 4px solid hsl(var(--card-border-on-hold));
 }
+
+/* Parent App: hide scrollbars globally (scroll tetap berfungsi) */
+html, body, #root {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+#root::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
