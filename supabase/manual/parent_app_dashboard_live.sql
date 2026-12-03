@@ -745,6 +745,119 @@ BEGIN
 END;
 $$;
 
+-- QR check-in untuk anak YANG DIPILIH + penjemput yang dipilih.
+-- Fungsi parent_app_issue_checkin_qr(uuid, text) di atas TIDAK diubah (selalu anak utama); ini fungsi tambahan
+-- dengan nama berbeda supaya tidak ada overload ganda. Hanya menambah token baru di parent_checkin_tokens
+-- (token lama milik orang tua yang sama tetap hanya dikedaluwarsakan, seperti fungsi asli).
+CREATE OR REPLACE FUNCTION public.parent_app_issue_checkin_qr_for(
+  p_parent_id uuid, p_parent_code text, p_student_id uuid, p_pickup_id uuid DEFAULT NULL
+)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
+DECLARE
+  parent public.parent_users;
+  v_student public.students;
+  v_pickup_name text;
+  v_today date := (now() AT TIME ZONE 'Asia/Jakarta')::date;
+  v_dow int := extract(dow FROM (now() AT TIME ZONE 'Asia/Jakarta'))::int;
+  v_class text;
+  v_time text;
+  v_session uuid;
+  v_token text;
+  v_payload text;
+  v_row public.parent_checkin_tokens;
+BEGIN
+  parent := public.parent_app_require_parent(p_parent_id, p_parent_code);
+  IF to_regclass('public.parent_checkin_tokens') IS NULL THEN
+    RAISE EXCEPTION 'Tabel check-in belum tersedia. Jalankan migrasi parent_checkin_qr.';
+  END IF;
+  IF p_student_id IS NULL OR NOT public.parent_app_child_linked(parent.id, p_student_id) THEN
+    RAISE EXCEPTION 'Anak tidak tertaut ke akun ini.';
+  END IF;
+  SELECT * INTO v_student FROM public.students WHERE id = p_student_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Belum ada anak tertaut untuk check-in.';
+  END IF;
+
+  IF p_pickup_id IS NOT NULL THEN
+    SELECT pc.name INTO v_pickup_name
+    FROM public.student_pickup_contacts pc
+    WHERE pc.id = p_pickup_id AND pc.student_id = v_student.id;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Penjemput tidak ditemukan untuk anak ini.';
+    END IF;
+  END IF;
+
+  BEGIN
+    SELECT r.name INTO v_class FROM public.rooms r WHERE r.id = v_student.room_id;
+  EXCEPTION WHEN OTHERS THEN v_class := NULL;
+  END;
+  BEGIN
+    SELECT replace(left(sch.start_time::text, 5), ':', '.') INTO v_time
+    FROM public.student_schedules sch
+    WHERE sch.student_id = v_student.id AND sch.is_active IS TRUE AND sch.day_of_week = v_dow
+    ORDER BY sch.start_time LIMIT 1;
+  EXCEPTION WHEN OTHERS THEN v_time := NULL;
+  END;
+  BEGIN
+    SELECT ccs.id INTO v_session
+    FROM public.coach_class_sessions ccs
+    WHERE ccs.session_date = v_today
+      AND coalesce(ccs.status, '') NOT IN ('cancelled', 'canceled')
+      AND (
+        (v_student.room_id IS NOT NULL AND ccs.room_id = v_student.room_id)
+        OR (v_time IS NOT NULL AND replace(left(ccs.start_time::text, 5), ':', '.') = v_time)
+      )
+    ORDER BY ccs.start_time LIMIT 1;
+    IF v_session IS NOT NULL AND v_time IS NULL THEN
+      SELECT replace(left(ccs.start_time::text, 5), ':', '.') INTO v_time
+      FROM public.coach_class_sessions ccs WHERE ccs.id = v_session;
+    END IF;
+  EXCEPTION WHEN OTHERS THEN v_session := NULL;
+  END;
+
+  UPDATE public.parent_checkin_tokens
+  SET expires_at = least(expires_at, now())
+  WHERE parent_user_id = parent.id AND used_at IS NULL AND expires_at > now();
+
+  LOOP
+    v_token := public.parent_app_new_checkin_token();
+    v_payload := 'STEP-PCK-' || v_token;
+    BEGIN
+      INSERT INTO public.parent_checkin_tokens (
+        parent_user_id, student_id, session_id, token, qr_payload,
+        child_name, child_first_name, class_name, session_time, pickup_name, expires_at
+      ) VALUES (
+        parent.id,
+        v_student.id,
+        v_session,
+        v_token,
+        v_payload,
+        v_student.student_name,
+        split_part(btrim(coalesce(v_student.student_name, '')), ' ', 1),
+        v_class,
+        v_time,
+        coalesce(v_pickup_name, parent.name),
+        now() + interval '30 seconds'
+      ) RETURNING * INTO v_row;
+      EXIT;
+    EXCEPTION WHEN unique_violation THEN NULL;
+    END;
+  END LOOP;
+
+  IF v_row.id IS NULL THEN
+    RAISE EXCEPTION 'Gagal membuat QR. Pastikan ada anak tertaut.';
+  END IF;
+
+  RETURN jsonb_build_object(
+    'id', v_row.id, 'token', v_row.token, 'qr_payload', v_row.qr_payload,
+    'expires_at', v_row.expires_at, 'child_name', v_row.child_name,
+    'child_first_name', v_row.child_first_name, 'class_name', v_row.class_name,
+    'session_time', v_row.session_time, 'pickup_name', v_row.pickup_name,
+    'parent_name', parent.name, 'parent_code', parent.parent_code
+  );
+END;
+$$;
+
 -- Grants
 GRANT EXECUTE ON FUNCTION public.parent_app_sign_in(text, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.parent_app_list_family(uuid, text) TO anon, authenticated;
@@ -759,5 +872,6 @@ GRANT EXECUTE ON FUNCTION public.parent_app_list_packages(uuid, text) TO anon, a
 GRANT EXECUTE ON FUNCTION public.parent_app_book_package(uuid, text, uuid, uuid) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.parent_app_request_makeup(uuid, text, uuid, uuid, date, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.parent_app_issue_checkin_qr(uuid, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.parent_app_issue_checkin_qr_for(uuid, text, uuid, uuid) TO anon, authenticated;
 
 NOTIFY pgrst, 'reload schema';

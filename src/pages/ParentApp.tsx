@@ -481,7 +481,11 @@ function buildReport(r: ParentChildReport): ReportModel {
   const snap = readSection<Snap>(r.sections, /^_+snap$/i);
   const draft = readSection<{ comment?: string }>(r.sections, /^_+draft$/i);
   const mode: ParentChildReport["assessment_mode"] =
-    snap?.mode === "obs" ? "observation_1_2_3" : snap?.mode ? "stars_1_5" : r.assessment_mode;
+    snap?.mode === "obs" || snap?.mode === "observation_1_2_3"
+      ? "observation_1_2_3"
+      : snap?.mode === "stars" || snap?.mode === "stars_1_5"
+        ? "stars_1_5"
+        : r.assessment_mode;
   const scale = scaleFor(mode);
   const max = scale.labels.length - 1;
   const clamp = (n: number) => Math.max(0, Math.min(max, n));
@@ -1423,13 +1427,31 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
   const openQr = async () => {
     try {
       setBusy(true);
-      const row = await issueParentCheckinQr(session.id, session.parent_code);
+      const row = await issueParentCheckinQr(session.id, session.parent_code, {
+        studentId: kid?.id,
+        pickupId: kid?.pickups?.[0]?.id,
+        allowLegacyFallback: children.length <= 1,
+      });
       setQr(row);
       setPage("qr");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "QR belum tersedia.");
     } finally {
       setBusy(false);
+    }
+  };
+
+  /** Penjemput diganti di layar QR: terbitkan QR baru untuk anak yang sama dengan penjemput terpilih. */
+  const changeQrPickup = async (pickupId: string) => {
+    try {
+      const row = await issueParentCheckinQr(session.id, session.parent_code, {
+        studentId: kid?.id,
+        pickupId,
+        allowLegacyFallback: children.length <= 1,
+      });
+      setQr(row);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal memperbarui penjemput.");
     }
   };
 
@@ -1659,7 +1681,7 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
             onSignOut={onSignOut}
           />
         ) : page === "qr" ? (
-          <QrView qr={qr} kid={kid} next={nextSess} onBack={() => setPage("main")} />
+          <QrView qr={qr} kid={kid} next={nextSess} onBack={() => setPage("main")} onPickupChange={changeQrPickup} />
         ) : tab === "home" ? (
           <div className="wrap">
             {header(`Halo, ${session.name}`, `${kid?.preferred_name || kid?.student_name || "Anak"} siap gerak!`)}
@@ -2170,12 +2192,13 @@ function AkunView({
 }
 
 function QrView({
-  qr, kid, next, onBack,
+  qr, kid, next, onBack, onPickupChange,
 }: {
   qr: ParentCheckinQr | null;
   kid: ParentAppChild | null;
   next: ParentBoardSession | null;
   onBack: () => void;
+  onPickupChange: (pickupId: string) => Promise<void>;
 }) {
   const pickups = kid?.pickups ?? [];
   const [pickupId, setPickupId] = useState(pickups[0]?.id ?? "");
@@ -2236,7 +2259,7 @@ function QrView({
           <div>
             <small>Penjemput</small>
             {pickups.length > 0 ? (
-              <select value={pickupId} onChange={(e) => setPickupId(e.target.value)} aria-label="Pilih penjemput">
+              <select value={pickupId} onChange={(e) => { setPickupId(e.target.value); void onPickupChange(e.target.value); }} aria-label="Pilih penjemput">
                 {pickups.map((p) => (
                   <option key={p.id} value={p.id}>{p.name}</option>
                 ))}

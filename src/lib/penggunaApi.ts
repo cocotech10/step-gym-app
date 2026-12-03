@@ -366,11 +366,40 @@ export type ParentCheckinQr = {
   parent_code: string;
 };
 
-export async function issueParentCheckinQr(parentId: string, parentCode: string): Promise<ParentCheckinQr> {
-  const { data, error } = await supabase.rpc("parent_app_issue_checkin_qr" as never, {
-    p_parent_id: parentId,
-    p_parent_code: parentCode,
-  } as never);
+export async function issueParentCheckinQr(
+  parentId: string,
+  parentCode: string,
+  opts?: {
+    /** Anak yang sedang dipilih di layar. Tanpa ini, server memakai anak utama. */
+    studentId?: string | null;
+    pickupId?: string | null;
+    /** Boleh jatuh ke fungsi lama (anak utama) bila fungsi baru belum ada. Aman hanya bila akun punya satu anak. */
+    allowLegacyFallback?: boolean;
+  },
+): Promise<ParentCheckinQr> {
+  let res: { data: unknown; error: { message?: string } | null } | null = null;
+  if (opts?.studentId) {
+    res = (await supabase.rpc("parent_app_issue_checkin_qr_for" as never, {
+      p_parent_id: parentId,
+      p_parent_code: parentCode,
+      p_student_id: opts.studentId,
+      p_pickup_id: opts.pickupId ?? null,
+    } as never)) as unknown as typeof res;
+    const missing = /parent_app_issue_checkin_qr_for|Could not find the function|schema cache/i.test(res?.error?.message ?? "");
+    if (res?.error && missing) {
+      if (!opts.allowLegacyFallback) {
+        throw new Error(`Jalankan file SQL supabase/manual/${PARENT_DASHBOARD_LIVE_SQL_FILE} di Supabase, lalu muat ulang halaman.`);
+      }
+      res = null;
+    }
+  }
+  if (!res) {
+    res = (await supabase.rpc("parent_app_issue_checkin_qr" as never, {
+      p_parent_id: parentId,
+      p_parent_code: parentCode,
+    } as never)) as unknown as typeof res;
+  }
+  const { data, error } = res!;
   if (error) throw error;
   const row = data as ParentCheckinQr | null;
   if (!row?.qr_payload) throw new Error("Gagal membuat QR check-in.");
@@ -387,6 +416,9 @@ function parentRpcMessage(err: unknown, fallback: string) {
   }
   if (/parent_app_list_programs_and_invoices/i.test(message) || /package_program_levels/i.test(message)) {
     return `Jalankan file SQL ${PARENT_PROGRAMS_SQL_FILE} (atau supabase/manual/${PARENT_DASHBOARD_LIVE_SQL_FILE}) di Supabase, lalu muat ulang halaman.`;
+  }
+  if (/parent_app_list_coach_reports/i.test(message)) {
+    return "Jalankan file SQL supabase/manual/parent_app_coach_reports.sql di Supabase, lalu muat ulang halaman.";
   }
   if (/does not exist|schema cache|Could not find the function|parent_app_list_family|parent_app_save_child|parent_app_sign_in/i.test(message)) {
     return `Jalankan file SQL supabase/manual/${PARENT_DASHBOARD_LIVE_SQL_FILE} di Supabase, lalu muat ulang halaman.`;

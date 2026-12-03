@@ -86,6 +86,11 @@ BEGIN
       ORDER BY
         (ca.status = 'saved') DESC,
         (t.start_date IS NOT NULL AND ca.assessed_on BETWEEN t.start_date AND t.end_date) DESC,
+        -- report tanpa level: pilih asesmen yang tanggalnya paling dekat dengan report (bukan sekadar terbaru),
+        -- supaya tidak terambil asesmen program lain. Report dengan level tidak terpengaruh (key ini NULL).
+        CASE WHEN r.level_id IS NULL
+          THEN abs(ca.assessed_on - (r.created_at AT TIME ZONE 'Asia/Jakarta')::date)
+        END ASC NULLS LAST,
         ca.assessed_on DESC, ca.created_at DESC
       LIMIT 1
     ) a ON true
@@ -93,7 +98,7 @@ BEGIN
     LEFT JOIN LATERAL (
       SELECT pt.id FROM public.coach_assessments pt
       WHERE pt.student_id = r.student_id AND pt.kind = 'trial' AND r.kind = 'term'
-        AND (r.level_id IS NULL OR pt.level_id = r.level_id)
+        AND (COALESCE(r.level_id, a.level_id) IS NULL OR pt.level_id = COALESCE(r.level_id, a.level_id))
       ORDER BY pt.assessed_on DESC, pt.created_at DESC
       LIMIT 1
     ) pa ON true
