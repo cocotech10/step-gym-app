@@ -1121,4 +1121,51 @@ export async function loadChildReports(studentId: string) {
   };
 }
 
+export type ParentCoachReportSection = { name: string; body: string; has_data: boolean };
+export type ParentCoachReportItem = { key: string; name: string; raw_value: number | null; result: unknown };
+
+/** Report dari coach (Observasi Coach): coach_reports + sections + nilai skill + kehadiran.
+ *  Uji coba: status tidak difilter di RPC (draft s/d sent semua tampil). */
+export type ParentChildReport = {
+  id: string;
+  kind: "trial" | "term";
+  status: "draft" | "pending_approval" | "approved" | "sent";
+  term_name: string | null;
+  term_start: string | null;
+  term_end: string | null;
+  report_day: string | null;
+  level_name: string | null;
+  program_name: string | null;
+  student_name: string | null;
+  student_dob: string | null;
+  author_name: string | null;
+  approved_at: string | null;
+  sent_at: string | null;
+  created_at: string;
+  sections: ParentCoachReportSection[];
+  attendance: { present: number; total: number } | null;
+  assessment_mode: "stars_1_5" | "observation_1_2_3" | null;
+  assessed_on: string | null;
+  items: ParentCoachReportItem[];
+  prev_items: ParentCoachReportItem[];
+};
+
+export async function listParentChildReports(parentId: string, parentCode: string, studentId: string): Promise<ParentChildReport[]> {
+  if (!studentId) return [];
+  const { data, error } = await supabase.rpc("parent_app_list_coach_reports" as never, {
+    p_parent_id: parentId,
+    p_parent_code: parentCode,
+    p_student_id: studentId,
+  } as never);
+  if (error) throw new Error(parentRpcMessage(error, "Gagal memuat report coach."));
+  const row = data as { reports?: ParentChildReport[] } | null;
+  return (row?.reports ?? []).map((r) => ({
+    ...r,
+    sections: r.sections ?? [],
+    items: r.items ?? [],
+    prev_items: r.prev_items ?? [],
+    attendance: r.attendance ?? null,
+  }));
+}
+
 export { mapChildStatus };

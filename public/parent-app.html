@@ -1,8 +1,10 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#FFF6E3">
 <title>Step Parent App</title>
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/logo-step.png">
@@ -19,15 +21,9 @@
   --btn:#10283C; --btn-ink:#FFFFFF; --field:#FFFFFF; --navbg:#10283C; --navink:#FFF6E3;
   --l0:#EFE5CC; --l0i:#10283C; --l1:#EDBF47; --l1i:#10283C; --l2:#4FB0DC; --l2i:#10283C; --l3:#1D7EC0; --l3i:#FFFFFF; --l4:#10283C; --l4i:#FFFFFF;
   --font:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  color-scheme:light;
 }
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#0B1925; --card:#13293A; --ink:#F4ECD8; --muted:#A3B5C3; --bd:#37526A; --line:#254158;
-    --blue:#2A8DD0; --coral:#F08A6C; --chip:#173B52; --ok:#58C592; --ok-soft:#163A2B; --bad:#F3A58E; --bad-soft:#3A1D15; --warn-soft:#3A2F10;
-    --btn:#F4ECD8; --btn-ink:#10283C; --field:#0F2231; --navbg:#071019;
-    --l0:#2A3F50; --l0i:#F4ECD8; --l3:#5BB6F0; --l3i:#04202F; --l4:#F4ECD8; --l4i:#10283C; color-scheme:dark;
-  }
-}
+/* Dark mode hanya bila data-theme="dark" diset eksplisit di <html> */
 :root[data-theme="dark"]{
   --bg:#0B1925; --card:#13293A; --ink:#F4ECD8; --muted:#A3B5C3; --bd:#37526A; --line:#254158;
   --blue:#2A8DD0; --coral:#F08A6C; --chip:#173B52; --ok:#58C592; --ok-soft:#163A2B; --bad:#F3A58E; --bad-soft:#3A1D15; --warn-soft:#3A2F10;

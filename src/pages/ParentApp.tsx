@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { isSupabaseConfigured } from "@/integrations/supabase/client";
 import { PARENT_SESSION_KEY } from "@/lib/pengguna";
 import { formatRp, localISODate, addDaysISO, mondayOf, sundayOf } from "@/lib/packagePricing";
@@ -10,6 +10,7 @@ import {
   listParentFamily,
   listParentProgramsAndInvoices,
   listParentSessionBoard,
+  listParentChildReports,
   parentAppSignIn,
   rateParentSession,
   requestParentMakeup,
@@ -23,6 +24,9 @@ import {
   type ParentBoardSession,
   type ParentCatalogPackage,
   type ParentCheckinQr,
+  type ParentChildReport,
+  type ParentCoachReportItem,
+  type ParentCoachReportSection,
 } from "@/lib/penggunaApi";
 import "./parent-app/parent-app.css";
 import "./parent-app/parent-login.css";
@@ -274,10 +278,602 @@ function monthShort(iso: string) {
   return new Date(y, m - 1, d).toLocaleDateString("id-ID", { month: "short" });
 }
 
+function fmtDateID(iso: string | null | undefined) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+}
+
 function invoiceChip(status: string) {
   if (status === "paid") return <span className="chip ok">Lunas</span>;
   if (status === "overdue") return <span className="chip bad">Lewat tempo</span>;
   return <span className="chip bad">Belum dibayar</span>;
+}
+
+/* ---------- Report (desain baru; data dari coach_reports / coach_assessments / attendance) ---------- */
+type LvScale = { labels: string[]; short: string[]; mean: string[]; bg: string[]; ink: string[] };
+
+/** Observasi 1-2-3 (dipakai Baby/Toddler): 3 tingkat, label mengikuti desain report. */
+const SCALE_OBS3: LvScale = {
+  labels: ["Mulai dikenalkan", "Mulai bisa dibantu", "Sudah bisa sendiri"],
+  short: ["Belum mahir", "Berkembang", "Mahir"],
+  mean: [
+    "Anak baru dikenalkan dengan gerakan ini (belum mahir)",
+    "Anak bisa melakukannya dengan bantuan (berkembang)",
+    "Anak sudah bisa melakukannya sendiri (mahir)",
+  ],
+  bg: ["var(--l0)", "var(--l2)", "var(--l4)"],
+  ink: ["var(--l0i)", "var(--l2i)", "var(--l4i)"],
+};
+/** Bintang 1-5: 5 tingkat Explore..Excellent. */
+const SCALE_STARS5: LvScale = {
+  labels: LV,
+  short: LV,
+  mean: ["Baru mengenal gerakan", "Sedang berlatih", "Sudah percaya diri", "Kuat dan stabil", "Sangat mahir"],
+  bg: LV.map((_, i) => `var(--l${i})`),
+  ink: LV.map((_, i) => `var(--l${i}i)`),
+};
+const scaleFor = (mode: ParentChildReport["assessment_mode"]) => (mode === "observation_1_2_3" ? SCALE_OBS3 : SCALE_STARS5);
+
+type ReportSkill = { key: string; name: string; lvl: number; prev: number | null; trend: "up" | "eq" | "base" };
+
+function toNum(v: unknown): number | null {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) return Number(v);
+  return null;
+}
+
+/** Tingkat skill (indeks skala) dari hasil asesmen coach untuk anak ini. */
+function itemLevel(it: ParentCoachReportItem, scale: LvScale): number | null {
+  const max = scale.labels.length - 1;
+  const clamp = (n: number) => Math.max(0, Math.min(max, n));
+  const byName = (v: unknown): number | null => {
+    if (typeof v !== "string") return null;
+    const t = v.trim().toLowerCase();
+    const i = scale.labels.findIndex((x) => x.toLowerCase() === t);
+    if (i >= 0) return i;
+    const j = scale.short.findIndex((x) => x.toLowerCase() === t);
+    return j >= 0 ? j : null;
+  };
+  const res = it.result;
+  if (res && typeof res === "object" && !Array.isArray(res)) {
+    const o = res as Record<string, unknown>;
+    for (const k of ["level_index", "levelIndex"]) {
+      const n = toNum(o[k]);
+      if (n !== null) return clamp(Math.round(n));
+    }
+    for (const k of ["label", "name", "stage", "category", "band", "status", "level"]) {
+      const n = byName(o[k]);
+      if (n !== null) return n;
+    }
+    for (const k of ["level", "score", "stars", "rating", "value", "observation"]) {
+      const n = toNum(o[k]);
+      if (n !== null) return clamp(Math.round(n) - 1);
+    }
+  } else if (res !== null && res !== undefined) {
+    const n = byName(res);
+    if (n !== null) return n;
+    const x = toNum(res);
+    if (x !== null) return clamp(Math.round(x) - 1);
+  }
+  const raw = toNum(it.raw_value);
+  return raw === null ? null : clamp(Math.round(raw) - 1);
+}
+
+/** Fallback: baca baris "Nama skill ... Observasi 2 dari 3 ... ↑" dari seksi "Perkembangan gerak". */
+function parseMoveBody(body: string, scale: LvScale): ReportSkill[] {
+  const out: ReportSkill[] = [];
+  const max = scale.labels.length - 1;
+  body.split(/\n+/).forEach((line, idx) => {
+    const m = line.match(/^\s*[-•*]?\s*(.+?)\s*[:\-–—|·]?\s*Observasi\s*(\d+)\s*dari\s*(\d+)/i);
+    if (!m) return;
+    const lvl = Math.max(0, Math.min(max, Number(m[2]) - 1));
+    const trend: ReportSkill["trend"] = /↑/.test(line) ? "up" : /(^|\s)=(\s|$)/.test(line) ? "eq" : "base";
+    out.push({ key: `${idx}-${m[1]}`, name: m[1].trim(), lvl, prev: trend === "up" ? Math.max(0, lvl - 1) : trend === "eq" ? lvl : null, trend });
+  });
+  return out;
+}
+
+const SEC = {
+  data: /data anak|kehadiran/i,
+  move: /perkembangan gerak/i,
+  list: /skill yang dilatih/i,
+  hl: /highlight|sorot/i,
+  home: /area pengembangan|latihan di rumah/i,
+  staff: /komentar|pesan/i,
+  who: /gerak di rumah|anjuran who|\bwho\b/i,
+};
+const hasBody = (s: ParentCoachReportSection) => s.has_data && s.body.trim().length > 0;
+/** Seksi internal coach app (__DRAFT, __SNAP) dan placeholder "Ringkasan" tidak boleh tampil mentah ke orang tua. */
+const isSystemSection = (s: ParentCoachReportSection) =>
+  /^\s*_/.test(s.name) || (/^\s*ringkasan\s*$/i.test(s.name) && /^\s*data terisi dari/i.test(s.body));
+
+function splitSections(r: ParentChildReport) {
+  const secs = r.sections.filter((s) => hasBody(s) && !isSystemSection(s));
+  const find = (re: RegExp) => secs.find((s) => re.test(s.name)) ?? null;
+  const move = find(SEC.move);
+  const list = find(SEC.list);
+  const hl = find(SEC.hl);
+  const home = find(SEC.home);
+  const staff = find(SEC.staff);
+  const who = find(SEC.who);
+  const known = new Set([find(SEC.data), move, list, hl, home, staff, who].filter(Boolean).map((s) => (s as ParentCoachReportSection).name));
+  const rest = secs.filter((s) => !known.has(s.name));
+  return { move, list, hl, home, staff, who, rest };
+}
+
+function reportSkills(r: ParentChildReport, move: ParentCoachReportSection | null): ReportSkill[] {
+  const scale = scaleFor(r.assessment_mode);
+  const prev = new Map<string, number>();
+  if (r.kind === "term") {
+    for (const p of r.prev_items) {
+      const l = itemLevel(p, scale);
+      if (l !== null) prev.set(p.key, l);
+    }
+  }
+  const out: ReportSkill[] = [];
+  for (const it of r.items) {
+    const lvl = itemLevel(it, scale);
+    if (lvl === null) continue;
+    if (r.kind !== "term") {
+      out.push({ key: it.key, name: it.name, lvl, prev: null, trend: "base" });
+      continue;
+    }
+    // report term: pembanding = trial terakhir; bila belum ada, awal dianggap tingkat terendah
+    const base = prev.get(it.key) ?? 0;
+    out.push({ key: it.key, name: it.name, lvl, prev: base, trend: lvl > base ? "up" : "eq" });
+  }
+  if (out.length === 0 && move) return parseMoveBody(move.body, scale);
+  return out;
+}
+
+/* Snapshot report dari coach app: seksi "__SNAP" (JSON) berisi skill, catatan, komentar. Diolah, tidak ditampilkan mentah. */
+type SnapItem = { key?: string; name?: string; value?: number; word?: string; prev?: number | null; prevWord?: string };
+type SnapNote = { id?: string; text?: string; by?: string; when?: string };
+type Snap = { ver?: number; by?: string; at?: string; mode?: string; items?: SnapItem[]; notes?: SnapNote[]; comment?: string };
+
+function readSection<T>(secs: ParentCoachReportSection[], re: RegExp): T | null {
+  const s = secs.find((x) => re.test(x.name.trim()));
+  if (!s) return null;
+  try {
+    const v: unknown = JSON.parse(s.body);
+    return v && typeof v === "object" ? (v as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function whoText(months: number | null) {
+  if (months === null) return null;
+  const yrs = Math.round(months / 12);
+  if (yrs < 1) return null;
+  if (yrs <= 2) return "Anjuran WHO untuk anak 1–2 tahun: minimal 180 menit aktivitas fisik per hari, sebagian dengan intensitas sedang hingga berat.";
+  if (yrs <= 4) return "Anjuran WHO untuk anak 3–4 tahun: minimal 180 menit aktivitas fisik per hari, sebagian dengan intensitas sedang hingga berat.";
+  return null;
+}
+function ageMonths(dob: string | null | undefined, refISO: string): number | null {
+  if (!dob) return null;
+  const b = new Date(dob);
+  const ref = new Date(refISO);
+  if (Number.isNaN(b.getTime()) || Number.isNaN(ref.getTime())) return null;
+  let m = (ref.getFullYear() - b.getFullYear()) * 12 + (ref.getMonth() - b.getMonth());
+  if (ref.getDate() < b.getDate()) m -= 1;
+  return m < 0 ? null : m;
+}
+
+type ReportModel = {
+  scale: LvScale;
+  skills: ReportSkill[];
+  version: number | null;
+  by: string | null;
+  chipNames: string[];
+  hlLines: string[];
+  homeItems: { title: string; text: string }[];
+  comment: string;
+  who: string | null;
+  rest: ParentCoachReportSection[];
+  labels: { list: string; hl: string; home: string; staff: string; who: string };
+};
+
+function buildReport(r: ParentChildReport): ReportModel {
+  const { move, list, hl, home, staff, who, rest } = splitSections(r);
+  const snap = readSection<Snap>(r.sections, /^_+snap$/i);
+  const draft = readSection<{ comment?: string }>(r.sections, /^_+draft$/i);
+  const mode: ParentChildReport["assessment_mode"] =
+    snap?.mode === "obs" ? "observation_1_2_3" : snap?.mode ? "stars_1_5" : r.assessment_mode;
+  const scale = scaleFor(mode);
+  const max = scale.labels.length - 1;
+  const clamp = (n: number) => Math.max(0, Math.min(max, n));
+
+  let skills: ReportSkill[];
+  if (snap?.items?.length) {
+    skills = snap.items
+      .filter((it) => it && typeof it.name === "string" && typeof it.value === "number")
+      .map((it, i) => {
+        const lvl = clamp(Math.round(it.value as number) - 1);
+        const base = typeof it.prev === "number" ? clamp(Math.round(it.prev) - 1) : 0;
+        return {
+          key: it.key || `${i}-${it.name}`,
+          name: (it.name as string).trim(),
+          lvl,
+          prev: r.kind === "term" ? base : null,
+          trend: r.kind !== "term" ? "base" : lvl > base ? "up" : "eq",
+        } as ReportSkill;
+      });
+  } else {
+    skills = reportSkills(r, move);
+  }
+
+  const noteLines = (snap?.notes ?? []).map((n) => (n?.text ?? "").trim()).filter(Boolean);
+  const hlLines = noteLines.length ? noteLines : hl ? lines(hl.body) : [];
+  const comment = (snap?.comment ?? draft?.comment ?? staff?.body ?? "").trim();
+  const chipNames = skills.length ? skills.map((s) => s.name) : list ? splitList(list.body) : [];
+  // area pengembangan: skill yang masih di tingkat paling awal (belum mahir)
+  const derivedHome = skills
+    .filter((s) => s.lvl === 0)
+    .map((s) => ({ title: s.name, text: `Ajak anak berlatih ${s.name.toLocaleLowerCase("id-ID")} secara santai di rumah, 5-10 menit beberapa kali seminggu.` }));
+  const homeItems = home ? parseHomeItems(home.body) : derivedHome;
+  const refDate = r.term_end ?? r.sent_at ?? r.approved_at ?? r.created_at;
+  const whoOut = who ? who.body.trim() : whoText(ageMonths(r.student_dob, refDate));
+  const kindWord = r.kind === "trial" ? "trial" : "term";
+  return {
+    scale,
+    skills,
+    version: typeof snap?.ver === "number" ? snap.ver : null,
+    by: snap?.by?.trim() || null,
+    chipNames,
+    hlLines,
+    homeItems,
+    comment,
+    who: whoOut || null,
+    rest,
+    labels: {
+      list: list?.name || `Skill yang dilatih ${kindWord} ini`,
+      hl: hl?.name || "Highlight lapangan",
+      home: home?.name || "Area pengembangan dan latihan di rumah",
+      staff: staff?.name || "Komentar dari staff",
+      who: who?.name || "Gerak di rumah",
+    },
+  };
+}
+
+/** Kelas/level report hanya dari data report/asesmen di database (bukan dari program yang sedang diikuti anak). */
+function reportClass(r: ParentChildReport) {
+  return [r.program_name, r.level_name].filter(Boolean).join(" · ");
+}
+function reportTitle(r: ParentChildReport, version: number | null = null) {
+  const head = r.kind === "trial" ? "Report trial" : "Report term";
+  return [head, reportClass(r), version !== null ? `versi ${version}` : ""].filter(Boolean).join(" · ");
+}
+function ageText(dob: string | null | undefined, refISO: string) {
+  if (!dob) return "—";
+  const b = new Date(dob);
+  const ref = new Date(refISO);
+  if (Number.isNaN(b.getTime()) || Number.isNaN(ref.getTime())) return "—";
+  let months = (ref.getFullYear() - b.getFullYear()) * 12 + (ref.getMonth() - b.getMonth());
+  if (ref.getDate() < b.getDate()) months -= 1;
+  if (months < 0) return "—";
+  const y = Math.floor(months / 12);
+  const m = months % 12;
+  return y > 0 ? `${y} th ${m} bln` : `${m} bln`;
+}
+function reportStatusChip(status: ParentChildReport["status"]) {
+  if (status === "sent") return <span className="chip ok">Terkirim</span>;
+  if (status === "approved") return <span className="chip ok">Disetujui</span>;
+  return <span className="chip sun">{status === "draft" ? "Draf · uji coba" : "Menunggu approval · uji coba"}</span>;
+}
+function AttDots({ present, total }: { present: number; total: number }) {
+  const n = Math.min(total, 16);
+  if (n <= 0) return null;
+  return (
+    <span className="adots" aria-hidden="true">
+      {Array.from({ length: n }, (_, i) => <i key={i} className={i < present ? "on" : ""} />)}
+    </span>
+  );
+}
+function LvPill({ scale, i }: { scale: LvScale; i: number }) {
+  return <span className="lv" style={{ background: scale.bg[i], color: scale.ink[i] }}>{scale.labels[i]}</span>;
+}
+const snippet = (t: string, n = 90) => {
+  const s = t.replace(/\s+/g, " ").trim();
+  return s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s;
+};
+const lines = (t: string) => t.split(/\n+/).map((x) => x.replace(/^[\s•\-*]+/, "").trim()).filter(Boolean);
+
+function jsonArray(body: string): unknown[] | null {
+  const t = body.trim();
+  if (!t.startsWith("[")) return null;
+  try {
+    const a: unknown = JSON.parse(t);
+    return Array.isArray(a) ? a : null;
+  } catch {
+    return null;
+  }
+}
+const pickStr = (o: Record<string, unknown>, keys: string[]) => {
+  for (const k of keys) if (typeof o[k] === "string" && (o[k] as string).trim()) return (o[k] as string).trim();
+  return "";
+};
+
+/** "Skill yang dilatih term ini": daftar nama (JSON array, atau dipisah baris / koma / titik koma). */
+function splitList(body: string): string[] {
+  const arr = jsonArray(body);
+  if (arr) {
+    return arr
+      .map((x) => (typeof x === "string" ? x.trim() : x && typeof x === "object" ? pickStr(x as Record<string, unknown>, ["name", "title", "skill", "skill_name", "item_name"]) : ""))
+      .filter(Boolean);
+  }
+  return body.split(/[\n,;•]+/).map((s) => s.replace(/^[\s\-*]+/, "").trim()).filter(Boolean);
+}
+
+/** "Area pengembangan dan latihan di rumah": pasangan judul skill + saran latihan. */
+function parseHomeItems(body: string): { title: string; text: string }[] {
+  const arr = jsonArray(body);
+  if (arr) {
+    const out = arr
+      .map((x) => {
+        if (typeof x === "string") return { title: "", text: x.trim() };
+        const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+        return {
+          title: pickStr(o, ["name", "title", "skill", "skill_name", "item_name"]),
+          text: pickStr(o, ["text", "body", "description", "advice", "tip", "note", "activity", "recommendation"]),
+        };
+      })
+      .filter((i) => i.title || i.text);
+    if (out.length) return out;
+  }
+  const items: { title: string; text: string }[] = [];
+  for (const block of body.trim().split(/\n\s*\n/)) {
+    const ls = block.split(/\n/).map((x) => x.replace(/^[\s•\-*]+/, "").trim()).filter(Boolean);
+    let cur: { title: string; text: string } | null = null;
+    for (let i = 0; i < ls.length; i++) {
+      const line = ls[i];
+      const kv = line.match(/^([^.:]{1,70}?)\s*[:–—]\s+(.+)$/);
+      const looksTitle = line.length <= 70 && !/[.!?]$/.test(line) && i < ls.length - 1;
+      if (kv && !/[.!?]$/.test(kv[1]) && (cur === null || cur.text !== "")) {
+        cur = { title: kv[1].trim(), text: kv[2].trim() };
+        items.push(cur);
+      } else if (looksTitle && (cur === null || cur.text !== "")) {
+        cur = { title: line, text: "" };
+        items.push(cur);
+      } else if (cur) {
+        cur.text = cur.text ? `${cur.text} ${line}` : line;
+      } else {
+        cur = { title: "", text: line };
+        items.push(cur);
+      }
+    }
+  }
+  return items.filter((i) => i.title || i.text);
+}
+
+function ReportView({
+  reports, loading, error, kidName, kidProgram, headerNode, kidRowNode, openId, onOpen,
+}: {
+  reports: ParentChildReport[];
+  loading: boolean;
+  error: string | null;
+  kidName: string;
+  kidProgram: string;
+  headerNode: ReactNode;
+  kidRowNode: ReactNode;
+  openId: string | null;
+  onOpen: (id: string | null) => void;
+}) {
+  const open = openId ? reports.find((x) => x.id === openId) ?? null : null;
+
+  if (open) {
+    const r = open;
+    const term = r.kind === "term";
+    const model = buildReport(r);
+    const { scale, skills, chipNames, hlLines, homeItems, comment, rest, labels } = model;
+    const up = skills.filter((s) => s.trend === "up").length;
+    const eq = skills.filter((s) => s.trend === "eq").length;
+    const att = r.attendance ?? { present: 0, total: 0 };
+    const refDate = r.term_end ?? r.sent_at ?? r.approved_at ?? r.created_at;
+    const range = r.term_start && r.term_end ? `${fmtDateID(r.term_start)} – ${fmtDateID(r.term_end)}` : fmtDateID(r.sent_at ?? r.approved_at ?? r.created_at);
+    const name = r.student_name || kidName;
+    const klass = reportClass(r) || "—";
+    return (
+      <div className="wrap rpt">
+        <button type="button" className="back" onClick={() => onOpen(null)}>‹ Kembali</button>
+        <div className="cols">
+          <div className="main">
+            <div className="rhero">
+              <span className="c1" /><span className="c2" />
+              <div className="row">
+                <span className="chip">{term ? "Report term" : "Report trial"}</span>
+                <span className="sub" style={{ color: "#fff", opacity: 0.85 }}>{range}</span>
+              </div>
+              <h1>{reportTitle(r, model.version)}</h1>
+              <div className="who2">
+                <span className="av2">{initials(name)}</span>
+                <span><b>{name}</b><small>{klass}</small></span>
+              </div>
+            </div>
+
+            <div className="rtiles">
+              <div className="rt ok">
+                <b>{att.present}<small>/{att.total}</small></b>
+                <span>Sesi dihadiri</span>
+                <AttDots present={att.present} total={att.total} />
+              </div>
+              {term ? (
+                <>
+                  <div className="rt up"><b>{up}</b><span>Skill naik</span></div>
+                  <div className="rt"><b>{eq}</b><span>Skill tetap</span></div>
+                </>
+              ) : (
+                <>
+                  <div className="rt"><b>{skills.length}</b><span>Skill dinilai</span></div>
+                  <div className="rt sun"><b>Awal</b><span>Titik mulai</span></div>
+                </>
+              )}
+            </div>
+
+            <div className="card">
+              <div className="lbl">Data anak dan kehadiran</div>
+              <div className="kv"><span>Nama</span><b>{name}</b></div>
+              <div className="kv"><span>Usia</span><b>{ageText(r.student_dob, refDate)}</b></div>
+              <div className="kv"><span>Kelas</span><b>{klass}</b></div>
+              <div className="kv"><span>Kehadiran</span><b>Hadir {att.present} dari {att.total} sesi</b></div>
+            </div>
+
+            <div className="sec">Perkembangan gerakan</div>
+            {skills.length === 0 ? (
+              <div className="card flat"><div className="sub">Nilai skill belum tersedia untuk report ini.</div></div>
+            ) : (
+              <div className="skgrid">
+                {skills.map((s) => (
+                  <div className="skc" key={s.key}>
+                    <div className="row">
+                      <span className="t">{s.name}</span>
+                      <LvPill scale={scale} i={s.lvl} />
+                    </div>
+                    <div
+                      className="lvbar"
+                      style={{ gridTemplateColumns: `repeat(${scale.labels.length}, minmax(0, 1fr))` }}
+                      role="img"
+                      aria-label={`${scale.labels[s.lvl]}, ${s.lvl + 1} dari ${scale.labels.length}`}
+                    >
+                      {scale.labels.map((x, i) => <i key={x} style={i <= s.lvl ? { background: scale.bg[s.lvl] } : undefined} />)}
+                    </div>
+                    <div className="row">
+                      {s.trend === "up" ? (
+                        <span className="chip ok">↑ Naik dari {scale.labels[s.prev ?? 0]}</span>
+                      ) : s.trend === "eq" ? (
+                        <span className="chip">= Tetap di {scale.labels[s.lvl]}</span>
+                      ) : (
+                        <span className="chip mute">Titik awal</span>
+                      )}
+                      <span className="sub">{s.lvl + 1} dari {scale.labels.length}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <details className="card lgd" open>
+              <summary>Apa arti tingkatnya?</summary>
+              <div className="lg-list">
+                {scale.labels.map((x, i) => (
+                  <div className="lg-row" key={x}>
+                    <LvPill scale={scale} i={i} />
+                    <span className="lg-txt">{scale.mean[i]}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="lg-note">{term ? "↑ berarti naik dari penilaian sebelumnya, = berarti tetap. Tingkat tidak pernah turun di report ini." : "Hasil trial menjadi titik awal. Perkembangan terlihat di report term."}</div>
+            </details>
+            {chipNames.length || hlLines.length || homeItems.length || comment || model.who || rest.length ? (
+              <div className="card rn">
+                {chipNames.length ? (
+                  <section className="rn-sec">
+                    <h3 className="rn-h">{labels.list}</h3>
+                    <div className="chips">{chipNames.map((n) => <span className="chip" key={n}>{n}</span>)}</div>
+                  </section>
+                ) : null}
+                {hlLines.length ? (
+                  <section className="rn-sec">
+                    <h3 className="rn-h">{labels.hl}</h3>
+                    {hlLines.map((h, i) => <div className="rn-box hl" key={`${i}-${h}`}>{h}</div>)}
+                  </section>
+                ) : null}
+                {homeItems.length ? (
+                  <section className="rn-sec">
+                    <h3 className="rn-h">{labels.home}</h3>
+                    {homeItems.map((it, i) => (
+                      <div className="rn-box hm" key={`${i}-${it.title}`}>
+                        {it.title ? <b>{it.title}</b> : null}
+                        {it.text ? <div>{it.text}</div> : null}
+                      </div>
+                    ))}
+                  </section>
+                ) : null}
+                {comment ? (
+                  <section className="rn-sec">
+                    <h3 className="rn-h">{labels.staff}</h3>
+                    <div className="rn-box cm" style={{ whiteSpace: "pre-wrap" }}>{comment}</div>
+                  </section>
+                ) : null}
+                {model.who ? (
+                  <section className="rn-sec">
+                    <h3 className="rn-h">{labels.who}</h3>
+                    <div className="rn-note">{model.who}</div>
+                  </section>
+                ) : null}
+                {rest.map((s) => (
+                  <section className="rn-sec" key={s.name}>
+                    <h3 className="rn-h">{s.name}</h3>
+                    <div className="rn-box" style={{ whiteSpace: "pre-wrap" }}>{s.body}</div>
+                  </section>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="wrap rpt">
+      {headerNode}
+      {kidRowNode}
+      {loading ? (
+        <div className="card flat"><div className="sub">Memuat report…</div></div>
+      ) : error ? (
+        <div className="card flat">
+          <div className="sec">Report belum bisa dimuat</div>
+          <div className="sub">{error}</div>
+        </div>
+      ) : reports.length === 0 ? (
+        <div className="card flat" style={{ alignItems: "center", textAlign: "center", padding: 24 }}>
+          <div className="sub">Report pertama muncul setelah trial selesai.</div>
+        </div>
+      ) : (
+        <div className="cards">
+          {reports.map((r) => {
+            const term = r.kind === "term";
+            const model = buildReport(r);
+            const skills = model.skills;
+            const up = skills.filter((s) => s.trend === "up").length;
+            const eq = skills.filter((s) => s.trend === "eq").length;
+            const who = r.student_name || kidName;
+            const sub = [reportClass(r), model.version !== null ? `versi ${model.version}` : ""].filter(Boolean).join(" · ");
+            return (
+              <button type="button" className={`card rc ${term ? "term" : "trial"}`} key={r.id} onClick={() => onOpen(r.id)}>
+                <div className="row">
+                  <span className={`chip ${term ? "" : "sun"}`}>{term ? "Report term" : "Report trial"}</span>
+                  {r.status === "approved" || r.status === "sent" ? null : reportStatusChip(r.status)}
+                </div>
+                <div>
+                  <div className="rh">{term ? "Report term" : "Report trial"} ({who})</div>
+                  {sub ? <div className="sub" style={{ marginTop: 4 }}>{sub}</div> : null}
+                </div>
+                <div className="chips">
+                  {term ? (
+                    <>
+                      <span className="chip ok">↑ {up} skill naik</span>
+                      <span className="chip">= {eq} tetap</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="chip">{skills.length} skill dinilai</span>
+                      <span className="chip mute">Titik awal</span>
+                    </>
+                  )}
+                </div>
+                <span className="lnk2">Baca selengkapnya ›</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div className="sub">Report trial langsung terkirim. Report term terbit pada report day.</div>
+    </div>
+  );
 }
 
 function sessionChip(s: ParentBoardSession, today: string) {
@@ -689,6 +1285,10 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
   const [qr, setQr] = useState<ParentCheckinQr | null>(null);
   const [bookPkgId, setBookPkgId] = useState<string>("");
   const [busy, setBusy] = useState(false);
+  const [reports, setReports] = useState<ParentChildReport[]>([]);
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [reportsError, setReportsError] = useState<string | null>(null);
+  const [reportOpenId, setReportOpenId] = useState<string | null>(null);
 
   const kid = children.find((c) => c.id === kidId) ?? children[0] ?? null;
 
@@ -755,6 +1355,35 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
       setError(err instanceof Error ? err.message : "Gagal memuat data anak.");
     });
   }, [kidId, loadForKid]);
+
+  useEffect(() => {
+    if (!kidId) {
+      setReports([]);
+      return;
+    }
+    let cancelled = false;
+    setReportOpenId(null);
+    setReportsLoading(true);
+    void listParentChildReports(session.id, session.parent_code, kidId)
+      .then((rows) => {
+        if (!cancelled) {
+          setReports(rows);
+          setReportsError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setReports([]);
+          setReportsError(err instanceof Error ? err.message : "Gagal memuat report.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setReportsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [kidId, session.id, session.parent_code]);
 
   const weekEnd = sundayOf(weekStart);
   const upcomingAll = useMemo(
@@ -938,7 +1567,6 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
             <span className="mark" aria-hidden>
               <StepBrandMark size={64} className="sb-logo" />
             </span>
-            <span className="sb-name">Step Parent</span>
           </div>
           <div className="sb-kids">
             <div className="sb-lbl">Anak</div>
@@ -1036,39 +1664,29 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
           <div className="wrap">
             {header(`Halo, ${session.name}`, `${kid?.preferred_name || kid?.student_name || "Anak"} siap gerak!`)}
             {kidRow}
-            <div className="stats">
-              <button
-                type="button"
-                className="stat blue"
-                onClick={() => {
-                  goTab("jadwal");
-                  setJTab("next");
-                }}
-              >
-                <span className="k">Sesi berikutnya</span>
-                <span className="v">{nextSess ? `${dayShort(nextSess.session_date)} ${dayNum(nextSess.session_date)}` : "—"}</span>
-                <span className="s">
-                  {nextSess ? `${nextSess.start_time} · ${nextSess.topic || nextSess.level_name}` : "Belum ada jadwal"}
-                </span>
-              </button>
-              <button type="button" className="stat sun" onClick={() => goTab("tagihan")}>
-                <span className="k">Tagihan</span>
-                <span className="v">{formatRp(unpaidTotal)}</span>
-                <span className="s">{unpaid.length ? `${unpaid.length} belum dibayar` : "Semua beres"}</span>
-              </button>
-              <button type="button" className="stat" onClick={() => goTab("home")}>
-                <span className="k">Kehadiran</span>
-                <span className="v">{presentMonth}</span>
-                <span className="s">hadir bulan ini</span>
-              </button>
-              <button type="button" className="stat" onClick={() => goTab("report")}>
-                <span className="k">Report</span>
-                <span className="v">—</span>
-                <span className="s">Perkembangan anak</span>
-              </button>
-            </div>
             <div className="cols">
               <div className="main">
+                <div className="stats">
+                  <button
+                    type="button"
+                    className="stat"
+                    onClick={() => {
+                      goTab("jadwal");
+                      setJTab("next");
+                    }}
+                  >
+                    <span className="k">Sesi berikutnya</span>
+                    <span className="v">{nextSess ? `${dayShort(nextSess.session_date)} ${dayNum(nextSess.session_date)}` : "—"}</span>
+                    <span className="s">
+                      {nextSess ? `${nextSess.start_time} · ${nextSess.topic || nextSess.level_name}` : "Belum ada jadwal"}
+                    </span>
+                  </button>
+                  <button type="button" className="stat" onClick={() => goTab("tagihan")}>
+                    <span className="k">Tagihan</span>
+                    <span className="v">{formatRp(unpaidTotal)}</span>
+                    <span className="s">{unpaid.length ? `${unpaid.length} belum dibayar` : "Semua beres"}</span>
+                  </button>
+                </div>
                 <div
                   className="promo"
                   id="promo"
@@ -1159,7 +1777,7 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
                       ))
                     )}
                   </div>
-                  <div className="sub">Hijau hadir, merah absen/izin, abu-abu belum berlangsung.</div>
+                  <div className="sub hz-note">Hijau hadir, merah absen/izin, abu-abu belum berlangsung.</div>
                 </div>
               </aside>
             </div>
@@ -1345,22 +1963,17 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
             </div>
           </div>
         ) : (
-          <div className="wrap">
-            {header("Perkembangan anak", "Report")}
-            {kidRow}
-            <div className="card">
-              <div className="lbl">Skala perkembangan</div>
-              <div className="scale" style={{ marginTop: 8 }}>
-                {LV.map((x, i) => (
-                  <div key={x}><i style={{ background: `var(--l${i})` }} />{x}</div>
-            ))}
-          </div>
-      </div>
-            <div className="card flat">
-              <div className="sec">Belum ada report</div>
-              <div className="sub">Tampilan Report dipertahankan. Integrasi data report akan menyusul.</div>
-    </div>
-          </div>
+          <ReportView
+            reports={reports}
+            loading={reportsLoading}
+            error={reportsError}
+            kidName={kid?.preferred_name || kid?.student_name || "Anak"}
+            kidProgram={programLabels[0] ?? ""}
+            headerNode={header("Perkembangan anak", "Report")}
+            kidRowNode={kidRow}
+            openId={reportOpenId}
+            onOpen={setReportOpenId}
+          />
         )}
           </div>
 
