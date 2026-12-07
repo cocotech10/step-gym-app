@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isSupabaseConfigured } from "@/integrations/supabase/client";
 import { PARENT_SESSION_KEY } from "@/lib/pengguna";
 import { formatRp, localISODate, addDaysISO, mondayOf, sundayOf } from "@/lib/packagePricing";
@@ -11,6 +11,7 @@ import {
   listParentProgramsAndInvoices,
   listParentSessionBoard,
   listParentChildReports,
+  listParentQuotes,
   parentAppSignIn,
   rateParentSession,
   requestParentMakeup,
@@ -19,6 +20,7 @@ import {
   deleteParentPickup,
   writeParentSession,
   type ParentAppChild,
+  type ParentAppChildProgram,
   type ParentAppInvoiceItem,
   type ParentAppSession,
   type ParentBoardSession,
@@ -439,7 +441,7 @@ function readSection<T>(secs: ParentCoachReportSection[], re: RegExp): T | null 
   try {
     const v: unknown = JSON.parse(s.body);
     return v && typeof v === "object" ? (v as T) : null;
-  } catch {
+    } catch {
     return null;
   }
 }
@@ -652,6 +654,91 @@ function parseHomeItems(body: string): { title: string; text: string }[] {
   return items.filter((i) => i.title || i.text);
 }
 
+/** Kelas anak: enrollment aktif; bila belum ada, program dari paket yang masih aktif (sama dengan parent_app_student_level_ids). */
+function childClassLabels(child: ParentAppChildProgram | undefined, today: string): string[] {
+  if (!child) return [];
+  const enrolled = child.enrollments.filter((e) => e.status === "active").map((e) => `${e.program_name} · ${e.level_name}`);
+  const labels = enrolled.length
+    ? enrolled
+    : child.packages
+        .filter((p) => p.status === "active" && (!p.expires_at || String(p.expires_at).slice(0, 10) >= today))
+        .flatMap((p) => p.programs.map((x) => `${x.program_name} · ${x.level_name}`));
+  return [...new Set(labels)];
+}
+
+const QUOTES = [
+  "Tiap gerak kecil {n} berarti besar.",
+  "Anak belajar cepat saat ia senang.",
+  "Jatuh, bangun, itu latihan terbaik.",
+  "Hadir tepat waktu, {n} makin disiplin.",
+  "Puji usahanya, {n} makin berani.",
+  "10 menit gerak di rumah itu berarti.",
+  "Setiap anak punya ritmenya sendiri.",
+];
+const QUOTE_INTERVAL = 7000;
+
+function QuoteCard({ name, quotes }: { name: string; quotes: string[] }) {
+  const list = quotes.length ? quotes : QUOTES;
+  const total = list.length;
+  const [i, setI] = useState(0);
+  const [out, setOut] = useState(false);
+  const [hold, setHold] = useState(false);
+  const iRef = useRef(0);
+  const timer = useRef<number | null>(null);
+
+  const show = useCallback((n: number) => {
+    iRef.current = n;
+    setOut(true);
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      setI(n);
+      setOut(false);
+    }, 220);
+  }, []);
+
+  useEffect(() => {
+    if (hold) return;
+    const id = window.setInterval(() => {
+      if (!document.hidden) show((iRef.current + 1) % total);
+    }, QUOTE_INTERVAL);
+    return () => window.clearInterval(id);
+  }, [hold, show, total]);
+
+  useEffect(() => () => {
+    if (timer.current) window.clearTimeout(timer.current);
+  }, []);
+
+  const cur = i % total;
+  const on = iRef.current % total;
+
+  return (
+    <div className="qcard" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)}>
+      <span className="qm" aria-hidden="true">“</span>
+      <button
+        type="button"
+        className={`qbody ${out ? "out" : ""}`}
+        aria-label="Kutipan berikutnya"
+        onClick={() => show((iRef.current + 1) % total)}
+      >
+        <span className="qt">{list[cur].split("{n}").join(name)}</span>
+      </button>
+      <div className="qfoot">
+        <span className="qdots">
+          {list.map((q, n) => (
+            <button
+              key={`${n}-${q}`}
+              type="button"
+              className={`qd ${n === on ? "on" : ""}`}
+              aria-label={`Kutipan ${n + 1}`}
+              onClick={() => show(n)}
+            />
+          ))}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function ReportView({
   reports, loading, error, kidName, kidProgram, headerNode, kidRowNode, openId, onOpen,
 }: {
@@ -672,6 +759,8 @@ function ReportView({
     const term = r.kind === "term";
     const model = buildReport(r);
     const { scale, skills, chipNames, hlLines, homeItems, comment, rest, labels } = model;
+    const showChips = !skills.length && chipNames.length > 0;
+    const coachBy = model.by || r.author_name || "";
     const up = skills.filter((s) => s.trend === "up").length;
     const eq = skills.filter((s) => s.trend === "eq").length;
     const att = r.attendance ?? { present: 0, total: 0 };
@@ -687,10 +776,9 @@ function ReportView({
             <div className="rhero">
               <span className="c1" /><span className="c2" />
               <div className="row">
-                <span className="chip">{term ? "Report term" : "Report trial"}</span>
-                <span className="sub" style={{ color: "#fff", opacity: 0.85 }}>{range}</span>
+                <span className="chip">{range}</span>
               </div>
-              <h1>{reportTitle(r, model.version)}</h1>
+              <h1>{reportTitle(r)}</h1>
               <div className="who2">
                 <span className="av2">{initials(name)}</span>
                 <span><b>{name}</b><small>{klass}</small></span>
@@ -716,72 +804,81 @@ function ReportView({
               )}
             </div>
 
-            <div className="card">
-              <div className="lbl">Data anak dan kehadiran</div>
+            <div className="sec">Data anak dan kehadiran</div>
+            <div className="card kidcard">
               <div className="kv"><span>Nama</span><b>{name}</b></div>
               <div className="kv"><span>Usia</span><b>{ageText(r.student_dob, refDate)}</b></div>
               <div className="kv"><span>Kelas</span><b>{klass}</b></div>
               <div className="kv"><span>Kehadiran</span><b>Hadir {att.present} dari {att.total} sesi</b></div>
             </div>
 
-            <div className="sec">Perkembangan gerakan</div>
+            <div className="sk-hd">
+              <div className="sec">Perkembangan gerakan</div>
+              <div className="info">
+                <button type="button" className="info-btn" aria-label="Arti tingkatan">i</button>
+                <div className="info-pop" role="tooltip">
+                  <div className="t">Arti tingkatan</div>
+                  {scale.labels.map((x, i) => (
+                    <div className="info-row" key={x}>
+                      <LvPill scale={scale} i={i} />
+                      <span className="sub">{scale.mean[i]}</span>
+                    </div>
+                  ))}
+                  <div className="info-note">{term ? "↑ naik dari penilaian sebelumnya. Tingkat tidak pernah turun di report ini." : "Hasil trial menjadi titik awal. Perkembangan terlihat di report term."}</div>
+                </div>
+              </div>
+            </div>
             {skills.length === 0 ? (
               <div className="card flat"><div className="sub">Nilai skill belum tersedia untuk report ini.</div></div>
             ) : (
-              <div className="skgrid">
-                {skills.map((s) => (
-                  <div className="skc" key={s.key}>
-                    <div className="row">
-                      <span className="t">{s.name}</span>
-                      <LvPill scale={scale} i={s.lvl} />
+              <div className="card sklist">
+                {[...skills].sort((a, b) => a.lvl - b.lvl).map((s) => (
+                  <div className="skr" key={s.key}>
+                    <div className="skr-tx">
+                      <div className="t">{s.name}</div>
+                      <div className="sub">
+                        {s.trend === "up" ? (
+                          <><b className="up">↑ Naik</b> dari {scale.labels[s.prev ?? 0]}</>
+                        ) : s.trend === "eq" ? (
+                          "Tetap"
+                        ) : (
+                          "Titik awal"
+                        )}
+                      </div>
                     </div>
-                    <div
-                      className="lvbar"
-                      style={{ gridTemplateColumns: `repeat(${scale.labels.length}, minmax(0, 1fr))` }}
-                      role="img"
-                      aria-label={`${scale.labels[s.lvl]}, ${s.lvl + 1} dari ${scale.labels.length}`}
-                    >
-                      {scale.labels.map((x, i) => <i key={x} style={i <= s.lvl ? { background: scale.bg[s.lvl] } : undefined} />)}
-                    </div>
-                    <div className="row">
-                      {s.trend === "up" ? (
-                        <span className="chip ok">↑ Naik dari {scale.labels[s.prev ?? 0]}</span>
-                      ) : s.trend === "eq" ? (
-                        <span className="chip">= Tetap di {scale.labels[s.lvl]}</span>
-                      ) : (
-                        <span className="chip mute">Titik awal</span>
-                      )}
-                      <span className="sub">{s.lvl + 1} dari {scale.labels.length}</span>
-                    </div>
+                    <LvPill scale={scale} i={s.lvl} />
                   </div>
                 ))}
               </div>
             )}
 
-            <details className="card lgd" open>
-              <summary>Apa arti tingkatnya?</summary>
-              <div className="lg-list">
-                {scale.labels.map((x, i) => (
-                  <div className="lg-row" key={x}>
-                    <LvPill scale={scale} i={i} />
-                    <span className="lg-txt">{scale.mean[i]}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="lg-note">{term ? "↑ berarti naik dari penilaian sebelumnya, = berarti tetap. Tingkat tidak pernah turun di report ini." : "Hasil trial menjadi titik awal. Perkembangan terlihat di report term."}</div>
-            </details>
-            {chipNames.length || hlLines.length || homeItems.length || comment || model.who || rest.length ? (
-              <div className="card rn">
-                {chipNames.length ? (
-                  <section className="rn-sec">
-                    <h3 className="rn-h">{labels.list}</h3>
-                    <div className="chips">{chipNames.map((n) => <span className="chip" key={n}>{n}</span>)}</div>
+            {comment || hlLines.length ? (
+              <div className="card coachmsg">
+                {comment ? (
+                  <section>
+                    <div className="cm-lbl">{coachBy ? `Pesan dari coach ${coachBy}` : labels.staff}</div>
+                    <p className="cm-txt">{comment}</p>
                   </section>
                 ) : null}
                 {hlLines.length ? (
+                  <section>
+                    <div className="cm-lbl">{labels.hl}</div>
+                    <ul className="cm-hl">
+                      {hlLines.map((h, i) => (
+                        <li key={`${i}-${h}`}><span className="cm-star" aria-hidden>★</span><span>{h}</span></li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+              </div>
+            ) : null}
+
+            {showChips || homeItems.length || model.who || rest.length ? (
+              <div className="card rn">
+                {showChips ? (
                   <section className="rn-sec">
-                    <h3 className="rn-h">{labels.hl}</h3>
-                    {hlLines.map((h, i) => <div className="rn-box hl" key={`${i}-${h}`}>{h}</div>)}
+                    <h3 className="rn-h">{labels.list}</h3>
+                    <div className="chips">{chipNames.map((n) => <span className="chip" key={n}>{n}</span>)}</div>
                   </section>
                 ) : null}
                 {homeItems.length ? (
@@ -793,12 +890,6 @@ function ReportView({
                         {it.text ? <div>{it.text}</div> : null}
                       </div>
                     ))}
-                  </section>
-                ) : null}
-                {comment ? (
-                  <section className="rn-sec">
-                    <h3 className="rn-h">{labels.staff}</h3>
-                    <div className="rn-box cm" style={{ whiteSpace: "pre-wrap" }}>{comment}</div>
                   </section>
                 ) : null}
                 {model.who ? (
@@ -818,8 +909,8 @@ function ReportView({
           </div>
         </div>
       </div>
-    );
-  }
+  );
+}
 
   return (
     <div className="wrap rpt">
@@ -834,7 +925,7 @@ function ReportView({
         </div>
       ) : reports.length === 0 ? (
         <div className="card flat" style={{ alignItems: "center", textAlign: "center", padding: 24 }}>
-          <div className="sub">Report pertama muncul setelah trial selesai.</div>
+          <div className="sub">{kidProgram ? `Belum ada report untuk kelas ${kidProgram}.` : "Report pertama muncul setelah trial selesai."}</div>
         </div>
       ) : (
         <div className="cards">
@@ -870,7 +961,7 @@ function ReportView({
                   )}
                 </div>
                 <span className="lnk2">Baca selengkapnya ›</span>
-              </button>
+    </button>
             );
           })}
         </div>
@@ -933,16 +1024,16 @@ export default function ParentApp() {
 }
 
   if (!ready) {
-    return (
+  return (
       <div id="app" style={{ minHeight: "100dvh" }}>
         <div className="screen">
           <div className="wrap">
             <div className="sub">Memuat Parent App…</div>
           </div>
         </div>
-      </div>
-    );
-  }
+    </div>
+  );
+}
 
   if (!session) {
   return (
@@ -1281,11 +1372,11 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
   const [sessions, setSessions] = useState<ParentBoardSession[]>([]);
   const [packages, setPackages] = useState<ParentCatalogPackage[]>([]);
   const [programLabels, setProgramLabels] = useState<string[]>([]);
+  const [classByKid, setClassByKid] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
-  const [promo, setPromo] = useState(0);
   const [qr, setQr] = useState<ParentCheckinQr | null>(null);
   const [bookPkgId, setBookPkgId] = useState<string>("");
   const [busy, setBusy] = useState(false);
@@ -1293,6 +1384,7 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
   const [reportsLoading, setReportsLoading] = useState(false);
   const [reportsError, setReportsError] = useState<string | null>(null);
   const [reportOpenId, setReportOpenId] = useState<string | null>(null);
+  const [quotes, setQuotes] = useState<string[]>([]);
 
   const kid = children.find((c) => c.id === kidId) ?? children[0] ?? null;
 
@@ -1313,12 +1405,8 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
     ]);
     setSessions(board);
     setInvoices(progInv.invoices);
-    const childProg = progInv.children.find((c) => c.id === studentId);
-    const labels = [
-      ...(childProg?.packages.flatMap((p) => p.programs.map((x) => `${x.program_name} · ${x.level_name}`)) ?? []),
-      ...(childProg?.enrollments.filter((e) => e.status === "active").map((e) => `${e.program_name} · ${e.level_name}`) ?? []),
-    ];
-    setProgramLabels([...new Set(labels)]);
+    setProgramLabels(childClassLabels(progInv.children.find((c) => c.id === studentId), today));
+    setClassByKid(Object.fromEntries(progInv.children.map((c) => [c.id, childClassLabels(c, today).join(", ")])));
   }, [session.id, session.parent_code, today]);
 
   const reload = useCallback(async () => {
@@ -1359,6 +1447,20 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
       setError(err instanceof Error ? err.message : "Gagal memuat data anak.");
     });
   }, [kidId, loadForKid]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void listParentQuotes(session.id, session.parent_code)
+      .then((rows) => {
+        if (!cancelled) setQuotes(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setQuotes([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session.id, session.parent_code]);
 
   useEffect(() => {
     if (!kidId) {
@@ -1476,10 +1578,10 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
   const unpaidTotal = unpaid.reduce((a, b) => a + Number(b.total_amount) - Number(b.paid_amount), 0);
   const presentMonth = monthSessions.filter((s) => s.attendance_status === "present").length;
 
-  const header = (sub: string, title: string) => (
-    <div className="hd">
+  const header = (sub: string, title: ReactNode, big = false) => (
+    <div className={big ? "hd big" : "hd"}>
       <div>
-        <div className="hello">{sub}</div>
+        {sub ? <div className="hello">{sub}</div> : null}
         <h1>{title}</h1>
                 </div>
       <div className="hd-act">
@@ -1488,8 +1590,8 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
           QR check-in
         </button>
               </div>
-      <button type="button" className="av" aria-label="Akun" onClick={() => setPage("akun")}>
-        {initials(kid?.preferred_name || kid?.student_name || session.name)}
+      <button type="button" className="av av-p" aria-label="Akun" onClick={() => setPage("akun")}>
+        {(session.name || "").trim().charAt(0).toUpperCase() || "?"}
       </button>
     </div>
   );
@@ -1534,7 +1636,7 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
       <span className="pill">
         {nextSess.session_date === today ? "Hari ini" : `${dayShort(nextSess.session_date)} ${dayNum(nextSess.session_date)}`} · {nextSess.start_time}
                 </span>
-      <h2>{nextSess.topic || nextSess.level_name}</h2>
+      <h2>{nextSess.skill_focus?.trim() || "Belum ada informasi"}</h2>
       <div className="sub">
         {nextSess.program_name} · {nextSess.level_name}
         {nextSess.room_name ? ` · ${nextSess.room_name}` : ""}
@@ -1564,7 +1666,7 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
       <span className="c2" />
       <h2>Belum ada jadwal</h2>
       <div className="sub">
-        {programLabels.length ? "Belum ada sesi terbit untuk program anak ini." : "Pilih paket agar jadwal program muncul."}
+        {programLabels.length ? "Belum ada sesi terbit untuk program anak ini." : "Program kelas anak belum di-set. Hubungi Front Desk."}
               </div>
       <div style={{ marginTop: 8 }}>
               <button
@@ -1606,7 +1708,7 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
                 <i>{initials(c.preferred_name || c.student_name)}</i>
                 <span>
                   {c.preferred_name || c.student_name}
-                  <small>{c.room_name || "Program dari admin"}</small>
+                  <small>{classByKid[c.id] || "Program belum di-set"}</small>
                 </span>
               </button>
             ))}
@@ -1638,7 +1740,7 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
             <div className="sb-user">
               <div className="av" aria-hidden>
                 {initials(session.name)}
-              </div>
+                    </div>
               <div>
                 <b>{session.name}</b>
                 <small>Parent</small>
@@ -1664,6 +1766,7 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
             session={session}
             childrenList={children}
             kid={kid}
+            classByKid={classByKid}
             onBack={() => setPage("main")}
             onPick={(id) => { setKidId(id); setPage("main"); setTab("home"); }}
             onAddKid={() => setSheet({ type: "addKid" })}
@@ -1684,7 +1787,7 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
           <QrView qr={qr} kid={kid} next={nextSess} onBack={() => setPage("main")} onPickupChange={changeQrPickup} />
         ) : tab === "home" ? (
           <div className="wrap">
-            {header(`Halo, ${session.name}`, `${kid?.preferred_name || kid?.student_name || "Anak"} siap gerak!`)}
+            {header("", <><span className="hi">Halo,</span> <b>{session.name}</b></>, true)}
             {kidRow}
             <div className="cols">
               <div className="main">
@@ -1709,52 +1812,7 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
                     <span className="s">{unpaid.length ? `${unpaid.length} belum dibayar` : "Semua beres"}</span>
                   </button>
                 </div>
-                <div
-                  className="promo"
-                  id="promo"
-                  onScroll={(e) => {
-                    const el = e.currentTarget;
-                    const i = Math.round(el.scrollLeft / Math.max(el.clientWidth, 1));
-                    if (i !== promo) setPromo(i);
-                  }}
-                >
-                  {NEWS.map((n) => (
-                    <button key={n.id} type="button" className={`slide ${n.cls}`} onClick={() => setSheet({ type: "news", item: n })}>
-                      <span className="tg">{n.tag}</span>
-                      <h2>{n.t}</h2>
-                      <p>{n.x}</p>
-                    </button>
-                        ))}
-                    </div>
-                <div className="dots pd">
-                  {NEWS.map((n, i) => (
-                    <button
-                      key={n.id}
-                      type="button"
-                      className={`dot ${i === promo ? "on" : ""}`}
-                      aria-label={`Info ${i + 1}`}
-                      onClick={() => {
-                        const el = document.getElementById("promo");
-                        if (el) el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" });
-                        setPromo(i);
-                      }}
-                    />
-                  ))}
-                </div>
-                <div className="pgrid">
-                  {NEWS.map((n) => (
-                    <button
-                      key={`grid-${n.id}`}
-                      type="button"
-                      className={`slide ${n.cls}`}
-                      onClick={() => setSheet({ type: "news", item: n })}
-                    >
-                      <span className="tg">{n.tag}</span>
-                      <h2>{n.t}</h2>
-                      <p>{n.x}</p>
-                    </button>
-              ))}
-            </div>
+                <QuoteCard name={kid?.preferred_name || kid?.student_name || "Anak"} quotes={quotes} />
                 {nextHero}
               </div>
               <aside className="aside">
@@ -1783,7 +1841,7 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
                   <div className="row">
                     <div className="sec">Kehadiran bulan ini</div>
                     <span className="chip ok">{presentMonth} hadir</span>
-                  </div>
+            </div>
                   <div className="dots7">
                     {monthSessions.length === 0 ? (
                       <span className="sub">Belum ada sesi bulan ini.</span>
@@ -1806,7 +1864,7 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
           </div>
         ) : tab === "jadwal" ? (
           <div className="wrap">
-            {header(programLabels[0] ? `Program · ${programLabels[0]}` : "Jadwal program anak", "Jadwal")}
+            {header("", "Jadwal", true)}
             {kidRow}
             <div className="seg">
               <button type="button" className={jTab === "next" ? "on" : ""} onClick={() => setJTab("next")}>Mendatang</button>
@@ -1816,21 +1874,13 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
 
             {jTab === "next" && (
               <>
-                <div className="card" style={{ background: "var(--coral)", border: 0, color: "#10283C" }}>
-                  <div className="row">
-                    <div>
-                      <div className="t">Booking makeup</div>
-                      <div className="sub" style={{ color: "#10283C" }}>Cari tanggal, pilih slot, lalu ajukan ke CS</div>
-                    </div>
-              <button
-                type="button"
-                      className="btn white sm"
-                      onClick={() => setSheet({ type: "makeup", slots: makeupSlots })}
-                    >
-                      Booking makeup
-                    </button>
-                  </div>
-                </div>
+                <button
+                  type="button"
+                  className="btn makeup-btn"
+                  onClick={() => setSheet({ type: "makeup", slots: makeupSlots })}
+                >
+                  Booking makeup
+                </button>
 
                 <div className="card flat">
                   <div className="row">
@@ -1864,7 +1914,7 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
 
                 {upcoming.length === 0 ? (
                   <div className="card flat" style={{ alignItems: "center", textAlign: "center", padding: 24 }}>
-                    <div className="sub">Tidak ada jadwal di minggu ini.</div>
+                    <div className="sub">{programLabels.length ? "Tidak ada jadwal di minggu ini." : "Program kelas anak belum di-set, jadi jadwal belum tersedia. Hubungi Front Desk."}</div>
                     <button type="button" className="btn blue sm" onClick={() => setJTab("book")}>Booking paket</button>
                   </div>
                 ) : upcoming.map((s) => (
@@ -1937,7 +1987,7 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
           </div>
         ) : tab === "tagihan" ? (
           <div className="wrap">
-            {header("Invoice dari dashboard admin", "Tagihan")}
+            {header("", "Tagihan", true)}
             {kidRow}
             <div className="cols rev">
               <div className="main">
@@ -1991,7 +2041,7 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
             error={reportsError}
             kidName={kid?.preferred_name || kid?.student_name || "Anak"}
             kidProgram={programLabels[0] ?? ""}
-            headerNode={header("Perkembangan anak", "Report")}
+            headerNode={header("", "Report", true)}
             kidRowNode={kidRow}
             openId={reportOpenId}
             onOpen={setReportOpenId}
@@ -2017,10 +2067,10 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
                   </button>
                 ))}
               </nav>
-            </div>
+          </div>
           )}
-        </div>
       </div>
+    </div>
 
       {sheet && (
         <SheetView
@@ -2112,9 +2162,10 @@ function SessionCard({
 }
 
 function AkunView({
-  session, childrenList, kid, onBack, onPick, onAddKid, onAddPick, onDeletePick, onCs, onSignOut,
+  session, childrenList, kid, classByKid, onBack, onPick, onAddKid, onAddPick, onDeletePick, onCs, onSignOut,
 }: {
   session: ParentAppSession;
+  classByKid: Record<string, string>;
   childrenList: ParentAppChild[];
   kid: ParentAppChild | null;
   onBack: () => void;
@@ -2152,7 +2203,7 @@ function AkunView({
               </div>
                   <div>
                 <div className="t">{c.preferred_name || c.student_name}</div>
-                <div className="sub">{c.room_name || "Program mengikuti data admin"}</div>
+                <div className="sub">{classByKid[c.id] || "Program belum di-set"}</div>
                   </div>
             </div>
             {c.id === kid?.id ? <span className="chip ok">Dipilih</span> : (
@@ -2178,11 +2229,6 @@ function AkunView({
       </div>
         ))}
         </div>
-      <div className="card flat">
-        <div className="t">Butuh bantuan?</div>
-        <div className="sub">CS membantu jadwal, tagihan, atau data anak.</div>
-        <button type="button" className="btn line" onClick={onCs}>Hubungi CS</button>
-      </div>
       <button type="button" className="btn logout" onClick={onSignOut}>
         <LogoutIcon />
         Keluar

@@ -731,6 +731,8 @@ export type ParentBoardSession = {
   room_name: string | null;
   status: string;
   topic: string | null;
+  /** Skill utama sesi dari lesson plan terbit (supabase/manual/parent_app_session_class_fix.sql). */
+  skill_focus?: string | null;
   attendance_status: string | null;
   makeup_status: string | null;
   rating: { session_stars: number; coach_stars: number; comment: string | null } | null;
@@ -1198,6 +1200,17 @@ export async function listParentChildReports(parentId: string, parentCode: strin
     prev_items: r.prev_items ?? [],
     attendance: r.attendance ?? null,
   }));
+}
+
+/** Quotes Beranda dari tabel parent_app_quotes (supabase/manual/parent_app_quotes.sql). */
+export async function listParentQuotes(parentId: string, parentCode: string): Promise<string[]> {
+  const { data, error } = await supabase.rpc("parent_app_list_quotes" as never, {
+    p_parent_id: parentId,
+    p_parent_code: parentCode,
+  } as never);
+  if (error) throw new Error(parentRpcMessage(error, "Gagal memuat quotes."));
+  const row = data as { quotes?: { body?: string | null }[] } | null;
+  return (row?.quotes ?? []).map((q) => (q.body ?? "").trim()).filter(Boolean);
 }
 
 export { mapChildStatus };

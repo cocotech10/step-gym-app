@@ -1,7 +1,8 @@
 -- Parent App: report dari coach (Observasi Coach) untuk tab Report.
 -- Sumber: coach_reports + coach_report_sections, nilai skill dari coach_assessments + coach_assessment_items,
 -- kehadiran dari attendance_records. Read-only: tidak mengubah/menghapus tabel, data, atau policy apa pun.
--- Jalankan sekali di Supabase SQL Editor (butuh parent_app_dashboard_live.sql sudah dijalankan).
+-- Jalankan sekali di Supabase SQL Editor (butuh parent_app_dashboard_live.sql dan
+-- parent_app_session_class_fix.sql sudah dijalankan). Hanya report untuk kelas anak sekarang yang tampil.
 -- Aman dijalankan ulang (CREATE OR REPLACE).
 --
 -- UJI COBA: sementara TANPA filter status/tanggal terbit (draft, pending_approval, approved, sent semua tampil)
@@ -106,6 +107,8 @@ BEGIN
     LEFT JOIN public.curriculum_levels cl ON cl.id = COALESCE(r.level_id, a.level_id)
     LEFT JOIN public.curriculum_programs cp ON cp.id = cl.program_id
     WHERE r.student_id = p_student_id
+      -- hanya report untuk kelas anak sekarang (lihat parent_app_session_class_fix.sql)
+      AND (cl.id IS NULL OR cl.id = ANY (public.parent_app_student_level_ids(p_student_id)))
   ) x;
 
   RETURN jsonb_build_object('reports', rows);
