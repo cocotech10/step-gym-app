@@ -411,7 +411,7 @@ function parentRpcMessage(err: unknown, fallback: string) {
   if (/parent_app_list_session_board|parent_app_rate_session|parent_app_list_packages|parent_app_book_package|parent_session_ratings/i.test(message)) {
     return `Jalankan file SQL supabase/manual/${PARENT_DASHBOARD_LIVE_SQL_FILE} di Supabase, lalu muat ulang halaman.`;
   }
-  if (/parent_app_list_weekly_sessions|parent_app_session_detail|parent_app_request_makeup|parent_makeup_requests/i.test(message)) {
+  if (/parent_app_list_weekly_sessions|parent_app_session_detail|parent_app_request_makeup|parent_makeup_requests|parent_app_request_leave|parent_leave_requests/i.test(message)) {
     return `Jalankan file SQL ${PARENT_SESSIONS_SQL_FILE} (atau supabase/manual/${PARENT_DASHBOARD_LIVE_SQL_FILE}) di Supabase, lalu muat ulang halaman.`;
   }
   if (/parent_app_list_programs_and_invoices/i.test(message) || /package_program_levels/i.test(message)) {
@@ -619,6 +619,39 @@ export async function requestParentMakeup(
   return data as { id: string; status: string; already: boolean };
 }
 
+/** Pengajuan izin sesi (supabase/manual/parent_app_leave_requests.sql). */
+export async function requestParentLeave(input: {
+  parentId: string;
+  parentCode: string;
+  studentId: string;
+  slotId: string;
+  sessionDate: string;
+  reason: string;
+  note?: string;
+}) {
+  const { data, error } = await supabase.rpc("parent_app_request_leave" as never, {
+    p_parent_id: input.parentId,
+    p_parent_code: input.parentCode,
+    p_student_id: input.studentId,
+    p_slot_id: input.slotId,
+    p_session_date: input.sessionDate,
+    p_reason: input.reason,
+    p_note: input.note ?? null,
+  } as never);
+  if (error) throw new Error(parentRpcMessage(error, "Gagal mengajukan izin."));
+  return data as {
+    id: string;
+    status: string;
+    already: boolean;
+    created_at?: string;
+    reason?: string;
+    session_date?: string;
+    program_name?: string | null;
+    level_name?: string | null;
+    topic?: string | null;
+  };
+}
+
 export async function listParentProgramsAndInvoices(parentId: string, parentCode: string): Promise<{
   children: ParentAppChildProgram[];
   invoices: ParentAppInvoiceItem[];
@@ -735,6 +768,9 @@ export type ParentBoardSession = {
   skill_focus?: string | null;
   attendance_status: string | null;
   makeup_status: string | null;
+  /** Status izin sesi dari parent_leave_requests (pending/approved/rejected). */
+  leave_status?: string | null;
+  leave_reason?: string | null;
   rating: { session_stars: number; coach_stars: number; comment: string | null } | null;
 };
 

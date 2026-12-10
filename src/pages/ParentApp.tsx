@@ -15,6 +15,7 @@ import {
   parentAppSignIn,
   rateParentSession,
   requestParentMakeup,
+  requestParentLeave,
   saveParentChild,
   saveParentPickup,
   deleteParentPickup,
@@ -105,12 +106,15 @@ type JTab = "next" | "hist" | "book";
 type Sheet =
   | null
   | { type: "rate"; session: ParentBoardSession }
+  | { type: "izin"; session: ParentBoardSession }
   | { type: "makeup"; slots: ParentBoardSession[] }
   | { type: "pay"; invoice: ParentAppInvoiceItem }
   | { type: "addKid" }
   | { type: "addPick" }
   | { type: "cs" }
   | { type: "news"; item: (typeof NEWS)[number] };
+
+const IZIN_REASONS = ["Sakit", "Keperluan keluarga", "Acara sekolah", "Lainnya"] as const;
 
 const NEWS = [
   {
@@ -298,7 +302,7 @@ type LvScale = { labels: string[]; short: string[]; mean: string[]; bg: string[]
 
 /** Observasi 1-2-3 (dipakai Baby/Toddler): 3 tingkat, label mengikuti desain report. */
 const SCALE_OBS3: LvScale = {
-  labels: ["Mulai dikenalkan", "Mulai bisa dibantu", "Sudah bisa sendiri"],
+  labels: ["Starting", "Assisted", "Independent"],
   short: ["Belum mahir", "Berkembang", "Mahir"],
   mean: [
     "Anak baru dikenalkan dengan gerakan ini (belum mahir)",
@@ -824,7 +828,6 @@ function ReportView({
                       <span className="sub">{scale.mean[i]}</span>
                     </div>
                   ))}
-                  <div className="info-note">{term ? "↑ naik dari penilaian sebelumnya. Tingkat tidak pernah turun di report ini." : "Hasil trial menjadi titik awal. Perkembangan terlihat di report term."}</div>
                 </div>
               </div>
             </div>
@@ -969,14 +972,6 @@ function ReportView({
       <div className="sub">Report trial langsung terkirim. Report term terbit pada report day.</div>
     </div>
   );
-}
-
-function sessionChip(s: ParentBoardSession, today: string) {
-  if (s.attendance_status === "absent") return <span className="chip bad">Izin/Absen</span>;
-  if (s.attendance_status === "present" || s.status === "done") return <span className="chip ok">Selesai</span>;
-  if (s.makeup_status === "pending") return <span className="chip sun">Makeup</span>;
-  if (s.session_date === today) return <span className="chip" style={{ background: "var(--blue)", color: "#fff" }}>Hari ini</span>;
-  return <span className="chip mute">Terjadwal</span>;
 }
 
 export default function ParentApp() {
@@ -1917,18 +1912,33 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
                     <div className="sub">{programLabels.length ? "Tidak ada jadwal di minggu ini." : "Program kelas anak belum di-set, jadi jadwal belum tersedia. Hubungi Front Desk."}</div>
                     <button type="button" className="btn blue sm" onClick={() => setJTab("book")}>Booking paket</button>
                   </div>
-                ) : upcoming.map((s) => (
-                  <SessionCard key={`${s.slot_id}-${s.session_date}`} s={s} today={today} mode="next" onRate={() => setSheet({ type: "rate", session: s })} />
-                ))}
+                ) : (
+                  <div className="sch-grid">
+                    {upcoming.map((s) => (
+                      <SessionCard
+                        key={`${s.slot_id}-${s.session_date}`}
+                        s={s}
+                        today={today}
+                        mode="next"
+                        onRate={() => setSheet({ type: "rate", session: s })}
+                        onIzin={() => setSheet({ type: "izin", session: s })}
+                      />
+                    ))}
+                  </div>
+                )}
               </>
             )}
 
             {jTab === "hist" && (
               history.length === 0 ? (
                 <div className="card flat"><div className="sub">Belum ada riwayat sesi.</div></div>
-              ) : history.map((s) => (
-                <SessionCard key={`${s.slot_id}-${s.session_date}`} s={s} today={today} mode="hist" onRate={() => setSheet({ type: "rate", session: s })} />
-              ))
+              ) : (
+                <div className="sch-grid">
+                  {history.map((s) => (
+                    <SessionCard key={`${s.slot_id}-${s.session_date}`} s={s} today={today} mode="hist" onRate={() => setSheet({ type: "rate", session: s })} />
+                  ))}
+                </div>
+              )
             )}
 
             {jTab === "book" && (
@@ -2113,6 +2123,24 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
             showToast(result.already ? "Pengajuan makeup untuk slot ini sudah ada di CS" : "Makeup terkirim ke dashboard CS");
             await reload();
           }}
+          onLeave={async (slot, reason, note) => {
+            const result = await requestParentLeave({
+              parentId: session.id,
+              parentCode: session.parent_code,
+              studentId: slot.student_id,
+              slotId: slot.slot_id,
+              sessionDate: slot.session_date,
+              reason,
+              note,
+            });
+            setSheet(null);
+            showToast(
+              result.already
+                ? (result.status === "approved" ? "Izin untuk sesi ini sudah disetujui" : "Pengajuan izin untuk sesi ini sedang diproses CS")
+                : "Izin terkirim. CS akan mengonfirmasi.",
+            );
+            await reload();
+          }}
           onSavedKid={async () => { setSheet(null); await reload(); }}
           onSavedPick={async () => { setSheet(null); await reload(); }}
         />
@@ -2123,41 +2151,123 @@ function ParentShell({ session, onSignOut }: { session: ParentAppSession; onSign
   );
 }
 
+function IconClock() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+    </svg>
+  );
+}
+function IconPeople() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20c-.4-2-1.4-3.5-3-4.5" />
+    </svg>
+  );
+}
+
 function SessionCard({
-  s, today, mode, onRate,
+  s, today, mode, onRate, onIzin,
 }: {
   s: ParentBoardSession;
   today: string;
   mode: "next" | "hist";
   onRate: () => void;
+  onIzin?: () => void;
 }) {
+  const title = s.skill_focus?.trim() || s.topic || s.level_name;
+  const isToday = s.session_date === today && mode === "next";
+  const leavePending = s.leave_status === "pending";
+  const leaveApproved = s.leave_status === "approved";
+  const leaveRejected = s.leave_status === "rejected";
+  /** Hanya sesi makeup yang sudah disetujui CS — bukan jadwal reguler. */
+  const isMakeup = s.makeup_status === "approved";
+
+  const cardMod = [
+    "sch-card",
+    isToday ? "today" : "",
+    leavePending ? "pending" : "",
+    isMakeup && !leavePending ? "makeup" : "",
+  ].filter(Boolean).join(" ");
+
+  let chipText = "Upcoming";
+  if (s.attendance_status === "absent") chipText = "Izin/Absen";
+  else if (s.attendance_status === "present" || s.status === "done") chipText = "Selesai";
+  else if (leavePending) chipText = "Izin diproses";
+  else if (leaveApproved) chipText = "Izin disetujui";
+  else if (leaveRejected) chipText = "Izin ditolak";
+  else if (isMakeup) chipText = "★ Makeup";
+
   return (
-    <div className="card">
-      <div className="row">
-        <div className="date">
-          <div className={`dbox ${s.session_date === today && mode === "next" ? "today" : ""}`}>
-            <span>{dayShort(s.session_date)}</span>
-            <b>{dayNum(s.session_date)}</b>
-            <span>{monthShort(s.session_date)}</span>
+    <article className={cardMod}>
+      <div className="sch-date">
+        <span className="dow">{dayShort(s.session_date)}</span>
+        <span className="day">{dayNum(s.session_date)}</span>
+        <span className="mon">{monthShort(s.session_date)}</span>
+        {isToday ? <span className="today-pill">Hari ini</span> : null}
+      </div>
+      <div className="sch-body">
+        <div className="sch-head">
+          <div>
+            <h3 className="sch-title">{title}</h3>
+            <div className="sch-meta">
+              <span><IconClock />{s.start_time}</span>
+              <span><IconPeople />{s.program_name} · {s.level_name}</span>
             </div>
-          <div style={{ minWidth: 0 }}>
-            <div className="t">{s.topic || s.level_name}</div>
-            <div className="sub">{s.start_time} · {s.program_name} · {s.level_name}</div>
           </div>
-                  </div>
-        {sessionChip(s, today)}
-                </div>
-      {mode === "hist" && (s.attendance_status === "present" || s.status === "done") && (
-        s.rating ? (
-          <div className="row">
-            <span className="sub">Sesi {"★".repeat(s.rating.session_stars)}</span>
-            <span className="sub">Coach {"★".repeat(s.rating.coach_stars)}</span>
-                </div>
-        ) : (
-          <button type="button" className="btn blue sm" onClick={onRate}>Beri rating</button>
-        )
-      )}
-              </div>
+          <span className="sch-chip">{chipText}</span>
+        </div>
+
+        {mode === "next" && leavePending ? (
+          <div className="sch-note">
+            <i className="dot" />
+            <div>
+              <b>Menunggu konfirmasi CS</b>
+              <span>{s.leave_reason ? `Alasan: ${s.leave_reason}` : "Pengajuan izin sedang diproses"}</span>
+            </div>
+          </div>
+        ) : null}
+        {mode === "next" && leaveApproved ? (
+          <div className="sch-note ok">
+            <i className="dot" />
+            <div>
+              <b>Izin sudah disetujui</b>
+              <span>{s.leave_reason ? `Alasan: ${s.leave_reason}` : "CS telah menyetujui izin sesi ini"}</span>
+            </div>
+          </div>
+        ) : null}
+        {mode === "next" && leaveRejected ? (
+          <div className="sch-note bad">
+            <i className="dot" />
+            <div>
+              <b>Izin ditolak</b>
+              <span>{s.leave_reason ? `Alasan: ${s.leave_reason}` : "Pengajuan izin ditolak CS"}</span>
+            </div>
+          </div>
+        ) : null}
+
+        {mode === "next" && !leavePending && !leaveApproved ? (
+          <div className="sch-actions">
+            {onIzin ? (
+              <button type="button" className="sch-btn sch-btn-izin" onClick={onIzin}>
+                {leaveRejected ? "Ajukan ulang" : "Ajukan izin"}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        {mode === "hist" && (s.attendance_status === "present" || s.status === "done") ? (
+          <div className="sch-actions">
+            {s.rating ? (
+              <span className="sch-meta">Sesi {"★".repeat(s.rating.session_stars)} · Coach {"★".repeat(s.rating.coach_stars)}</span>
+            ) : (
+              <button type="button" className="sch-btn sch-btn-izin" onClick={onRate}>Beri rating</button>
+            )}
+          </div>
+        ) : null}
+      </div>
+    </article>
   );
 }
 
@@ -2325,7 +2435,7 @@ function QrView({
 }
 
 function SheetView({
-  sheet, session, kid, busy, onClose, onToast, setBusy, onReload, onRated, onMakeup, onSavedKid, onSavedPick,
+  sheet, session, kid, busy, onClose, onToast, setBusy, onReload, onRated, onMakeup, onLeave, onSavedKid, onSavedPick,
 }: {
   sheet: Exclude<Sheet, null>;
   session: ParentAppSession;
@@ -2339,6 +2449,7 @@ function SheetView({
   onReload: () => Promise<void>;
   onRated: (s: ParentBoardSession, stars: number, coach: number, note: string) => Promise<void>;
   onMakeup: (s: ParentBoardSession) => Promise<void>;
+  onLeave: (s: ParentBoardSession, reason: string, note: string) => Promise<void>;
   onSavedKid: () => Promise<void>;
   onSavedPick: () => Promise<void>;
 }) {
@@ -2351,6 +2462,8 @@ function SheetView({
   const [gender, setGender] = useState<"male" | "female" | "">("");
   const [hp, setHp] = useState("");
   const [pickSlot, setPickSlot] = useState<ParentBoardSession | null>(null);
+  const [izinReason, setIzinReason] = useState<(typeof IZIN_REASONS)[number] | "">("");
+  const [izinNote, setIzinNote] = useState("");
   const [makeupQuery, setMakeupQuery] = useState("");
   const [makeupDate, setMakeupDate] = useState("");
   const [calOpen, setCalOpen] = useState(false);
@@ -2415,6 +2528,7 @@ function SheetView({
         <div className="row sheet-head">
           <div className="sec">
             {sheet.type === "rate" && "Rating sesi"}
+            {sheet.type === "izin" && "Ajukan izin"}
             {sheet.type === "makeup" && "Booking makeup"}
             {sheet.type === "pay" && sheet.invoice.package_label}
             {sheet.type === "addKid" && "Tambah anak"}
@@ -2561,6 +2675,37 @@ function SheetView({
             </>
           )}
 
+          {sheet.type === "izin" && (
+            <>
+              <div className="card flat izin-sum">
+                <div className="t">
+                  {[kid?.preferred_name || kid?.student_name || "Anak", `${dayShort(sheet.session.session_date)} ${dayNum(sheet.session.session_date)} ${monthShort(sheet.session.session_date)}`, sheet.session.start_time].join(" · ")}
+                </div>
+                <div className="sub">{sheet.session.skill_focus?.trim() || sheet.session.topic || sheet.session.level_name}</div>
+              </div>
+              <div className="izin-lbl">Alasan</div>
+              <div className="chips izin-reasons">
+                {IZIN_REASONS.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    className={`chip ${izinReason === r ? "on" : ""}`}
+                    onClick={() => setIzinReason(r)}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                className="izin-note"
+                placeholder="Catatan untuk CS (opsional)"
+                value={izinNote}
+                onChange={(e) => setIzinNote(e.target.value)}
+              />
+              <div className="sub">CS akan mengonfirmasi. Sisa makeup bertambah setelah izin dikonfirmasi.</div>
+            </>
+          )}
+
           {sheet.type === "makeup" && (
             sheet.slots.length === 0 ? (
               <div className="sub">Tidak ada slot makeup tersedia.</div>
@@ -2664,6 +2809,25 @@ function SheetView({
               }}
             >
               Kirim rating
+            </button>
+          </div>
+        )}
+
+        {sheet.type === "izin" && (
+          <div className="sheet-foot">
+            <button
+              type="button"
+              className="btn blue"
+              disabled={busy || !izinReason}
+              onClick={async () => {
+                if (!izinReason) { onToast("Pilih alasan izin"); return; }
+                setBusy(true);
+                try { await onLeave(sheet.session, izinReason, izinNote); }
+                catch (err) { onToast(err instanceof Error ? err.message : "Gagal mengajukan izin"); }
+                finally { setBusy(false); }
+              }}
+            >
+              Kirim izin
             </button>
           </div>
         )}
